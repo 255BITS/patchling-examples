@@ -20,7 +20,7 @@ Rename a book catalog setting across Python, JSON and Markdown, inspect and appl
 
 ## Rescue a broken patch
 
-Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load a source-linked Patchling fixture verified to fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original and displays each result. The renamed-argument example runs entirely in the browser for $0.
+Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load a source-linked case verified to fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original and displays each result. The renamed-argument example runs entirely in the browser for $0. Real Qwen2.5-Coder 7B attempts from the G04 rescued-patch benchmark include a pointer edit where the returned identifier differs from the expected file. The demo shows the first differing line. These samples come from the [llm-patch archive](https://github.com/trickl/llm-patch/tree/8099f70cf5e5c6bd7e552431022915ecdbe8100b) and carry its [MIT license](patch-rescue/llm-patch-LICENSE.txt).
 
 If smartapply needs a model, **Run with NanoGPT** sends the file and patch using the API key entered for that run. The page displays reported usage and cost when available. To run the fixture and fallback checks locally, use `cd patch-rescue && npm ci && npm test`.
 

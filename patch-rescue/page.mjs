@@ -1,10 +1,19 @@
-import { comparePatch, describeCost, model } from './demo.mjs';
+import { comparePatch, describeCost, expectedDifference, model } from './demo.mjs';
 
 const $ = id => document.getElementById(id);
 const response = await fetch(new URL('./cases.json', import.meta.url));
 if (!response.ok) throw new Error('Could not load the examples');
 const cases = await response.json();
-for (const sample of cases) $('case').add(new Option(sample.title, sample.id));
+const groups = new Map();
+for (const sample of cases) {
+  if (!groups.has(sample.corpus)) {
+    const group = document.createElement('optgroup');
+    group.label = sample.corpus;
+    groups.set(sample.corpus, group);
+    $('case').append(group);
+  }
+  groups.get(sample.corpus).append(new Option(sample.title, sample.id));
+}
 $('model').textContent = model;
 $('case').disabled = false;
 
@@ -48,7 +57,9 @@ async function compare(apiKey) {
     $('meter').textContent = describeCost(result.meter);
     let detail = result.smart.error ?? '';
     if (sample && typeof result.smart.output === 'string') {
-      detail = result.smart.output === sample.expected ? 'Matches the expected file.' : 'Differs from the expected file.';
+      const difference = expectedDifference(result.smart.output, sample.expected);
+      if (difference) $('smartStatus').textContent = 'Output differs from expected';
+      detail = difference || 'Matches the expected file.';
     }
     $('detail').textContent = detail;
     $('detail').hidden = !detail;
