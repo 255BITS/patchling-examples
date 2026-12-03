@@ -489,7 +489,7 @@ function streamingCallLlm(phase) {
           const current = words(content) + words(reasoning);
           prog.liveOut += current - prevOut; prevOut = current; recost();
           const now = performance.now();
-          if (now - lastTick > 80) { lastTick = now; paintUsage(); $("live").textContent = content ? "" : "· thinking…"; }
+          if (now - lastTick > 80) { lastTick = now; paintUsage(); $("livenote").textContent = content ? "" : "· thinking…"; }
         }
       }));
     } catch (error) {
@@ -786,11 +786,14 @@ function renderTabs() {
 function selectFile(path) {
   commitEditor();
   active = path;
-  $("activelabel").textContent = path;
-  $("editor").value = files[path] ?? "";
+  loadEditor();
   renderTabs();
 }
-function loadEditor() { if (active != null) { $("activelabel").textContent = active; $("editor").value = files[active] ?? ""; } }
+function loadEditor() {
+  $("activelabel").textContent = active ?? "No file selected";
+  $("editor").value = files[active] ?? "";
+  $("editor").disabled = active == null;
+}
 function addFile() {
   const path = prompt("New file path (e.g. layers/glow.js)");
   if (!path) return;
@@ -847,10 +850,11 @@ function refreshPreview() {
   $("pvframe").srcdoc = bundle(files);
 }
 function scheduleLive() {
-  if (!$("live").checked) return;
   clearTimeout(liveTimer);
+  if (!$("live").checked) return;
   liveTimer = setTimeout(refreshPreview, 450);
 }
+$("live").addEventListener("change", scheduleLive);
 $("reset").addEventListener("click", () => {
   if (previewEnabled) {
     $("pvframe").contentWindow?.postMessage({ type: "gptdiff3d:reset" }, "*");
@@ -957,12 +961,13 @@ async function run() {
       const added = [...afterKeys].filter((k) => !beforeKeys.has(k));
       const removed = [...beforeKeys].filter((k) => !afterKeys.has(k));
       const changed = [...afterKeys].filter((k) => beforeKeys.has(k) && before[k] !== updated[k]);
-      undoSnapshot = inputFiles;
-      files = updated;
-      if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
-      renderTabs(); loadEditor(); refreshPreview();
       showChanges(added, removed, changed);
-      $("undo").disabled = false;
+      if (added.length || removed.length || changed.length) {
+        undoSnapshot = inputFiles;
+        files = updated;
+        if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
+        renderTabs(); loadEditor(); refreshPreview();
+      }
     }
     $("phase").textContent = "done"; document.querySelector("#progress .spin").style.display = "none";
   } catch (e) {

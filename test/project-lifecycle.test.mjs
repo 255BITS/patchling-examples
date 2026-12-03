@@ -177,6 +177,20 @@ for (const page of ['overlay', 'object3d', 'comic', 'marvis']) {
     assert.equal(h.requests.apply[0].opts.model, 'apply-model');
   });
 
+  test(`${page}: a no-op preserves the last undoable change`, async () => {
+    let changed = false;
+    const h = project(page, { apply: async (_diff, files) => {
+      return changed ? { ...files, 'scene.js': 'updated scene' } : { ...files };
+    } });
+    await h.api.run();
+    assert.equal(h.$('undo').disabled, true);
+    changed = true;
+    await h.api.run();
+    await h.api.run();
+    h.undo();
+    assert.equal(h.api.state().files['scene.js'], 'old scene');
+  });
+
   test(`${page}: a failed request restores controls and retains a still-valid undo`, async () => {
     let calls = 0;
     const h = project(page, { generate: async () => {
@@ -359,4 +373,86 @@ test('single-file demo: successful history entry records the submitted goal', as
   assert.equal(h.$('content').value, 'new content');
   assert.equal(h.api.state().versions.at(-1).goal, 'original goal');
   assert.equal(h.requests.apply[0].opts.model, 'apply-model');
+});
+
+for (const page of ['comic', 'marvis', 'overlay', 'object3d']) {
+  test(`${page}: deleting the last file clears the editor until a file is selected`, () => {
+    const h = project(page);
+    for (const path of Object.keys(h.api.state().files)) h.api.deleteFile(path);
+    assert.equal(h.$('editor').value, '');
+    assert.equal(h.$('editor').disabled, true);
+    h.add('new.txt');
+    assert.equal(h.$('editor').disabled, false);
+    assert.equal(h.$('activelabel').textContent, 'new.txt');
+  });
+}
+
+for (const page of ['comic', 'overlay', 'object3d']) {
+  test(`${page}: disabling live edits cancels a queued preview`, () => {
+    const html = read(page), dom = ui(), timers = new Map();
+    const id = page === 'comic' ? 'liveedit' : 'live';
+    assert.equal(html.split(`id="${id}"`).length - 1, 1, 'live control has a unique id');
+    const schedule = runInNewContext([
+      'let liveTimer = null, hasRendered = true;',
+      functionSource(html, 'scheduleLive'), listenerSource(html, id, 'change'), 'scheduleLive',
+    ].join('\n'), {
+      ...dom, renderComic() {}, refreshPreview() {},
+      setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
+    });
+    dom.$(id).checked = true;
+    schedule();
+    assert.equal(timers.size, 1);
+    dom.$(id).checked = false;
+    dom.$(id).emit('change');
+    assert.equal(timers.size, 0);
+  });
+}
+
+function imageRenderer(page, hash, generate) {
+  const comic = page === 'comic', dom = ui(), images = [];
+  let loading = false;
+  const setLoading = on => { loading = on; };
+  const show = url => images.push(url);
+  const context = {
+    ...dom, getKey: () => 'test-key', clearTimeout() {}, commitEditor() {},
+    parseCfg: () => ({}), currentPanels: () => [{}], composePagePrompt: () => ({ prompt: 'page' }),
+    portraitPrompt: () => 'face', refreshPromptPreview() {}, persist() {},
+    IMG_MODEL: 'model', IMG_SIZE: 'size', DEFAULT_MODEL_IMG: 'model', DEFAULT_SIZE: 'size',
+    showLoading: setLoading, faceLoading: setLoading, showImage: show, showFace: show,
+    idleImgStatus() {}, idleFaceStatus() {}, setImgStatus() {}, setFaceStatus() {},
+    promptHash: hash, genImage: generate, genFace: generate, imageCache: { cached: 'saved image' },
+    hasRendered: false, renderToken: 0, faceToken: 0, takeNonce: 0, faceNonce: 0,
+    imgStats: { count: 0, cost: 0 }, faceStats: { count: 0, cost: 0 }, lastBalance: null, liveTimer: null,
+  };
+  const name = comic ? 'renderComic' : 'renderFace';
+  const render = runInNewContext(functionSource(read(page), name) + '\n' + name, context);
+  return { render, images, loading: () => loading, stats: comic ? context.imgStats : context.faceStats };
+}
+
+for (const page of ['comic', 'marvis']) {
+  test(`${page}: a newer cache hit owns the preview while an older request settles`, async () => {
+    let hashes = 0;
+    const started = deferred(), old = deferred();
+    const h = imageRenderer(page, async () => ++hashes === 1 ? 'miss' : 'cached',
+      () => { started.resolve(); return old.promise; });
+    const first = h.render(); await started.promise;
+    assert.equal(h.loading(), true);
+    await h.render();
+    assert.equal(h.loading(), false);
+    old.resolve({ url: 'late', cost: 0.02, exact: true }); await first;
+    assert.deepEqual(h.images, ['saved image']);
+    assert.equal(h.stats.count, 1);
+    assert.equal(h.stats.cost, 0.02);
+  });
+}
+
+test('comic: an older hash completing last cannot start a superseded render', async () => {
+  let hashes = 0, requests = 0;
+  const old = deferred();
+  const h = imageRenderer('comic', () => ++hashes === 1 ? old.promise : 'cached',
+    () => { requests++; return { url: 'late', cost: 0.02, exact: true }; });
+  const first = h.render(); await h.render();
+  old.resolve('miss'); await first;
+  assert.deepEqual(h.images, ['saved image']);
+  assert.equal(requests, 0);
 });
