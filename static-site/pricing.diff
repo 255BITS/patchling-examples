@@ -1,0 +1,70 @@
+--- a/index.html
++++ b/index.html
+@@ -12,6 +12,7 @@
+ <a href="index.html" aria-current="page">Home</a>
+ <a href="editions.html">Editions</a>
+ <a href="studio.html">Studio</a>
++<a href="pricing.html">Pricing</a>
+ </nav></header>
+ <main>
+ <div class="cover" aria-hidden="true"><div class="print"></div></div>
+--- a/editions.html
++++ b/editions.html
+@@ -12,6 +12,7 @@
+ <a href="index.html">Home</a>
+ <a href="editions.html" aria-current="page">Editions</a>
+ <a href="studio.html">Studio</a>
++<a href="pricing.html">Pricing</a>
+ </nav></header>
+ <main>
+ <h1>Editions</h1>
+--- a/studio.html
++++ b/studio.html
+@@ -12,6 +12,7 @@
+ <a href="index.html">Home</a>
+ <a href="editions.html">Editions</a>
+ <a href="studio.html" aria-current="page">Studio</a>
++<a href="pricing.html">Pricing</a>
+ </nav></header>
+ <main>
+ <h1>The studio</h1>
+--- /dev/null
++++ b/pricing.html
+@@ -0,0 +1,24 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Pricing · Fold Press</title>
++<link rel="stylesheet" href="style.css">
++</head>
++<body>
++<header><strong>Fold Press</strong>
++<nav aria-label="Site navigation">
++<a href="index.html">Home</a>
++<a href="editions.html">Editions</a>
++<a href="studio.html">Studio</a>
++<a href="pricing.html" aria-current="page">Pricing</a>
++</nav></header>
++<main>
++<h1>Pricing</h1>
++<p>All prices are per print and include a paper sleeve.</p>
++<dl><dt>Red Shift</dt><dd>$24 · Two-color risograph</dd>
++<dt>Night Grid</dt><dd>$18 · Folded poster</dd></dl>
++</main>
++</body>
++</html>
+--- a/site.json
++++ b/site.json
+@@ -12,6 +12,10 @@
+     {
+       "file": "studio.html",
+       "label": "Studio"
++    },
++    {
++      "file": "pricing.html",
++      "label": "Pricing"
+     }
+   ]
+ }
