@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142b2b">
+  <title>Beacon Run · Patchling examples</title>
+  <link rel="stylesheet" href="game/editor.css">
+</head>
+<body>
+  <main>
+    <nav><a href="index.html">← Patchling examples</a></nav>
+    <header>
+      <h1>Beacon Run<span>.</span></h1>
+      <p>A little platform game you can rewrite with a goal.</p>
+    </header>
+    <div class="studio">
+      <section class="preview" aria-labelledby="level-name">
+        <div class="preview-head">
+          <h2 id="level-name">Game preview</h2>
+          <span id="counts"></span>
+        </div>
+        <div class="viewport"><iframe sandbox="allow-scripts" title="Playable Beacon Run level" id="game"></iframe></div>
+        <p class="hint">Click the ridge to play. <kbd>←</kbd> <kbd>→</kbd> move · <kbd>Space</kbd> jumps. Reach the lantern and avoid the beetles.</p>
+      </section>
+      <section class="goal" aria-labelledby="goal-heading">
+        <h2 id="goal-heading">Change the level</h2>
+        <div class="switch" aria-label="Goal mode" role="group">
+          <button id="sample-mode" aria-pressed="true">Sample goal</button>
+          <button id="custom-mode" aria-pressed="false">Custom goal</button>
+        </div>
+        <div id="sample-panel">
+          <blockquote>“Add a moving platform and double the enemies.”</blockquote>
+          <p id="sample-hint" class="hint">Try a recorded two-file diff. No API key needed.</p>
+        </div>
+        <div id="custom-panel" hidden>
+          <label for="goal-input">Your goal</label>
+          <textarea id="goal-input" rows="3" placeholder="Lower gravity and slow the beetles"></textarea>
+          <label for="api-key">NanoGPT API key</label>
+          <input type="password" id="api-key" autocomplete="off" spellcheck="false">
+          <p class="hint">Sends your goal and both game files to NanoGPT using your key. Model usage is billed to your account.</p>
+        </div>
+        <div class="actions">
+          <button class="primary" id="run" disabled>Apply sample</button>
+          <button id="undo" disabled>Undo</button>
+        </div>
+        <p role="status" id="status">Loading the starting level…</p>
+      </section>
+    </div>
+    <section class="source" aria-labelledby="files-heading">
+      <h2 id="files-heading">Project files</h2>
+      <div class="switch" aria-label="File to inspect" role="group">
+        <button data-file="level.json" aria-pressed="true">level.json</button>
+        <button data-file="rules.json" aria-pressed="false">rules.json</button>
+        <button data-file="diff" aria-pressed="false" disabled>Last diff</button>
+      </div>
+      <textarea id="source" aria-label="level.json" rows="10" spellcheck="false" readonly></textarea>
+      <pre id="diff" aria-label="Last diff" hidden></pre>
+      <div class="actions" id="draft-actions" hidden>
+        <button class="primary" id="save">Apply file edits</button>
+        <button id="discard">Discard file edits</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="game/editor.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "Copper Ridge",
+  "spawn": { "x": 24, "y": 172 },
+  "beacon": { "x": 454, "y": 152 },
+  "platforms": [
+    { "x": 0, "y": 194, "width": 118, "travel": 0, "patrol": false },
+    { "x": 138, "y": 176, "width": 85, "travel": 0, "patrol": true },
+    { "x": 245, "y": 157, "width": 62, "travel": 0, "patrol": true },
+    { "x": 326, "y": 175, "width": 50, "travel": 0, "patrol": true },
+    { "x": 398, "y": 152, "width": 82, "travel": 0, "patrol": false }
+  ]
+}
