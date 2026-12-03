@@ -1,0 +1,17 @@
+{
+  "name": "Fold Press",
+  "pages": [
+    {
+      "file": "index.html",
+      "label": "Home"
+    },
+    {
+      "file": "editions.html",
+      "label": "Editions"
+    },
+    {
+      "file": "studio.html",
+      "label": "Studio"
+    }
+  ]
+}

@@ -324,6 +324,14 @@ per-step log show what counting to 100 actually costs on the selected model.
 npx serve .      # then open http://localhost:3000/count.html
 ```
 
+## Static site editor (`static-site.html`)
+
+[Open the static site editor](https://255bits.github.io/patchling-examples/static-site.html) to explore Fold Press, a three-page site with shared CSS and a JSON page index. **Apply sample** runs a saved pricing-page diff through Patchling without a key. Follow the new links in the preview, inspect the changed files under **Source**, or **Undo patch**. **Export ZIP** downloads the current HTML, CSS and JSON at the archive root. Extract it and open `index.html`.
+
+**Custom goal** uses your NanoGPT key to send the current files and goal to the model when you click **Generate & apply**. The key stays in the tab. Both modes apply the diff in memory using Patchling’s deterministic path. A failed patch keeps the previous files. The sandboxed preview renders passive HTML and local CSS. Export includes the original source shown in the editor.
+
+To run locally, serve the repository root with `python -m http.server` and open `/static-site.html`. The browser loads pinned modules from esm.sh (Patchling) and jsDelivr (fflate). To run the regression tests, use `cd static-site && npm ci && npm test`. The tests run offline after dependencies are installed.
+
 ## Relevance filter (`relevance.html`)
 
 An opt-in step in front of diff and apply. `filterRelevant` (JavaScript) and
