@@ -1,0 +1,7 @@
+{
+  "enemyCount": 2,
+  "enemySpeed": 20,
+  "runSpeed": 120,
+  "jumpSpeed": 280,
+  "gravity": 650
+}

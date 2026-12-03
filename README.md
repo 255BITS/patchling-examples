@@ -7,6 +7,8 @@ no install.
 
 **Live demos** · [résumé editor](https://255bits.github.io/patchling-examples/resume.html) · [diff → smartapply](https://255bits.github.io/patchling-examples/) · [realtime video overlay](https://255bits.github.io/patchling-examples/overlay.html) · [3d object studio](https://255bits.github.io/patchling-examples/object3d.html) · [AI-liftoff comic](https://255bits.github.io/patchling-examples/comic.html) · [MARVIS](https://255bits.github.io/patchling-examples/marvis.html) · [picture me as…](https://255bits.github.io/patchling-examples/pictureme.html) · [count to 100](https://255bits.github.io/patchling-examples/count.html) · [relevance filter](https://255bits.github.io/patchling-examples/relevance.html)
 
+**Game editor** · [Beacon Run](https://255bits.github.io/patchling-examples/game.html)
+
 **Python notebook** · [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/255BITS/patchling-examples/blob/master/notebooks/catalog.ipynb)
 
 Rename a book catalog setting across Python, JSON and Markdown, inspect and apply the diff in memory, then filter a 200-file sample. Bring a NanoGPT API key.
@@ -105,6 +107,14 @@ npx netlify deploy --prod --dir .     # or Cloudflare Pages / Vercel / GitHub Pa
   with a streaming `callLlm` injected so the diff/file build up live and exact token/cost
   figures come from NanoGPT's `x_nanogpt_pricing`.
 - A no-op (empty/unparseable diff, or unchanged result) is shown explicitly, not silently.
+
+## Beacon Run game editor (`game.html`)
+
+Guide a courier across Copper Ridge to light the beacon. Click the preview and use the arrow keys and Space, or use the on-screen controls. [Play Beacon Run](https://255bits.github.io/patchling-examples/game.html).
+
+**Apply sample** uses a recorded diff and Patchling’s deterministic apply path. It adds a moving platform to `level.json` and doubles the beetles in `rules.json`. **Custom goal** uses your NanoGPT key to generate a fresh diff from the current files. The key stays in the editor for the session and is sent to NanoGPT for custom goals.
+
+Inspect **Last diff**, edit either JSON file by hand, or undo the last change. Each successful apply restarts the game in its sandboxed iframe. If a file fails validation, the last playable level keeps running. To run locally, serve the repository with `python3 -m http.server` and open `/game.html`. Goal runs load the pinned Patchling release from esm.sh.
 
 ## Résumé editor (`resume.html`)
 

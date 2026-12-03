@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Beacon Run game</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #e4ead9; background: #183b39; font: 14px system-ui, sans-serif; }
+    canvas { display: block; width: 100%; image-rendering: pixelated; }
+    canvas:focus-visible { outline: 3px solid #fff0b8; outline-offset: -3px; }
+    footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 48px; padding: 0 10px; }
+    button { background: #28504b; border: 1px solid #63857a; color: #fff6d6; border-radius: 4px; height: 36px; padding: 0 12px; cursor: pointer; touch-action: none; user-select: none; }
+    button:active { background: #3a6156; }
+    @media (max-width: 385px) { footer { font-size: 12px; padding: 0 5px; } button { padding: 0 8px; } }
+  </style>
+</head>
+<body>
+  <canvas width="480" height="240" tabindex="0" aria-label="Beacon Run. Use left and right arrows to move and Space to jump.">Play Beacon Run with the arrow keys and Space.</canvas>
+  <footer>
+    <span role="status" id="message">Loading ridge…</span>
+    <div>
+      <button data-key="left" aria-label="Move left">◀</button>
+      <button data-key="right" aria-label="Move right">▶</button>
+      <button data-key="jump">Jump</button>
+      <button id="restart" aria-label="Restart level" title="Restart level">↻</button>
+    </div>
+  </footer>
+  <script src="preview.js"></script>
+</body>
+</html>

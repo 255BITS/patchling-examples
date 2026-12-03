@@ -1,0 +1,21 @@
+diff --git a/level.json b/level.json
+--- a/level.json
++++ b/level.json
+@@ -7,6 +7,7 @@
+     { "x": 138, "y": 176, "width": 85, "travel": 0, "patrol": true },
+     { "x": 245, "y": 157, "width": 62, "travel": 0, "patrol": true },
++    { "x": 288, "y": 127, "width": 42, "travel": 24, "patrol": false },
+     { "x": 326, "y": 175, "width": 50, "travel": 0, "patrol": true },
+     { "x": 398, "y": 152, "width": 82, "travel": 0, "patrol": false }
+   ]
+ }
+diff --git a/rules.json b/rules.json
+--- a/rules.json
++++ b/rules.json
+@@ -1,5 +1,5 @@
+ {
+-  "enemyCount": 2,
++  "enemyCount": 4,
+   "enemySpeed": 20,
+   "runSpeed": 120,
+   "jumpSpeed": 280,
