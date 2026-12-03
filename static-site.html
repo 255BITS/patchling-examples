@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Static site editor · Patchling examples</title>
+  <link rel="stylesheet" href="static-site/editor.css">
+  <script type="importmap">
+    {"imports":{"patchling":"https://esm.sh/patchling@0.3.2","fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"}}
+  </script>
+</head>
+<body>
+  <header class="mast"><a href="index.html">patchling</a><span>/</span> Examples</header>
+  <main>
+    <div class="heading">
+      <div><h1>Static site editor</h1><p>Give a small print studio’s site a new page, then take the files with you.</p></div>
+      <button id="export" disabled>Export ZIP</button>
+    </div>
+    <div class="workspace">
+      <aside>
+        <label for="mode">Goal</label>
+        <select id="mode"><option value="sample">Pricing page sample</option><option value="custom">Custom goal · NanoGPT</option></select>
+        <textarea id="goal" aria-label="Site change goal" rows="3" readonly>Add a pricing page linked from the nav</textarea>
+        <div id="account" hidden>
+          <label for="key">NanoGPT API key</label>
+          <input type="password" id="key" autocomplete="off" spellcheck="false">
+          <p>Generate sends your goal and site files to NanoGPT using your account.</p>
+        </div>
+        <p id="sample-note">Try a saved patch with no model call.</p>
+        <button id="run" class="primary" disabled>Apply sample</button>
+        <section class="files"><h2>Project files</h2><ul id="files"></ul></section>
+      </aside>
+      <section class="canvas" aria-label="Site workspace">
+        <div class="toolbar"><strong id="filename">index.html</strong>
+          <div><button id="preview" aria-pressed="true">Preview</button><button id="source" aria-pressed="false">Source</button></div>
+        </div>
+        <iframe id="frame" title="Site preview" sandbox="allow-same-origin" srcdoc="<!doctype html><html lang='en'><head><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=&quot;default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'&quot;></head><body></body></html>"></iframe>
+        <textarea id="editor" aria-label="File source" spellcheck="false" hidden></textarea>
+      </section>
+    </div>
+    <section class="result" aria-label="Patch result">
+      <div class="result-line"><p id="status" role="status">Loading project…</p><button id="undo" disabled>Undo patch</button></div>
+      <ul id="changes"></ul>
+      <details id="patch" hidden><summary>View unified diff</summary><pre id="diff"></pre></details>
+    </section>
+  </main>
+  <script type="module">
+    import("./static-site/editor.mjs").catch(() => {
+      document.getElementById("status").textContent = "Could not load the editor. Serve the example over HTTP and check your connection.";
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "patchling-static-site-demo",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test.mjs" },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "patchling": "0.3.2"
+  }
+}
