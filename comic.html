@@ -132,7 +132,7 @@
   <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · top = each frontier lab's latest flagship · price = $ in / $ out per 1M · Enter to use exact text</div>
 </div>
 
-<div class="lab">
+<div class="lab" inert>
   <!-- LEFT: the multi-file project + the goal -->
   <div>
     <label>Project files <span class="dim">(patchling edits, adds &amp; removes these — config + one file per panel)</span></label>
@@ -147,7 +147,10 @@
     <div style="display:flex;gap:.5rem;align-items:center">
       <button id="run" class="go primary">Diff &amp; apply → re-render</button>
       <button id="undo" class="go" disabled>↶ undo</button>
+      <button id="share" class="go" disabled>Share</button>
     </div>
+
+    <div id="share-status" role="status" class="dim"></div>
 
     <div id="progress">
       <span class="spin">◐</span> <b id="phase">starting…</b> · ⏱ <span id="elapsed">0.0</span>s
@@ -199,6 +202,7 @@
   <b>Other examples</b> · <a href="index.html">patchling · diff → smartapply</a> · <a href="overlay.html">🎬 realtime video overlay</a> · <a href="object3d.html">🧊 3d object studio</a> · <a href="marvis.html">🤖 MARVIS</a> · <a href="relevance.html">relevance filter</a> · <a href="count.html">🔢 count to 100</a>
 </footer>
 
+<script src="project-share.js"></script>
 <script type="module">
 import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply, setEnv }
   from "https://esm.sh/patchling@0.3.2";
@@ -250,7 +254,8 @@ async function clientId() {
 async function signIn() {
   const id = await clientId();
   const verifier = rand(32), state = rand(16);
-  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id }));
+  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id,
+    projectHash: location.hash.startsWith("#project=") && location.hash.length <= 8192 ? location.hash : "" }));
   const u = new URL(`${NANOGPT}/oauth/authorize`);
   u.search = new URLSearchParams({
     response_type: "code", client_id: id, redirect_uri: REDIRECT_URI, scope: "api.use models.read",
@@ -266,6 +271,7 @@ async function handleRedirect() {
   sessionStorage.removeItem("pkce");
   if (p.get("error")) throw new Error(p.get("error"));
   if (!saved || p.get("state") !== saved.state) throw new Error("state mismatch");
+  if (saved.projectHash?.startsWith("#project=")) history.replaceState({}, "", REDIRECT_URI + saved.projectHash);
   const r = await fetch(`${NANOGPT}/oauth/token`, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id,
@@ -549,7 +555,7 @@ function projectEdited() {
   $("undo").disabled = true;
 }
 function commitEditor() {
-  if (active != null && files[active] !== undefined && files[active] !== $("editor").value) {
+  if (active != null && files[active] !== undefined && files[active].replace(/\r\n?/g, "\n") !== $("editor").value) {
     files[active] = $("editor").value;
     projectEdited();
   }
@@ -757,8 +763,12 @@ function refreshPromptPreview() {
   commitEditor();
   const panels = currentPanels();
   if (!panels.length) { $("pagePrompt").textContent = "(no panels yet — add a panels/*.json file)"; return; }
-  const { prompt, dropped } = composePagePrompt(parseCfg(), panels);
-  $("pagePrompt").textContent = (dropped ? `⚠ ${dropped} panel(s) trimmed to fit the ${PROMPT_LIMIT}-char model limit.\n\n` : "") + prompt + `\n\n[${prompt.length}/${PROMPT_LIMIT} chars]`;
+  try {
+    const { prompt, dropped } = composePagePrompt(parseCfg(), panels);
+    $("pagePrompt").textContent = (dropped ? `⚠ ${dropped} panel(s) trimmed to fit the ${PROMPT_LIMIT}-char model limit.\n\n` : "") + prompt + `\n\n[${prompt.length}/${PROMPT_LIMIT} chars]`;
+  } catch {
+    $("pagePrompt").textContent = "Check the config and panel files to preview the page prompt.";
+  }
 }
 async function promptHash(s) { return b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); }
 
@@ -807,7 +817,10 @@ async function renderComic(opts = {}) {
   const panels = currentPanels();
   if (!panels.length) { setImgStatus("No panels — add a <code>panels/*.json</code> file.", "dim"); return; }
 
-  const { prompt, dropped } = composePagePrompt(cfg, panels);
+  let page;
+  try { page = composePagePrompt(cfg, panels); }
+  catch { setImgStatus("Check the config and panel files before rendering.", "err"); return; }
+  const { prompt, dropped } = page;
   refreshPromptPreview();
   hasRendered = true;
   const nonce = opts.force ? ++takeNonce : 0;
@@ -818,7 +831,8 @@ async function renderComic(opts = {}) {
   if (imageCache[h]) { showImage(imageCache[h]); idleImgStatus(); if (dropped) setImgStatus($("imgbar").innerHTML + warn); return; }
 
   showLoading(true, `drawing the page with ${cfg.model || DEFAULT_MODEL_IMG} · one render (${cfg.size || DEFAULT_SIZE})`);
-  setImgStatus(`<span class="spin">◐</span> one <b>${cfg.model || DEFAULT_MODEL_IMG}</b> render · ${panels.length} panels → one ${cfg.size || DEFAULT_SIZE} page…${warn}`);
+  $("imgbar").className = "";
+  $("imgbar").textContent = `Drawing ${panels.length} panels with ${cfg.model || DEFAULT_MODEL_IMG} at ${cfg.size || DEFAULT_SIZE}…`;
   try {
     const { url, cost, exact, balance } = await genImage(prompt, cfg, key, nonce);
     imageCache[h] = url;
@@ -829,7 +843,10 @@ async function renderComic(opts = {}) {
     idleImgStatus();
     if (dropped) setImgStatus($("imgbar").innerHTML + warn);
   } catch (e) {
-    if (myToken === renderToken) setImgStatus(`⚠ image error: ${e.message}`, "err");
+    if (myToken === renderToken) {
+      $("imgbar").className = "err";
+      $("imgbar").textContent = "⚠ image error: " + e.message;
+    }
   } finally {
     if (myToken === renderToken) showLoading(false);
   }
@@ -968,7 +985,12 @@ $("undo").addEventListener("click", () => {
   renderModelRow("diff"); renderModelRow("apply");
   try { await handleRedirect(); } catch (e) { $("status").textContent = "sign-in error: " + e.message; }
   renderAuth();
-  files = await loadSeed();
+  const sharing = typeof ProjectShare !== "undefined";
+  const shared = sharing ? await ProjectShare.load("comic") : null;
+  files = shared ?? await loadSeed();
+  if (sharing) ProjectShare.bind("comic", () => { commitEditor(); return files; }, getKey);
+  else $("share").hidden = true;
+  document.querySelector(".lab").inert = false;
   active = fileOrder().includes("panels/01-ignition.json") ? "panels/01-ignition.json" : (fileOrder()[0] || null);
   renderTabs(); loadEditor(); refreshPromptPreview();
   idleImgStatus();
