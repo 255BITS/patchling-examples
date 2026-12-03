@@ -16,6 +16,12 @@ Rename a book catalog setting across Python, JSON and Markdown, inspect and appl
 > [**patchling**](https://github.com/255BITS/patchling) (browser port) ·
 > **patchling-examples** (you are here)
 
+## Rescue a broken patch
+
+Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load a source-linked Patchling fixture verified to fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original and displays each result. The renamed-argument example runs entirely in the browser for $0.
+
+If smartapply needs a model, **Run with NanoGPT** sends the file and patch using the API key entered for that run. The page displays reported usage and cost when available. To run the fixture and fallback checks locally, use `cd patch-rescue && npm ci && npm test`.
+
 ## `index.html` — diff → smartapply
 
 The original demo: one self-contained file that uses patchling (loaded from `esm.sh`) with
