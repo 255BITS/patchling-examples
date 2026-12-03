@@ -224,6 +224,16 @@ class FilterTests(unittest.TestCase):
         self.assertIn("src/target.py", uncached["relevant"])
         self.assertIn("unrelated.py", uncached["dropped"])
 
+    def test_incomplete_negative_is_kept_and_rechecked(self):
+        reasons = iter(["content_filter", "stop"])
+        def complete(**kwargs):
+            return {"choices": [{"message": {"content": "no"}, "finish_reason": next(reasons)}]}
+
+        opts = {"call_llm": complete, "cache": MemoryCache(), "log": lambda _: None}
+        files = {"a.py": "text"}
+        self.assertEqual(filter_relevant(files, "task", **opts)["relevant"], files)
+        self.assertEqual(filter_relevant(files, "task", **opts)["dropped"], files)
+
     def test_malformed_answer_is_not_cached(self):
         cache = MemoryCache()
         calls = {"n": 0}

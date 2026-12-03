@@ -518,7 +518,9 @@ export function readEnvelope(response) {
   }
   const choices = response.choices;
   if (!Array.isArray(choices) || choices.length === 0) throw new Error("missing choices");
-  const message = choices[0] && choices[0].message;
+  const reason = choices[0]?.finish_reason;
+  if (reason === "length" || reason === "content_filter") throw new Error("Incomplete completion: " + reason);
+  const message = choices[0]?.message;
   if (!message || typeof message !== "object") throw new Error("missing message");
   if (typeof message.content !== "string") throw new Error("missing content");
   return message.content;

@@ -414,24 +414,28 @@ async function readCompletionStream(response, onChunk) {
   if (!response.body || typeof response.body.getReader !== "function") throw new Error("No completion stream");
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let buffer = "", dataLines = [], content = "", pricing = null, finished = false, finishReason = null;
+  let endedWithCR = false;
   const incomplete = (message) => { const error = new Error(message); error.name = "IncompleteCompletionError"; return error; };
   const dispatch = () => {
     if (!dataLines.length) return false;
     const data = dataLines.join("\n"); dataLines = [];
     if (data.trim() === "[DONE]") return true;
-    let chunk; try { chunk = JSON.parse(data); } catch { return false; }
+    if (!data.trim()) return false;
+    let chunk;
+    try { chunk = JSON.parse(data); }
+    catch { throw incomplete("Invalid JSON data in completion stream"); }
     if (chunk.error) throw new Error("LLM stream error: " + JSON.stringify(chunk.error));
     const reason = chunk.choices?.[0]?.finish_reason;
     if (reason === "length" || reason === "content_filter") throw incomplete("Incomplete completion: " + reason);
-    if (reason != null) finishReason = reason;
     const text = chunk.choices?.[0]?.delta?.content;
+    if (finishReason != null && text) throw incomplete("Received content after the final choice");
+    if (reason != null) finishReason = reason;
     if (typeof text === "string") content += text;
     if (chunk.x_nanogpt_pricing) pricing = chunk.x_nanogpt_pricing;
     onChunk?.(chunk);
     return false;
   };
   const line = (text) => {
-    if (text.endsWith("\r")) text = text.slice(0, -1);
     if (!text) return dispatch();
     if (text.startsWith("data:")) dataLines.push(text.slice(text[5] === " " ? 6 : 5));
     return false;
@@ -440,7 +444,11 @@ async function readCompletionStream(response, onChunk) {
     while (!finished) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      let chunk = decoder.decode(value, { stream: true });
+      if (!chunk) continue;
+      if (endedWithCR && chunk.startsWith("\n")) chunk = chunk.slice(1);
+      endedWithCR = chunk.endsWith("\r");
+      buffer += chunk.replace(/\r\n?/g, "\n");
       let at;
       while ((at = buffer.indexOf("\n")) !== -1) {
         const part = buffer.slice(0, at); buffer = buffer.slice(at + 1);
