@@ -1,0 +1,35 @@
+[
+  {
+    "id": "hard_renamed_fn",
+    "title": "Renamed Python arguments",
+    "path": "svc.py",
+    "note": "The patch uses user_id. The current function calls that argument uid.",
+    "source": "https://github.com/255BITS/patchling/blob/9e08992e1e3e24bfe1a141a7b9753a4ad1350d7b/test/fixtures/smartapply-live-cases.json",
+    "corpus": "Patchling test fixture",
+    "original": "import logging\n\nlog = logging.getLogger(__name__)\n\n\ndef fetch_user_record(uid, db):\n    \"\"\"Load a user.\"\"\"\n    row = db.get(uid)\n    if row is None:\n        log.warning('missing %s', uid)\n        return None\n    return row\n\n\ndef keep_me():\n    return 'kept'\n",
+    "patch": "--- a/svc.py\n+++ b/svc.py\n@@ -1,6 +1,8 @@\n def get_user(user_id, database):\n     row = database.get(user_id)\n     if row is None:\n-        return None\n+        raise KeyError(user_id)\n     return row\n",
+    "expected": "import logging\n\nlog = logging.getLogger(__name__)\n\n\ndef fetch_user_record(uid, db):\n    \"\"\"Load a user.\"\"\"\n    row = db.get(uid)\n    if row is None:\n        log.warning('missing %s', uid)\n        raise KeyError(uid)\n    return row\n\n\ndef keep_me():\n    return 'kept'\n"
+  },
+  {
+    "id": "single-line-mod-retry-count",
+    "title": "Incorrect hunk length",
+    "path": "net/client.py",
+    "note": "The header counts seven lines, but the hunk contains six.",
+    "source": "https://github.com/255BITS/patchling/blob/9e08992e1e3e24bfe1a141a7b9753a4ad1350d7b/benchmark/diff-corpus.json",
+    "corpus": "Patchling generated benchmark",
+    "original": "import time\nimport requests\n\n\ndef fetch_with_retry(url):\n    max_retries = 3\n    for attempt in range(max_retries):\n        try:\n            return requests.get(url).json()\n        except requests.RequestException:\n            time.sleep(2 ** attempt)\n    raise RuntimeError(\"all retries exhausted\")\n",
+    "patch": "--- a/net/client.py\n+++ b/net/client.py\n@@ -4,7 +4,7 @@\n \n def fetch_with_retry(url):\n-    max_retries = 3\n+    max_retries = 5\n     for attempt in range(max_retries):\n         try:\n             return requests.get(url).json()\n",
+    "expected": "import time\nimport requests\n\n\ndef fetch_with_retry(url):\n    max_retries = 5\n    for attempt in range(max_retries):\n        try:\n            return requests.get(url).json()\n        except requests.RequestException:\n            time.sleep(2 ** attempt)\n    raise RuntimeError(\"all retries exhausted\")\n"
+  },
+  {
+    "id": "sloppy_wrong_context",
+    "title": "Stale config lines",
+    "path": "cfg.py",
+    "note": "The retry count still matches. Both lines around it have changed.",
+    "source": "https://github.com/255BITS/patchling/blob/9e08992e1e3e24bfe1a141a7b9753a4ad1350d7b/test/fixtures/smartapply-live-cases.json",
+    "corpus": "Patchling test fixture",
+    "original": "TIMEOUT = 30\nRETRIES = 3\nDEBUG = False\nNAME = 'svc'\n",
+    "patch": "--- a/cfg.py\n+++ b/cfg.py\n@@ -10,3 +10,3 @@\n TIMEOUT=30\n-RETRIES = 3\n+RETRIES = 5\n DEBUG = false\n",
+    "expected": "TIMEOUT = 30\nRETRIES = 5\nDEBUG = False\nNAME = 'svc'\n"
+  }
+]
