@@ -1,11 +1,15 @@
 # patchling examples
 
-Runnable, self-contained example apps built on **[patchling](https://patchling.app)**
-([source](https://github.com/255BITS/patchling)): **generate a unified diff and smartapply it**,
+The browser demos use **[patchling](https://patchling.app)**
+([source](https://github.com/255BITS/patchling)) to **generate a unified diff and smartapply it**,
 entirely in the browser, powered by [NanoGPT](https://nano-gpt.com/r/FXrrGWE4). No server, no build,
 no install.
 
 **Live demos** · [diff → smartapply](https://255bits.github.io/patchling-examples/) · [realtime video overlay](https://255bits.github.io/patchling-examples/overlay.html) · [3d object studio](https://255bits.github.io/patchling-examples/object3d.html) · [AI-liftoff comic](https://255bits.github.io/patchling-examples/comic.html) · [MARVIS](https://255bits.github.io/patchling-examples/marvis.html) · [picture me as…](https://255bits.github.io/patchling-examples/pictureme.html) · [count to 100](https://255bits.github.io/patchling-examples/count.html) · [relevance filter](https://255bits.github.io/patchling-examples/relevance.html)
+
+**Python notebook** · [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/255BITS/patchling-examples/blob/master/notebooks/catalog.ipynb)
+
+Rename a book catalog setting across Python, JSON and Markdown, inspect and apply the diff in memory, then filter a 200-file sample. Bring a NanoGPT API key.
 
 > **The patchling family** —
 > [**patchling-py**](https://github.com/255BITS/patchling-py) (CLI + Python API) ·
