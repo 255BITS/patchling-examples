@@ -5,7 +5,7 @@ The browser demos use **[patchling](https://patchling.app)**
 entirely in the browser, powered by [NanoGPT](https://nano-gpt.com/r/FXrrGWE4). No server, no build,
 no install.
 
-**Live demos** · [diff → smartapply](https://255bits.github.io/patchling-examples/) · [realtime video overlay](https://255bits.github.io/patchling-examples/overlay.html) · [3d object studio](https://255bits.github.io/patchling-examples/object3d.html) · [AI-liftoff comic](https://255bits.github.io/patchling-examples/comic.html) · [MARVIS](https://255bits.github.io/patchling-examples/marvis.html) · [picture me as…](https://255bits.github.io/patchling-examples/pictureme.html) · [count to 100](https://255bits.github.io/patchling-examples/count.html) · [relevance filter](https://255bits.github.io/patchling-examples/relevance.html)
+**Live demos** · [résumé editor](https://255bits.github.io/patchling-examples/resume.html) · [diff → smartapply](https://255bits.github.io/patchling-examples/) · [realtime video overlay](https://255bits.github.io/patchling-examples/overlay.html) · [3d object studio](https://255bits.github.io/patchling-examples/object3d.html) · [AI-liftoff comic](https://255bits.github.io/patchling-examples/comic.html) · [MARVIS](https://255bits.github.io/patchling-examples/marvis.html) · [picture me as…](https://255bits.github.io/patchling-examples/pictureme.html) · [count to 100](https://255bits.github.io/patchling-examples/count.html) · [relevance filter](https://255bits.github.io/patchling-examples/relevance.html)
 
 **Game editor** · [Beacon Run](https://255bits.github.io/patchling-examples/game.html)
 
@@ -115,6 +115,37 @@ Guide a courier across Copper Ridge to light the beacon. Click the preview and u
 **Apply sample** uses a recorded diff and Patchling’s deterministic apply path. It adds a moving platform to `level.json` and doubles the beetles in `rules.json`. **Custom goal** uses your NanoGPT key to generate a fresh diff from the current files. The key stays in the editor for the session and is sent to NanoGPT for custom goals.
 
 Inspect **Last diff**, edit either JSON file by hand, or undo the last change. Each successful apply restarts the game in its sandboxed iframe. If a file fails validation, the last playable level keeps running. To run locally, serve the repository with `python3 -m http.server` and open `/game.html`. Goal runs load the pinned Patchling release from esm.sh.
+
+## Résumé editor (`resume.html`)
+
+Open [the résumé editor](https://255bits.github.io/patchling-examples/resume.html)
+or open `resume.html` locally. Edit `resume.md` or `theme.css` to update the
+live preview. The Markdown renderer supports headings, paragraphs, ordered
+and unordered lists, bold, italics, inline code, and HTTP(S) or email links.
+The preview renders raw HTML as text and blocks external resources.
+
+For a goal such as “tailor this for a staff backend role,” enter a NanoGPT API
+key and choose **Apply goal**. The page sends the two files and your goal to
+NanoGPT using Patchling’s `generateDiff` and `smartapply`. **Undo goal** restores
+both files together. The résumé and key stay in page memory between edits.
+
+Choose **Print / Save PDF** and select **Save as PDF** in your browser’s print
+dialog. It prints the full themed résumé, including pages beyond the preview
+viewport. Manual editing, live preview, and printing work offline.
+
+## Sharing an editable project
+
+In the overlay, 3D object and comic demos, choose **Share** to capture the current project files,
+including additions, deletions and the text in the editor. Copy the link to let someone open and
+edit their own copy. Shared overlay and 3D code runs when the recipient chooses **Run shared preview**.
+The comic shares its panel sources and config. The recipient can render an image from them.
+
+The demo puts gzip-compressed snapshots in the URL fragment when the link fits in 8,192 characters.
+For larger links, the dialog gives you a snapshot to publish yourself as a secret GitHub Gist.
+Name the file `patchling-project.json`, then paste the published Gist URL into the dialog.
+The demo verifies the contents and links to that revision. Anyone with the link can read all the
+files. Review them for secrets before sharing. Snapshots support up to 256 text files and 512 KiB
+of UTF-8 JSON.
 
 ## Realtime video overlay (`overlay.html`)
 
