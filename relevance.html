@@ -41,7 +41,6 @@
   #banner { font-size: .8rem; text-align: center; padding: .5rem 1rem; margin: -1.5rem -1rem 1.2rem; border-bottom: 1px solid #8883; background: #8881; }
   #banner a { font-size: inherit; }
   #banner .sep { opacity: .4; margin: 0 .5rem; }
-  .diff .add { color: #1a7f37; } .diff .del { color: #cf222e; } .diff .hdr { opacity: .6; }
   .grade { font-family: ui-monospace, monospace; font-size: 13px; margin-top: .6rem; }
 #misses { white-space: pre-wrap; }
   @media (max-width: 760px) {
@@ -131,7 +130,6 @@
 </div>
 
 <button id="run" class="go">Ask the filter</button>
-<button id="apply" class="go" disabled>Diff &amp; apply the kept files</button>
 
 <div id="progress">
   <b id="phase">starting…</b>
@@ -140,12 +138,12 @@
   <div id="misses" class="muted"></div>
 </div>
 
-<label>Generated diff <span class="muted">— only the files the filter kept</span></label>
-<pre id="diff" class="diff">Run the filter, then diff the kept files. Irrelevant files are not in the prompt.</pre>
+<h2>Edit the kept files</h2>
+<div id="editor">Run the filter to choose which files go into the diff prompt.</div>
 
 <h2>JavaScript</h2>
 <pre>import { filterRelevant, postChat } from "./relevance/filterRelevant.js";
-import { buildEnvironment, generateDiff, smartapply } from "patchling";
+import "patchling/element";
 
 const filtered = await filterRelevant(files, task, {
   model: "xiaomi/mimo-v2.6-flash",
@@ -154,8 +152,13 @@ const filtered = await filterRelevant(files, task, {
   callLlm: (req) => postChat(req, { apiKey, baseUrl }),
 });
 
-const diff = await generateDiff(buildEnvironment(filtered.relevant), task, { apiKey });
-const updated = await smartapply(diff, filtered.relevant, { apiKey });</pre>
+const editor = document.querySelector("describe-change");
+editor.files = filtered.relevant;
+editor.goal = task;
+editor.options = { apiKey };
+editor.addEventListener("patchling-change", ({ detail }) =&gt; {
+  filtered.relevant = detail.files; // approved map, or the previous map after Undo
+});</pre>
 <p class="muted"><code>node relevance/example.js --check</code> validates the labels. Add <code>--project shelf --task paginate-books</code> to call the model, and <code>--apply</code> to continue into generateDiff and smartapply. <code>--dry-run</code> prints one prompt and does not call anything.</p>
 
 <h2>Python</h2>
@@ -200,11 +203,18 @@ const DIFF_KEY = "ngpt_filter_diff_model";
 if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
 const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); };
+const setKey = (k) => {
+  k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key");
+  if (state.task) showTask();
+};
 $("filtermodel").value = localStorage.getItem(FILTER_KEY) || CHEAP_MODEL;
 $("diffmodel").value = localStorage.getItem(DIFF_KEY) || CHEAP_MODEL;
 $("filtermodel").addEventListener("change", () => localStorage.setItem(FILTER_KEY, $("filtermodel").value.trim()));
-$("diffmodel").addEventListener("change", () => localStorage.setItem(DIFF_KEY, $("diffmodel").value.trim()));
+$("diffmodel").addEventListener("change", () => {
+  localStorage.setItem(DIFF_KEY, $("diffmodel").value.trim());
+  const editor = $("editor").querySelector("describe-change");
+  if (editor) editor.options = editorOptions();
+});
 
 const REDIRECT_URI = location.origin + location.pathname;
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -359,12 +369,11 @@ function showTask() {
   state.task = task;
   state.decisions = [];
   state.relevant = null;
-  $("apply").disabled = true;
   $("run").disabled = !getKey() || !state.files;
   $("tasktext").textContent = task.task;
   $("taskmeta").textContent = `${task.relevant.length} of ${project.files.length} files are labeled relevant: ${task.relevant.join(", ")}`;
   if (task.notes) $("taskmeta").textContent += " — " + task.notes;
-  $("diff").textContent = "Run the filter, then diff the kept files. Irrelevant files are not in the prompt.";
+  $("editor").textContent = "Run the filter to choose which files go into the diff prompt.";
   $("grade").textContent = "";
   $("misses").textContent = "";
   $("progress").style.display = "none";
@@ -408,10 +417,9 @@ function renderGrade() {
   $("misses").textContent = lines.length ? lines.join("\n") : "Every yes/no matched the hand labels.";
 }
 
-function addUsage(response) {
-  const usage = response && response.usage || {};
-  tokensIn += usage.prompt_tokens || usage.input_tokens || 0;
-  tokensOut += usage.completion_tokens || usage.output_tokens || 0;
+function addUsage(usage = {}) {
+  tokensIn += usage.prompt_tokens || usage.input_tokens || usage.promptTokens || 0;
+  tokensOut += usage.completion_tokens || usage.output_tokens || usage.completionTokens || 0;
   $("usage").textContent = `${tokensIn.toLocaleString()} in · ${tokensOut.toLocaleString()} out`;
 }
 
@@ -423,8 +431,8 @@ async function runFilter() {
   const key = getKey();
   if (!key || !state.files) return;
   const run = session.beginFilter();
+  $("editor").textContent = "Filtering files…";
   $("run").disabled = true;
-  $("apply").disabled = true;
   tokensIn = 0;
   tokensOut = 0;
   state.decisions = [];
@@ -444,7 +452,7 @@ async function runFilter() {
       reasoningEffort: model === CHEAP_MODEL ? "none" : undefined,
       callLlm: async (req) => {
         const response = await postChat(req, { apiKey: key, baseUrl: lib.resolveBaseUrl() });
-        addUsage(response);
+        if (session.isCurrent(run)) addUsage(response.usage);
         return response;
       },
       onDecision: (decision) => {
@@ -457,9 +465,10 @@ async function runFilter() {
     $("phase").textContent = "filter done";
     renderFiles();
     renderGrade();
-    $("apply").disabled = false;
+    await showEditor(run);
   } catch (err) {
     if (!session.isCurrent(run)) return;
+    $("editor").textContent = "Run the filter again to edit the kept files.";
     $("phase").textContent = "filter failed";
     $("misses").textContent = err.message;
   } finally {
@@ -467,66 +476,38 @@ async function runFilter() {
   }
 }
 
-function renderDiff(diff) {
-  const pre = $("diff");
-  pre.replaceChildren();
-  if (!diff.trim()) { pre.textContent = "(no diff produced)"; return; }
-  for (const line of diff.split("\n")) {
-    const span = document.createElement("span");
-    span.textContent = line + "\n";
-    if (/^\+\+\+|^---|^@@|^diff |^a\/|^b\//.test(line)) span.className = "hdr";
-    else if (line.startsWith("+")) span.className = "add";
-    else if (line.startsWith("-")) span.className = "del";
-    pre.appendChild(span);
-  }
+function editorOptions() {
+  return { apiKey: getKey(), model: $("diffmodel").value.trim() || CHEAP_MODEL, onUsage: addUsage };
 }
 
-async function runApply() {
-  const key = getKey();
-  if (!key || !state.relevant) return;
-  const run = session.beginApply();
-  const relevant = state.relevant;
-  const taskText = state.task.task;
-  const kept = Object.keys(relevant);
-  if (!kept.length) {
-    $("diff").textContent = "The filter kept nothing, so generateDiff is not called.";
+async function showEditor(run) {
+  const kept = state.relevant;
+  if (!Object.keys(kept).length) {
+    $("editor").textContent = "The filter kept no files.";
     return;
   }
-  $("apply").disabled = true;
-  $("phase").textContent = `writing a diff from ${kept.length} file(s)…`;
-  $("diff").textContent = "";
   try {
-    const lib = await patchling();
-    if (!session.isCurrent(run)) return;
-    const model = $("diffmodel").value.trim() || CHEAP_MODEL;
-    const diff = await lib.generateDiff(lib.buildEnvironment(relevant), taskText, {
-      apiKey: key,
-      model,
-      reasoningEffort: model === CHEAP_MODEL ? "none" : undefined,
-      callLlm: async (req) => {
-        const response = await lib.callLlm(req);
-        addUsage(response);
-        return response;
-      },
-    });
-    if (!session.isCurrent(run)) return;
-    renderDiff(diff || "");
-    $("phase").textContent = "applying the diff to the kept files…";
-    const updated = await lib.smartapply(diff, relevant, { apiKey: key, model });
-    if (!session.isCurrent(run)) return;
-    const changed = [];
-    const paths = new Set([...Object.keys(relevant), ...Object.keys(updated)]);
-    for (const path of paths) {
-      if (updated[path] !== relevant[path]) changed.push(path);
-    }
-    $("phase").textContent = changed.length ? "apply changed " + changed.join(", ") : "apply produced no change";
-  } catch (err) {
-    if (!session.isCurrent(run)) return;
-    $("phase").textContent = "diff/apply failed";
-    $("diff").textContent = err.message;
-  } finally {
-    if (session.isCurrent(run)) $("apply").disabled = false;
+    // Source pin until an npm release includes patchling/element.
+    await import("https://cdn.jsdelivr.net/gh/255BITS/patchling@65d2e6a9295b5573532247cad4654d1c1d5c3770/src/element.js");
+  } catch (error) {
+    if (session.isCurrent(run)) $("editor").textContent = "Could not load the editor: " + error.message;
+    return;
   }
+  if (!session.isCurrent(run)) return;
+  const editor = document.createElement("describe-change");
+  editor.files = kept;
+  editor.goal = state.task.task;
+  editor.options = editorOptions();
+  editor.addEventListener("patchling-change", ({ detail }) => {
+    if (!session.isCurrent(run)) return;
+    const previous = state.relevant;
+    state.relevant = detail.files;
+    const paths = new Set([...Object.keys(previous), ...Object.keys(detail.files)]);
+    const changed = [...paths].filter(path => previous[path] !== detail.files[path]);
+    const action = detail.action === "undo" ? "Restored" : "Applied changes to";
+    $("phase").textContent = action + " " + changed.join(", ");
+  });
+  $("editor").replaceChildren(editor);
 }
 
 $("project").addEventListener("change", () => { fillTasks(); selectProject(); });
@@ -539,7 +520,6 @@ $("task").addEventListener("change", () => {
   }
 });
 $("run").addEventListener("click", () => { runFilter(); });
-$("apply").addEventListener("click", () => { runApply(); });
 
 try {
   const corpusResponse = await fetch("relevance/corpus.json");

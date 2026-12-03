@@ -350,6 +350,13 @@ cache key includes the file path. Figures quoted elsewhere — Flask recall 1.0
 and 0.8× overhead — are unverified. This repo does not treat them as measured
 results.
 
+After filtering, the **Edit the kept files** panel passes that map to
+`<describe-change>` and fills the goal with the selected task. Generate a
+diff, inspect the proposed file contents, and choose **Apply changes** or
+**Discard**. **Undo** restores the prior kept-file map. Selecting another task
+or rerunning the filter closes the previous editor. The sample corpus stays
+available for repeat runs.
+
 The page walks through three hand-labeled sample projects — a small Express
 bookstore API (`shelf`), a Python notebook CLI (`ink`), and a React recipe box
 (`pantry`). Labels live in `relevance/corpus.json` and are what a benchmark
