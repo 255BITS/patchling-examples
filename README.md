@@ -100,6 +100,20 @@ npx netlify deploy --prod --dir .     # or Cloudflare Pages / Vercel / GitHub Pa
   figures come from NanoGPT's `x_nanogpt_pricing`.
 - A no-op (empty/unparseable diff, or unchanged result) is shown explicitly, not silently.
 
+## Sharing an editable project
+
+In the overlay, 3D object and comic demos, choose **Share** to capture the current project files,
+including additions, deletions and the text in the editor. Copy the link to let someone open and
+edit their own copy. Shared overlay and 3D code runs when the recipient chooses **Run shared preview**.
+The comic shares its panel sources and config. The recipient can render an image from them.
+
+The demo puts gzip-compressed snapshots in the URL fragment when the link fits in 8,192 characters.
+For larger links, the dialog gives you a snapshot to publish yourself as a secret GitHub Gist.
+Name the file `patchling-project.json`, then paste the published Gist URL into the dialog.
+The demo verifies the contents and links to that revision. Anyone with the link can read all the
+files. Review them for secrets before sharing. Snapshots support up to 256 text files and 512 KiB
+of UTF-8 JSON.
+
 ## Realtime video overlay (`overlay.html`)
 
 A second demo that shows patchling editing a **multi-file project**: a broadcast/stream
