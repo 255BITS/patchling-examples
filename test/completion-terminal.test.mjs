@@ -84,3 +84,29 @@ for (const page of pages) {
     assert.equal(h.state.cancelled, 1); assert.equal(h.state.released, 1);
   });
 }
+
+for (const page of pages) {
+  test(`${page}: a malformed data event fails even when followed by DONE`, async () => {
+    const h = harness(page, [delta, 'data: {"choices":\n\ndata: [DONE]\n\n']);
+    await assert.rejects(h.api.streamingCallLlm('Generating diff')(options), { name: 'IncompleteCompletionError' });
+    assert.equal(h.prog.outDone, 0);
+    assert.equal(h.prog.liveIn, 0);
+    assert.equal(h.state.released, 1);
+  });
+  test(`${page}: CR and split CRLF preserve the complete streamed response`, async () => {
+    const h = harness(page, [': keepalive\r', '\n' + delta.replaceAll('\n', '\r'),
+      'data: {"choices":[],"x_nanogpt_pricing":{"inputTokens":7}}\r', '\n\r', '\ndata: [DONE]\r\r']);
+    const answer = await h.api.streamingCallLlm('Generating diff')(options);
+    assert.equal(answer.choices[0].message.content, 'diff prefix');
+    assert.equal(h.prog.inDone, 7);
+  });
+}
+
+for (const page of pages) {
+  test(`${page}: late content after a finished choice cannot become output`, async () => {
+    const h = harness(page, [frame({ choices: [{ delta: { content: 'final' }, finish_reason: 'stop' }] }),
+      delta + 'data: [DONE]\n\n']);
+    await assert.rejects(h.api.streamingCallLlm('Generating diff')(options), { name: 'IncompleteCompletionError' });
+    assert.equal(h.prog.outDone, 0);
+  });
+}

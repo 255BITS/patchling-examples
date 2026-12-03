@@ -944,3 +944,14 @@ test("offline check is syntax and imports only", () => {
   assert.equal(check.status, 0, check.stderr + check.stdout);
   assert.match(check.stdout, /offline check ok/);
 });
+
+test("a length-limited no keeps the file until a fresh complete decision", async () => {
+  let calls = 0;
+  const opts = { cache: new MemoryCache(), log() {}, callLlm: async () => ({
+    choices: [{ message: { content: "no" }, finish_reason: ++calls === 1 ? "length" : "stop" }],
+  }) };
+  const files = { "a.js": "text" };
+  assert.equal((await filterRelevant(files, TASK, opts)).failedOpen, 1);
+  assert.equal((await filterRelevant(files, TASK, opts)).dropped["a.js"], "text");
+  assert.equal(calls, 2);
+});

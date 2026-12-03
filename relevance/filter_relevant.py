@@ -545,22 +545,20 @@ def _message_text(response: Any) -> str:
     """Model text. A bad envelope raises so the caller can fail open."""
     if response is None or isinstance(response, (bytes, bytearray, str, int, float, bool)):
         raise ValueError("non-JSON relevance response")
-    if isinstance(response, dict):
-        choices = response.get("choices")
-        if not isinstance(choices, list) or not choices:
-            raise ValueError("missing choices")
-        message = choices[0].get("message") if isinstance(choices[0], dict) else None
-        if not isinstance(message, dict):
-            raise ValueError("missing message")
-        content = message.get("content")
-        if not isinstance(content, str):
-            raise ValueError("missing content")
-        return content
-    choices = getattr(response, "choices", None)
-    if not choices:
+
+    def field(obj, name):
+        return obj.get(name) if isinstance(obj, dict) else getattr(obj, name, None)
+
+    choices = field(response, "choices")
+    if not choices or not isinstance(choices, (list, tuple)):
         raise ValueError("missing choices")
-    message = getattr(choices[0], "message", None)
-    content = getattr(message, "content", None)
+    reason = field(choices[0], "finish_reason")
+    if reason in ("length", "content_filter"):
+        raise ValueError(f"Incomplete completion: {reason}")
+    message = field(choices[0], "message")
+    if message is None:
+        raise ValueError("missing message")
+    content = field(message, "content")
     if not isinstance(content, str):
         raise ValueError("missing content")
     return content
