@@ -5,7 +5,7 @@ The browser demos use **[patchling](https://patchling.app)**
 entirely in the browser, powered by [NanoGPT](https://nano-gpt.com/r/FXrrGWE4). No server, no build,
 no install.
 
-**Live demos** · [diff → smartapply](https://255bits.github.io/patchling-examples/) · [realtime video overlay](https://255bits.github.io/patchling-examples/overlay.html) · [3d object studio](https://255bits.github.io/patchling-examples/object3d.html) · [AI-liftoff comic](https://255bits.github.io/patchling-examples/comic.html) · [MARVIS](https://255bits.github.io/patchling-examples/marvis.html) · [picture me as…](https://255bits.github.io/patchling-examples/pictureme.html) · [count to 100](https://255bits.github.io/patchling-examples/count.html) · [relevance filter](https://255bits.github.io/patchling-examples/relevance.html)
+**Live demos** · [résumé editor](https://255bits.github.io/patchling-examples/resume.html) · [diff → smartapply](https://255bits.github.io/patchling-examples/) · [realtime video overlay](https://255bits.github.io/patchling-examples/overlay.html) · [3d object studio](https://255bits.github.io/patchling-examples/object3d.html) · [AI-liftoff comic](https://255bits.github.io/patchling-examples/comic.html) · [MARVIS](https://255bits.github.io/patchling-examples/marvis.html) · [picture me as…](https://255bits.github.io/patchling-examples/pictureme.html) · [count to 100](https://255bits.github.io/patchling-examples/count.html) · [relevance filter](https://255bits.github.io/patchling-examples/relevance.html)
 
 **Python notebook** · [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/255BITS/patchling-examples/blob/master/notebooks/catalog.ipynb)
 
@@ -99,6 +99,23 @@ npx netlify deploy --prod --dir .     # or Cloudflare Pages / Vercel / GitHub Pa
   with a streaming `callLlm` injected so the diff/file build up live and exact token/cost
   figures come from NanoGPT's `x_nanogpt_pricing`.
 - A no-op (empty/unparseable diff, or unchanged result) is shown explicitly, not silently.
+
+## Résumé editor (`resume.html`)
+
+Open [the résumé editor](https://255bits.github.io/patchling-examples/resume.html)
+or open `resume.html` locally. Edit `resume.md` or `theme.css` to update the
+live preview. The Markdown renderer supports headings, paragraphs, ordered
+and unordered lists, bold, italics, inline code, and HTTP(S) or email links.
+The preview renders raw HTML as text and blocks external resources.
+
+For a goal such as “tailor this for a staff backend role,” enter a NanoGPT API
+key and choose **Apply goal**. The page sends the two files and your goal to
+NanoGPT using Patchling’s `generateDiff` and `smartapply`. **Undo goal** restores
+both files together. The résumé and key stay in page memory between edits.
+
+Choose **Print / Save PDF** and select **Save as PDF** in your browser’s print
+dialog. It prints the full themed résumé, including pages beyond the preview
+viewport. Manual editing, live preview, and printing work offline.
 
 ## Realtime video overlay (`overlay.html`)
 
