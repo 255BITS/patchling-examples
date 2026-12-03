@@ -7,6 +7,16 @@ function outcome(files, path, original) {
   return { status: files[path] === original ? 'Unchanged' : 'Applied', output: files[path] };
 }
 
+export function expectedDifference(output, expected) {
+  if (output === expected) return '';
+  const actualLines = output.split('\n');
+  const expectedLines = expected.split('\n');
+  let line = 0;
+  while (actualLines[line] === expectedLines[line]) line++;
+  const show = text => text === undefined ? 'end of file' : JSON.stringify(text);
+  return 'Line ' + (line + 1) + ' expected ' + show(expectedLines[line]) + ' and got ' + show(actualLines[line]) + '.';
+}
+
 function measured(value) {
   if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
   const number = Number(value);

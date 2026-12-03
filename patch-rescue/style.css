@@ -30,7 +30,8 @@ section { border-top:2px solid var(--accent); background:var(--panel); padding:1
 h2 { font-size:1rem; margin:0; }
 .status { margin:.4rem 0 .1rem; font-size:1.15rem; font-weight:620; }
 pre { background:var(--bg); padding:.7rem; margin:.7rem 0 0; overflow:auto; max-height:24rem; }
-form p, #detail { font-size:.9rem; }
+form p, #detail { font-size:.9rem; overflow-wrap:anywhere; }
+#provenance { max-width:100%; overflow-wrap:anywhere; }
 form input { width:100%; margin-bottom:.6rem; }
 @media (max-width:680px) {
   .pair { grid-template-columns:minmax(0,1fr); }

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { comparePatch, describeCost } from './demo.mjs';
+import { comparePatch, describeCost, expectedDifference } from './demo.mjs';
 
 const samples = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url)));
 const sampleById = id => samples.find(sample => sample.id === id);
@@ -23,6 +23,12 @@ for (const sample of samples) {
     assert.ok([1, 128].includes(check.status), check.stderr);
     assert.match(check.stderr, /error:/);
     assert.doesNotMatch(check.stderr, /No such file or directory/);
+    if (sample.id.startsWith('llm-patch-')) {
+      // The archived Qwen patches have bare paths. Check those paths too.
+      const bare = spawnSync('git', ['apply', '-p0', '--check', '-'], { cwd: dir, input: sample.patch, encoding: 'utf8' });
+      assert.match(bare.stderr, /corrupt patch|patch does not apply/);
+      assert.ok(bare.status === 1 || bare.status === 128);
+    }
   });
 }
 
@@ -103,3 +109,30 @@ test('no-op and deletion have distinct outcomes', async () => {
   assert.equal(deleted.applied.status, 'Deleted file');
   assert.equal(deleted.smart.status, 'Deleted file');
 });
+
+test('G04 pointer drift surfaces the first wrong identifier returned by 0.3.2', async () => {
+  const sample = sampleById('llm-patch-225d7d56-qwen2-5-coder-7b');
+  const result = await comparePatch(sample.original, sample.patch);
+  assert.equal(result.applied.status, 'Could not apply');
+  assert.equal(result.smart.status, 'Applied');
+  assert.equal(expectedDifference(result.smart.output, sample.expected),
+    'Line 72 expected "    const char **input_ptr = &expression;" and got "    const char **input = &expression;".');
+});
+
+test('G04 token pointer needs a model and keeps the local comparison free', async () => {
+  const sample = sampleById('llm-patch-2bab967b-qwen2-5-coder-7b');
+  const result = await comparePatch(sample.original, sample.patch);
+  assert.equal(result.applied.status, 'Could not apply');
+  assert.equal(result.smart.needsModel, true);
+  assert.equal(result.meter.calls, 0);
+});
+
+for (const id of ['llm-patch-459ad31c-qwen2-5-coder-7b', 'llm-patch-af5c7f29-qwen2-5-coder-7b']) {
+  test(id + ' recovers the complete expected file with zero model calls', async () => {
+    const sample = sampleById(id);
+    const result = await comparePatch(sample.original, sample.patch);
+    assert.equal(result.applied.output, sample.expected);
+    assert.equal(result.smart.output, sample.expected);
+    assert.equal(result.meter.calls, 0);
+  });
+}
