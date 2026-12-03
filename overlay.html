@@ -146,7 +146,7 @@
 
     <div id="progress">
       <span class="spin">◐</span> <b id="phase">starting…</b> · ⏱ <span id="elapsed">0.0</span>s
-      <div class="metrics">↓ <span id="inTok">0</span> in · ↑ <span id="outTok">0</span> out · <span id="cost">$0.00000</span> <span id="live" class="dim"></span></div>
+      <div class="metrics">↓ <span id="inTok">0</span> in · ↑ <span id="outTok">0</span> out · <span id="cost">$0.00000</span> <span id="livenote" class="dim"></span></div>
     </div>
     <div id="changes"></div>
 
@@ -507,7 +507,7 @@ function streamingCallLlm(phase) {
           const current = words(content) + words(reasoning);
           prog.liveOut += current - prevOut; prevOut = current; recost();
           const now = performance.now();
-          if (now - lastTick > 80) { lastTick = now; paintUsage(); $("live").textContent = content ? "" : "· thinking…"; }
+          if (now - lastTick > 80) { lastTick = now; paintUsage(); $("livenote").textContent = content ? "" : "· thinking…"; }
         }
       }));
     } catch (error) {
@@ -518,7 +518,7 @@ function streamingCallLlm(phase) {
     prog.inDone += pricing?.inputTokens ?? inEst;
     prog.outDone += pricing?.outputTokens ?? prevOut;
     prog.cost += pricing?.costUsd ?? pricing?.cost ?? myCost; // exact, else keep the estimate
-    paintUsage(); $("live").textContent = "";
+    paintUsage(); $("livenote").textContent = "";
     return { choices: [{ message: { content } }] };
   };
 }
@@ -721,11 +721,14 @@ function renderTabs() {
 function selectFile(path) {
   commitEditor();
   active = path;
-  $("activelabel").textContent = path;
-  $("editor").value = files[path] ?? "";
+  loadEditor();
   renderTabs();
 }
-function loadEditor() { if (active != null) { $("activelabel").textContent = active; $("editor").value = files[active] ?? ""; } }
+function loadEditor() {
+  $("activelabel").textContent = active ?? "No file selected";
+  $("editor").value = files[active] ?? "";
+  $("editor").disabled = active == null;
+}
 function addFile() {
   const path = prompt("New file path (e.g. layers/clock.svg)");
   if (!path) return;
@@ -786,10 +789,11 @@ function refreshPreview() {
   $("pvframe").srcdoc = bundle(files);
 }
 function scheduleLive() {
-  if (!$("live").checked) return;
   clearTimeout(liveTimer);
+  if (!$("live").checked) return;
   liveTimer = setTimeout(refreshPreview, 450);
 }
+$("live").addEventListener("change", scheduleLive);
 $("refresh").addEventListener("click", () => {
   previewEnabled = true;
   $("refresh").textContent = "↻ replay";
@@ -871,7 +875,7 @@ async function run() {
   $("run").disabled = true; $("undo").disabled = true; curPhase = ""; $("diff").textContent = ""; $("changes").textContent = "";
   prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = 0; paintUsage();
   $("progress").style.display = "block"; document.querySelector("#progress .spin").style.display = "";
-  $("live").textContent = ""; $("phase").textContent = "starting…";
+  $("livenote").textContent = ""; $("phase").textContent = "starting…";
   const t0 = performance.now();
   const timer = setInterval(() => { $("elapsed").textContent = ((performance.now() - t0) / 1000).toFixed(1); }, 100);
 
@@ -894,12 +898,13 @@ async function run() {
       const added = [...afterKeys].filter((k) => !beforeKeys.has(k));
       const removed = [...beforeKeys].filter((k) => !afterKeys.has(k));
       const changed = [...afterKeys].filter((k) => beforeKeys.has(k) && before[k] !== updated[k]);
-      undoSnapshot = inputFiles;
-      files = updated;
-      if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
-      renderTabs(); loadEditor(); refreshPreview();
       showChanges(added, removed, changed);
-      $("undo").disabled = false;
+      if (added.length || removed.length || changed.length) {
+        undoSnapshot = inputFiles;
+        files = updated;
+        if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
+        renderTabs(); loadEditor(); refreshPreview();
+      }
     }
     $("phase").textContent = "done"; document.querySelector("#progress .spin").style.display = "none";
   } catch (e) {

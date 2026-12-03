@@ -975,11 +975,14 @@ function renderTabs() {
 function selectFile(path) {
   commitEditor();
   active = path;
-  $("activelabel").textContent = path;
-  $("editor").value = files[path] ?? "";
+  loadEditor();
   renderTabs();
 }
-function loadEditor() { if (active != null) { $("activelabel").textContent = active; $("editor").value = files[active] ?? ""; } }
+function loadEditor() {
+  $("activelabel").textContent = active ?? "No file selected";
+  $("editor").value = files[active] ?? "";
+  $("editor").disabled = active == null;
+}
 function addFile() {
   const path = prompt("New file path (e.g. backstory.md)", "backstory.md");
   if (!path) return;
@@ -1112,22 +1115,23 @@ async function genFace(prompt, key, nonce) {
   return { url, cost: exact ? j.cost : IMG_PRICE_EST, exact, balance: typeof j.remainingBalance === "number" ? j.remainingBalance : null };
 }
 async function renderFace(opts = {}) {
+  const myToken = ++faceToken;
+  faceLoading(false);
   const key = getKey(); if (!key) return;
   commitEditor();
-  const myToken = ++faceToken;
   const prompt = portraitPrompt();
   if (!prompt) { setFaceStatus("portrait.md is empty."); return; }
   const nonce = opts.force ? ++faceNonce : 0;
-  const h = await promptHash(JSON.stringify({ m: IMG_MODEL, s: IMG_SIZE, p: prompt, nonce }));
-  if (myToken !== faceToken) return;
-  if (imageCache[h]) { showFace(imageCache[h]); idleFaceStatus(); persist(); return; }
-  faceLoading(true);
-  setFaceStatus(`<span class="spin">◐</span> rendering its face with <b>${IMG_MODEL}</b>…`);
   try {
+    const h = await promptHash(JSON.stringify({ m: IMG_MODEL, s: IMG_SIZE, p: prompt, nonce }));
+    if (myToken !== faceToken) return;
+    if (imageCache[h]) { showFace(imageCache[h]); idleFaceStatus(); persist(); return; }
+    faceLoading(true);
+    setFaceStatus(`<span class="spin">◐</span> rendering its face with <b>${IMG_MODEL}</b>…`);
     const { url, cost, exact, balance } = await genFace(prompt, key, nonce);
+    faceStats.count++; faceStats.cost += cost; if (!exact) faceStats.exact = false;
     imageCache[h] = url;
     if (myToken !== faceToken) return;
-    faceStats.count++; faceStats.cost += cost; if (!exact) faceStats.exact = false;
     if (balance != null) lastBalance = balance;
     showFace(url); idleFaceStatus(); persist();
   } catch (e) {
@@ -1210,15 +1214,16 @@ async function run() {
       const added = [...afterKeys].filter((k) => !beforeKeys.has(k));
       const removed = [...beforeKeys].filter((k) => !afterKeys.has(k));
       const changed = [...afterKeys].filter((k) => beforeKeys.has(k) && before[k] !== updated[k]);
-      undoSnapshot = inputFiles;
-      files = updated;
-      if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
-      applyStyle(); applyConfig();   // MARVIS may have rewritten its own theme / config this beat
-      renderTabs(); loadEditor(); renderChat();
       showChanges(added, removed, changed);
-      $("undo").disabled = false;
-      if (files["portrait.md"] !== portraitBefore) renderFace();
-      persist();
+      if (added.length || removed.length || changed.length) {
+        undoSnapshot = inputFiles;
+        files = updated;
+        if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
+        applyStyle(); applyConfig();   // MARVIS may have rewritten its own theme / config this beat
+        renderTabs(); loadEditor(); renderChat();
+        if (files["portrait.md"] !== portraitBefore) renderFace();
+        persist();
+      }
     }
     $("phase").textContent = "done"; document.querySelector("#progress .spin").style.display = "none";
   } catch (e) {
