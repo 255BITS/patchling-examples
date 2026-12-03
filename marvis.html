@@ -378,7 +378,7 @@ $("theme").textContent = EMBEDDED_SEED["style.css"];
 
 // ---------- patchling (dynamic import so the theme above paints first) ----------
 const { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply, setEnv } =
-  await import("https://esm.sh/patchling");
+  await import("https://esm.sh/patchling@0.3.2");
 
 // ---------- endpoints + runtime config (filled by applyConfig) ----------
 const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
