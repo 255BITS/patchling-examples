@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rescue a broken patch · Patchling examples</title>
+  <link rel="stylesheet" href="patch-rescue/style.css">
+  <script type="importmap">{"imports":{"patchling":"https://esm.sh/patchling@0.3.2"}}</script>
+</head>
+<body>
+  <main>
+    <nav><a href="./">← Patchling examples</a></nav>
+    <h1>Rescue a broken patch</h1>
+    <p class="intro">Paste a file and a patch that Git rejected. Compare what <code>applyDiff</code> and <code>smartapply</code> can recover from the same input.</p>
+    <div class="sample">
+      <div><label for="case">Load an example</label>
+        <select id="case" disabled><option value="">Custom patch</option></select>
+      </div>
+      <div id="provenance" hidden><p id="note"></p><small>Verified with <code>git apply --check</code> · <a id="source">Source</a></small></div>
+    </div>
+    <div class="pair">
+      <div><label for="original">Original file <span id="path"></span></label>
+        <textarea id="original" spellcheck="false" autocapitalize="off" placeholder="Paste the file before the edit"></textarea>
+      </div>
+      <div><label for="patch">Proposed patch</label>
+        <textarea id="patch" spellcheck="false" autocapitalize="off" placeholder="Paste a single-file diff, including the file header"></textarea>
+      </div>
+    </div>
+    <div class="actions"><button id="run" disabled>Compare locally</button><span>Runs in this tab · $0</span></div>
+    <p id="message" role="status">Loading Patchling…</p>
+    <div class="pair" id="results" hidden>
+      <section><h2><code>applyDiff</code></h2>
+        <p class="status" id="directStatus"></p><small>$0 · 0 model calls</small>
+        <pre id="directOutput" hidden></pre>
+      </section>
+      <section><h2><code>smartapply</code></h2>
+        <p class="status" id="smartStatus"></p><small id="meter"></small>
+        <p id="detail" hidden></p><pre id="smartOutput" hidden></pre>
+        <form id="fallback" hidden>
+          <p>Send this file and patch to NanoGPT for one model call using <code id="model"></code>. Your NanoGPT account may be charged.</p>
+          <label for="key">NanoGPT API key</label>
+          <input type="password" id="key" required autocomplete="off" spellcheck="false">
+          <button>Run with NanoGPT</button>
+        </form>
+      </section>
+    </div>
+    <noscript>Enable JavaScript to compare patches.</noscript>
+  </main>
+  <script type="module">
+    import('./patch-rescue/page.mjs').catch(() => {
+      document.getElementById('message').textContent = 'Could not load the demo. Check your connection and reload.';
+    });
+  </script>
+</body>
+</html>

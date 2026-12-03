@@ -1,0 +1,7 @@
+{
+  "name": "patchling-patch-rescue-demo",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test demo.test.mjs" },
+  "devDependencies": { "patchling": "0.3.2" }
+}

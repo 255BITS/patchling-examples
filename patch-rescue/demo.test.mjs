@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { comparePatch, describeCost } from './demo.mjs';
+
+const samples = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url)));
+const sampleById = id => samples.find(sample => sample.id === id);
+const stale = sampleById('sloppy_wrong_context');
+
+for (const sample of samples) {
+  test(sample.id + ' is rejected by Git on the supplied original', t => {
+    const dir = mkdtempSync(join(tmpdir(), 'patchling-rescue-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    execFileSync('git', ['init', '--quiet'], { cwd: dir });
+    const file = join(dir, sample.path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, sample.original);
+    const check = spawnSync('git', ['apply', '--check', '-'], { cwd: dir, input: sample.patch, encoding: 'utf8' });
+    assert.ifError(check.error);
+    assert.ok([1, 128].includes(check.status), check.stderr);
+    assert.match(check.stderr, /error:/);
+    assert.doesNotMatch(check.stderr, /No such file or directory/);
+  });
+}
+
+test('smartapply adapts renamed arguments locally after applyDiff cannot apply', async () => {
+  const sample = sampleById('hard_renamed_fn');
+  const result = await comparePatch(sample.original, sample.patch);
+  assert.equal(result.applied.status, 'Could not apply');
+  assert.equal(result.smart.output, sample.expected);
+  assert.equal(describeCost(result.meter), '$0 · 0 model calls');
+});
+
+test('both engines apply the miscounted hunk locally, byte for byte', async () => {
+  const sample = sampleById('single-line-mod-retry-count');
+  const result = await comparePatch(sample.original, sample.patch);
+  assert.equal(result.applied.output, sample.expected);
+  assert.equal(result.smart.output, sample.expected);
+  assert.equal(result.meter.calls, 0);
+});
+
+test('fallback needs an explicit request and key, including when a request function is available', async () => {
+  const result = await comparePatch(stale.original, stale.patch, { fetchImpl: assert.fail });
+  assert.equal(result.applied.status, 'Could not apply');
+  assert.equal(result.smart.needsModel, true);
+  assert.equal(result.meter.calls, 0);
+});
+
+test('a provider response goes through smartapply and retains model-reported usage', async () => {
+  let requests = 0;
+  const result = await comparePatch(stale.original, stale.patch, {
+    apiKey: 'test-only', fetchImpl: async (url, options) => {
+      requests++;
+      assert.equal(url, 'https://nano-gpt.com/api/v1/chat/completions');
+      assert.equal(options.headers.Authorization, 'Bearer test-only');
+      const params = JSON.parse(options.body);
+      assert.equal(params.include_usage, true);
+      assert.ok(params.messages.some(m => m.content.includes(stale.original)));
+      return Response.json({
+        // The model copied stale context. smartapply must replay just the edit.
+        choices: [{ finish_reason: 'stop', message: { content: stale.expected.replace('TIMEOUT = 30', 'TIMEOUT=30') } }],
+        usage: { prompt_tokens: 101, completion_tokens: 21, cost: 0.000032 },
+      });
+    },
+  });
+  assert.equal(requests, 1);
+  assert.equal(result.smart.output, stale.expected);
+  assert.equal(describeCost(result.meter), '$0.000032 · 1 model call · 101 tokens in · 21 tokens out');
+});
+
+test('a provider failure does not present a successful apply or a zero charge', async () => {
+  const result = await comparePatch(stale.original, stale.patch, {
+    apiKey: 'test-only', fetchImpl: async () => { throw new Error('Provider unavailable'); },
+  });
+  assert.equal(result.smart.status, 'Failed');
+  assert.equal(result.smart.error, 'Provider unavailable');
+  assert.equal(describeCost(result.meter), 'Cost unavailable · 1 model call');
+});
+
+test('missing, zero and non-USD prices stay distinct', () => {
+  for (const costUsd of [undefined, null, '', ' ', false, -1]) {
+    assert.match(describeCost({ calls: 1, pricing: { costUsd } }), /^Cost unavailable/);
+  }
+  assert.match(describeCost({ calls: 1, pricing: { costUsd: '0' } }), /^\$0 · 1/);
+  assert.match(describeCost({ calls: 1, pricing: { cost: 0.10, paymentSource: 'XNO' } }), /^0.1 XNO/);
+});
+
+test('invalid and multi-file input cannot be reported as a successful comparison', async () => {
+  for (const patch of ['no headers', stale.patch + stale.patch.replaceAll('cfg.py', 'other.py'),
+    '*** Begin Patch\n*** Update File: one\n@@\n-a\n+b\n*** Update File: two\n@@\n-c\n+d\n*** End Patch']) {
+    await assert.rejects(comparePatch(stale.original, patch), /single-file/);
+  }
+});
+
+test('no-op and deletion have distinct outcomes', async () => {
+  const noop = await comparePatch('hello\n', '--- a/x\n+++ b/x\n@@ -1 +1 @@\n-hello\n+hello\n');
+  assert.equal(noop.applied.status, 'Unchanged');
+  assert.equal(noop.smart.status, 'Unchanged');
+  const deleted = await comparePatch('hello\n', '--- a/x\n+++ /dev/null\n@@ -1 +0,0 @@\n-hello\n');
+  assert.equal(deleted.applied.status, 'Deleted file');
+  assert.equal(deleted.smart.status, 'Deleted file');
+});
