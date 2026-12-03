@@ -124,7 +124,7 @@
   <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · top = each frontier lab's latest flagship · price = $ in / $ out per 1M · Enter to use exact text</div>
 </div>
 
-<div class="lab">
+<div class="lab" inert>
   <!-- LEFT: the multi-file project + the goal -->
   <div>
     <label>Project files <span class="dim">(patchling edits, adds &amp; removes these)</span></label>
@@ -139,7 +139,10 @@
     <div style="display:flex;gap:.5rem;align-items:center">
       <button id="run" class="go primary">Diff &amp; apply → re-render</button>
       <button id="undo" class="go" disabled>↶ undo</button>
+      <button id="share" class="go" disabled>Share</button>
     </div>
+
+    <div id="share-status" role="status" class="dim"></div>
 
     <div id="progress">
       <span class="spin">◐</span> <b id="phase">starting…</b> · ⏱ <span id="elapsed">0.0</span>s
@@ -185,6 +188,7 @@
   <b>Other examples</b> · <a href="index.html">patchling · diff → smartapply</a> · <a href="object3d.html">🧊 3d object studio</a> · <a href="comic.html">📖 AI-liftoff comic</a> · <a href="marvis.html">🤖 MARVIS</a> · <a href="relevance.html">relevance filter</a> · <a href="count.html">🔢 count to 100</a>
 </footer>
 
+<script src="project-share.js"></script>
 <script type="module">
 import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply, setEnv }
   from "https://esm.sh/patchling@0.3.2";
@@ -232,7 +236,8 @@ async function clientId() {
 async function signIn() {
   const id = await clientId();
   const verifier = rand(32), state = rand(16);
-  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id }));
+  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id,
+    projectHash: location.hash.startsWith("#project=") && location.hash.length <= 8192 ? location.hash : "" }));
   const u = new URL(`${NANOGPT}/oauth/authorize`);
   u.search = new URLSearchParams({
     response_type: "code", client_id: id, redirect_uri: REDIRECT_URI, scope: "api.use models.read",
@@ -248,6 +253,7 @@ async function handleRedirect() {
   sessionStorage.removeItem("pkce");
   if (p.get("error")) throw new Error(p.get("error"));
   if (!saved || p.get("state") !== saved.state) throw new Error("state mismatch");
+  if (saved.projectHash?.startsWith("#project=")) history.replaceState({}, "", REDIRECT_URI + saved.projectHash);
   const r = await fetch(`${NANOGPT}/oauth/token`, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id,
@@ -531,7 +537,7 @@ function projectEdited() {
   $("undo").disabled = true;
 }
 function commitEditor() {
-  if (active != null && files[active] !== undefined && files[active] !== $("editor").value) {
+  if (active != null && files[active] !== undefined && files[active].replace(/\r\n?/g, "\n") !== $("editor").value) {
     files[active] = $("editor").value;
     projectEdited();
   }
@@ -773,8 +779,9 @@ function bundle(map) {
 }
 
 // ---------- live preview ----------
-let liveTimer = null;
+let liveTimer = null, previewEnabled = true;
 function refreshPreview() {
+  if (!previewEnabled) return;
   commitEditor();
   $("pvframe").srcdoc = bundle(files);
 }
@@ -783,7 +790,11 @@ function scheduleLive() {
   clearTimeout(liveTimer);
   liveTimer = setTimeout(refreshPreview, 450);
 }
-$("refresh").addEventListener("click", refreshPreview);
+$("refresh").addEventListener("click", () => {
+  previewEnabled = true;
+  $("refresh").textContent = "↻ replay";
+  refreshPreview();
+});
 // Webcam behind the transparent overlay = the real OBS-over-camera preview.
 let camStream = null;
 function stopCam() {
@@ -921,8 +932,18 @@ $("undo").addEventListener("click", () => {
   renderModelRow("diff"); renderModelRow("apply");
   try { await handleRedirect(); } catch (e) { $("status").textContent = "sign-in error: " + e.message; }
   renderAuth();
-  files = await loadSeed();
+  const sharing = typeof ProjectShare !== "undefined";
+  const shared = sharing ? await ProjectShare.load("overlay") : null;
+  files = shared ?? await loadSeed();
+  if (sharing) ProjectShare.bind("overlay", () => { commitEditor(); return files; }, getKey);
+  else $("share").hidden = true;
+  document.querySelector(".lab").inert = false;
   active = fileOrder().includes("preview.html") ? "preview.html" : (fileOrder()[0] || null);
+  if (shared) {
+    previewEnabled = false;
+    $("refresh").textContent = "Run shared preview";
+    $("pvframe").srcdoc = "<p style='font:15px system-ui;padding:1em'>Review the files, then choose Run shared preview to execute this project.</p>";
+  }
   renderTabs(); loadEditor(); refreshPreview();
   loadModels();
 })();
