@@ -524,20 +524,31 @@ $("signout").onclick = ()=> setKey(null);
 
 // ---------- photo handling ----------
 let photoDataUrl = null;                 // the uploaded photo (downscaled), kept at full aspect
-function downscale(file, max=1600){       // generous source size; we crop down per request
-  return new Promise((res,rej)=>{
-    const img=new Image();
-    img.onload=()=>{
-      let {width:w,height:h}=img;
-      const scale=Math.min(1, max/Math.max(w,h));
-      w=Math.round(w*scale); h=Math.round(h*scale);
-      const c=document.createElement("canvas"); c.width=w; c.height=h;
-      c.getContext("2d").drawImage(img,0,0,w,h);
-      res(c.toDataURL("image/jpeg",0.92));
-    };
-    img.onerror=rej;
-    img.src=URL.createObjectURL(file);
-  });
+let photoRevision = 0, cancelCapture = null;
+function beginPhoto(){
+  photoRevision++;
+  cancelCapture?.();
+  cancelCapture = null;
+  return photoRevision;
+}
+
+async function downscale(file, max=1600){
+  const img = new Image(), url = URL.createObjectURL(file);
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error("Could not decode the image."));
+      img.src = url;
+    });
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.92);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 // ---------- output size: respect each model's supported resolutions ----------
@@ -584,24 +595,33 @@ async function prep(){
   const imageData = await cropToAspect(photoDataUrl, aspect, 1024);
   return { im, size, imageData };
 }
-async function setPhoto(file){
-  if(!file || !file.type.startsWith("image/")) return;
-  photoDataUrl = await downscale(file);
-  $("preview").src = photoDataUrl;
-  $("preview").style.display = "block";
-  $("dropEmpty").style.display = "none";
-  $("drop").classList.add("has");
-  $("clearBtn").style.display = "";
+function showPhoto(data){
+  photoDataUrl = data;
+  $("preview").src = data || "";
+  $("preview").style.display = data ? "block" : "none";
+  $("dropEmpty").style.display = data ? "none" : "";
+  if(data) $("drop").classList.add("has"); else $("drop").classList.remove("has");
+  $("clearBtn").style.display = data ? "" : "none";
   updateGo();
 }
+async function setPhoto(file){
+  if(!file || !file.type.startsWith("image/")) return;
+  const revision = beginPhoto();
+  try {
+    const data = await downscale(file);
+    if(revision === photoRevision) showPhoto(data);
+  } catch(e) {
+    if(revision === photoRevision) $("errmsg").textContent = "image error: " + e.message;
+  }
+}
 function clearPhoto(){
-  photoDataUrl=null; $("preview").src=""; $("preview").style.display="none";
-  $("dropEmpty").style.display=""; $("drop").classList.remove("has"); $("clearBtn").style.display="none"; updateGo();
+  beginPhoto();
+  showPhoto(null);
 }
 const drop=$("drop"), file=$("file");
 drop.onclick = (e)=>{ if(e.target.id!=="preview"||!photoDataUrl) file.click(); };
 drop.onkeydown = (e)=>{ if(e.key==="Enter"||e.key===" ") file.click(); };
-file.onchange = ()=> setPhoto(file.files[0]);
+file.onchange = ()=> { const selected = file.files[0]; file.value = ""; return setPhoto(selected); };
 $("clearBtn").onclick = clearPhoto;
 ["dragenter","dragover"].forEach(ev=> drop.addEventListener(ev,(e)=>{e.preventDefault(); drop.classList.add("drag");}));
 ["dragleave","drop"].forEach(ev=> drop.addEventListener(ev,(e)=>{e.preventDefault(); drop.classList.remove("drag");}));
@@ -610,19 +630,39 @@ addEventListener("paste",(e)=>{ const it=[...(e.clipboardData?.items||[])].find(
 
 // camera
 $("camBtn").onclick = async ()=>{
-  try{
-    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});
-    const v=document.createElement("video"); v.srcObject=stream; v.playsInline=true; await v.play();
-    // simple capture: wait a tick then grab a frame
-    await new Promise(r=>setTimeout(r,400));
-    const c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
-    c.getContext("2d").drawImage(v,0,0);
-    stream.getTracks().forEach(t=>t.stop());
-    photoDataUrl = c.toDataURL("image/jpeg",0.92);
-    $("preview").src=photoDataUrl; $("preview").style.display="block"; $("dropEmpty").style.display="none";
-    $("drop").classList.add("has"); $("clearBtn").style.display=""; updateGo();
-  }catch(e){ $("errmsg").textContent = "camera unavailable: "+e.message; }
+  if(cancelCapture) return;
+  const revision = beginPhoto();
+  let stream, video;
+  function release(){
+    if(stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+    if(video) video.srcObject = null;
+  }
+  cancelCapture = release;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});
+    if(revision !== photoRevision) return;
+    video = document.createElement("video");
+    video.srcObject = stream;
+    video.playsInline = true;
+    await video.play();
+    await new Promise(resolve => setTimeout(resolve, 400));
+    if(revision !== photoRevision) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    showPhoto(canvas.toDataURL("image/jpeg", 0.92));
+  } catch(e) {
+    if(revision === photoRevision) $("errmsg").textContent = "camera unavailable: " + e.message;
+  } finally {
+    release();
+    if(cancelCapture === release) cancelCapture = null;
+  }
 };
+addEventListener("pagehide", beginPhoto);
 
 // ---------- run ----------
 const customText = () => $("custom").value.trim();
