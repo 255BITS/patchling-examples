@@ -808,8 +808,9 @@ $("refresh").addEventListener("click", () => {
   refreshPreview();
 });
 // Webcam behind the transparent overlay = the real OBS-over-camera preview.
-let camStream = null;
+let camStream = null, camRequest = null;
 function stopCam() {
+  camRequest = null;
   if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
   $("cam").srcObject = null;
 }
@@ -818,20 +819,36 @@ function setBg(mode) { // "checker" | "cam"
   $("bg-checker").style.fontWeight = mode === "checker" ? "600" : "";
   $("bg-cam").style.fontWeight = mode === "cam" ? "600" : "";
 }
-$("bg-checker").addEventListener("click", () => { stopCam(); $("cam-status").textContent = ""; setBg("checker"); });
+function showChecker() {
+  stopCam();
+  $("cam-status").textContent = "";
+  setBg("checker");
+}
+$("bg-checker").addEventListener("click", showChecker);
+addEventListener("pagehide", showChecker);
 $("bg-cam").addEventListener("click", async () => {
-  if (camStream) return; // already on
+  if (camStream || camRequest) return;
   if (!navigator.mediaDevices?.getUserMedia) {
     $("cam-status").textContent = "— webcam needs https or localhost"; return;
   }
   $("cam-status").textContent = "— requesting camera…";
+  const request = Symbol();
+  camRequest = request;
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    if (camRequest !== request) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    camStream = stream;
     $("cam").srcObject = camStream;
     setBg("cam"); $("cam-status").textContent = "";
   } catch (e) {
-    camStream = null;
+    if (camRequest !== request) return;
+    stopCam();
     $("cam-status").textContent = "— " + (e.name === "NotAllowedError" ? "camera permission denied" : (e.message || "no camera"));
+  } finally {
+    if (camRequest === request) camRequest = null;
   }
 });
 
