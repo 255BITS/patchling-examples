@@ -39,12 +39,15 @@ Any other invalid UTF-8, including a non-empty buffer that decodes to
 nothing, is binary: the model is not called, and an include policy forwards
 the original bytes. An ignored path is excluded before that decode.
 
-The examples use the same [v4 parity cases](fixtures/parity/relevance.json) as the Python and JavaScript source trees. Explicit effort values take precedence. Use `null` in JavaScript or `None` in Python to omit the parameter. If a model rejects the parameter with a 4xx error naming it, the filter retries once without it.
+The examples use the same [v4 parity cases](fixtures/parity/relevance.json) as the Python and JavaScript source trees. Explicit effort values take precedence. Use `null` in JavaScript or `None` in Python to omit the parameter. If a model rejects the parameter with a 4xx error naming it, the filter retries once without it, except for the account errors below.
+
+The included HTTP clients require a nonblank API key. A 401, 402 or 403 stops new requests, including retries. In-flight requests can finish. The filter keeps unchecked files marked uncertain, skips caching those decisions and reports the HTTP status in `rejectedStatus` (JavaScript) or `rejected_status` (Python). Check the key and model access for a 401 or 403, or the account balance for a 402. Run the filter again before generating a diff.
 
 ## Use the filter
 
-Run the snippets from `relevance/` with `files`, `task` and credentials supplied
-by your application. These examples stop for review if any answer is uncertain.
+Install `patchling` for the language you use. Run the snippets from `relevance/` with
+`files`, `task`, an API key and the provider’s API base URL supplied by your application.
+Filtering, generation and repair can each incur charges. These examples stop for review if any answer is uncertain.
 Generation and any repair run on the kept map. `updated` contains that subset
 and any paths the patch creates. Keep the other project files separately.
 
@@ -53,12 +56,14 @@ import { buildEnvironment, generateDiff, smartapply } from "patchling";
 import { filterRelevant, postChat } from "./filterRelevant.js";
 
 const opts = { apiKey, baseUrl, model: "xiaomi/mimo-v2.6-flash" };
+if (!apiKey?.trim()) throw new Error("Set an API key before filtering.");
 const filtered = await filterRelevant(files, task, {
   model: "xiaomi/mimo-v2.6-flash",
   maxOutputTokens: 1024,
   reasoningEffort: "none",
   callLlm: (req) => postChat(req, { apiKey, baseUrl }),
 });
+if (filtered.rejectedStatus) throw new Error(`Filter rejected (HTTP ${filtered.rejectedStatus}). Check your account.`);
 if (filtered.failedOpen) throw new Error("Review the uncertain decisions before editing.");
 if (!Object.keys(filtered.relevant).length) throw new Error("No files were selected.");
 const diff = await generateDiff(buildEnvironment(filtered.relevant), task, opts);
@@ -70,6 +75,8 @@ from patchling import build_environment, generate_diff, smartapply
 from filter_relevant import filter_relevant, post_chat
 
 options = dict(api_key=api_key, base_url=base_url, model="xiaomi/mimo-v2.6-flash")
+if not api_key or not api_key.strip():
+    raise ValueError("Set an API key before filtering.")
 filtered = filter_relevant(
     files,
     task,
@@ -80,6 +87,8 @@ filtered = filter_relevant(
     max_output_tokens=1024,
     reasoning_effort="none",
 )
+if filtered.get("rejected_status"):
+    raise ValueError(f"Filter rejected (HTTP {filtered['rejected_status']}). Check your account.")
 if filtered["failed_open"]:
     raise ValueError("Review the uncertain decisions before editing.")
 if not filtered["relevant"]:

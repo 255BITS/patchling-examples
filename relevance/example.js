@@ -90,7 +90,7 @@ async function liveFilter(files, task, model) {
     process.exit(1);
   }
   const apiKey = patchling.resolveApiKey(process.env.PATCHLING_LLM_API_KEY);
-  if (!apiKey) {
+  if (!apiKey?.trim()) {
     console.error("error: set PATCHLING_LLM_API_KEY, or pass --dry-run to preview the prompt");
     process.exit(2);
   }

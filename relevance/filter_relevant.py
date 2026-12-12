@@ -9,7 +9,8 @@ by truncation do not share a key.
 
 A leading standalone yes or no (after the supported wrappers) is a decision.
 Anything else is malformed: the file is kept, ``failed_open`` is set, and the
-answer is not cached. Timeouts, 5xx, and billing-reservation errors are
+answer is not cached. A 401, 402 or 403 stops new requests in this batch.
+Timeouts, 5xx, and billing-reservation errors are
 retried, then the file is kept. If the provider rejects ``reasoning_effort``
 with a 4xx that names it, the call is retried once without that field. A
 generic TypeError is not that rejection. A bad response envelope fails open
@@ -506,6 +507,8 @@ def post_chat(
     **_ignored: Any,
 ) -> dict[str, Any]:
     """POST one chat completion. Raises RuntimeError with ``status`` on HTTP errors."""
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise ValueError("Set an API key before sending files to the relevance model.")
     root = (base_url or "https://nano-gpt.com/api/v1/").rstrip("/")
     payload = chat_request_body(model, messages, max_tokens, temperature, reasoning_effort)
     request = urllib.request.Request(
@@ -670,6 +673,7 @@ def filter_relevant(
     pause = sleep or _default_sleep
     warn = log or _default_log
     paths = list(files)
+    rejected_status = None
 
     def cache_get(key: str) -> dict[str, Any] | None:
         if store is None:
@@ -695,10 +699,13 @@ def filter_relevant(
             warn(f"relevance cache write failed: {exc}")
 
     def ask(messages: list[dict[str, str]]) -> Any:
+        nonlocal rejected_status
         effort = reasoning_effort
         stripped = False
         attempt = 0
         while True:
+            if rejected_status:
+                raise RuntimeError(f"Not sent. The provider rejected this batch (HTTP {rejected_status}).")
             try:
                 response = _call_compatible(
                     call_llm,
@@ -712,6 +719,11 @@ def filter_relevant(
                 )
                 return response, "" if not effort else str(effort)
             except Exception as exc:
+                status = _status_of(exc)
+                if status in (401, 402, 403):
+                    rejected_status = rejected_status or status
+                    action = "Check your balance." if status == 402 else "Check your API key and model access."
+                    raise RuntimeError(f"Filter stopped (HTTP {status}). {action}") from None
                 if effort and not stripped and _reasoning_effort_rejected(exc):
                     stripped = True
                     effort = None
@@ -814,6 +826,7 @@ def filter_relevant(
         "decisions": decisions,
         "failed_open": failed_open,
         "failedOpen": failed_open,
+        **({"rejected_status": rejected_status} if rejected_status else {}),
         "model": model,
     }
 

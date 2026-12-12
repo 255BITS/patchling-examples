@@ -159,9 +159,11 @@
 <div id="editor">Run the filter to choose which files go into the diff prompt.</div>
 
 <h2>JavaScript</h2>
+<p class="muted">Put a <code>&lt;describe-change&gt;&lt;/describe-change&gt;</code> element on the page. Run this module beside the <code>relevance/</code> folder with <code>files</code>, <code>task</code>, <code>apiKey</code> and <code>baseUrl</code> supplied by your app. Filtering starts immediately and can incur charges. The editor waits for you to generate a proposal.</p>
 <pre tabindex="0" aria-label="JavaScript example">import { filterRelevant, postChat } from "./relevance/filterRelevant.js";
 import "https://esm.sh/patchling@0.3.3/element";
 
+if (!apiKey?.trim()) throw new Error("Set an API key before filtering.");
 const filtered = await filterRelevant(files, task, {
   model: "xiaomi/mimo-v2.6-flash",
   maxOutputTokens: 1024,
@@ -169,6 +171,7 @@ const filtered = await filterRelevant(files, task, {
   callLlm: (req) => postChat(req, { apiKey, baseUrl }),
 });
 
+if (filtered.rejectedStatus) throw new Error(`Filter rejected (HTTP ${filtered.rejectedStatus}). Check your account.`);
 if (filtered.failedOpen) throw new Error("Review uncertain decisions first.");
 if (!Object.keys(filtered.relevant).length) throw new Error("No files selected.");
 const editor = document.querySelector("describe-change");
@@ -181,9 +184,12 @@ editor.addEventListener("patchling-change", ({ detail }) =&gt; {
 <p class="muted">From the repository root, <code>node relevance/example.js --check</code> validates the labels and exits. Preview one prompt with <code>node relevance/example.js --project shelf --task paginate-books --dry-run</code>. Remove <code>--dry-run</code> to call the filter. Add <code>--apply</code> for a diff and an in-memory update. Both stages can incur charges.</p>
 
 <h2>Python</h2>
+<p class="muted">Install <code>patchling</code> and run this from the examples root with <code>files</code>, <code>task</code>, <code>api_key</code> and <code>base_url</code> defined. After a clear selection, this version generates and applies a diff in memory immediately. Filtering, generation and repair can each incur charges. Review <code>updated</code> before saving any files.</p>
 <pre tabindex="0" aria-label="Python example">from patchling import build_environment, generate_diff, smartapply
 from relevance.filter_relevant import filter_relevant, post_chat
 
+if not api_key or not api_key.strip():
+    raise ValueError("Set an API key before filtering.")
 filtered = filter_relevant(
     files,
     task,
@@ -194,6 +200,8 @@ filtered = filter_relevant(
     max_output_tokens=1024,
     reasoning_effort="none",
 )
+if filtered.get("rejected_status"):
+    raise ValueError(f"Filter rejected (HTTP {filtered['rejected_status']}). Check your account.")
 if filtered["failed_open"]:
     raise ValueError("Review uncertain decisions first.")
 if not filtered["relevant"]:

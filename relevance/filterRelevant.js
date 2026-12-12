@@ -9,7 +9,8 @@
  *
  * A leading standalone yes or no (after the supported wrappers) is a decision.
  * Anything else is malformed: the file is kept, failedOpen is set, and the
- * answer is not cached. Timeouts, 5xx, and billing-reservation errors are
+ * answer is not cached. A 401, 402 or 403 stops new requests in this batch.
+ * Timeouts, 5xx, and billing-reservation errors are
  * retried, then the file is kept. If the provider rejects reasoning_effort
  * with a 4xx that names it, the call is retried once without that field.
  *
@@ -576,7 +577,10 @@ export function chatRequestBody(req) {
  */
 export async function postChat(req, auth = {}) {
   const root = String(auth.baseUrl || req.baseUrl || "https://nano-gpt.com/api/v1/").replace(/\/+$/, "");
-  const apiKey = auth.apiKey || req.apiKey;
+  const apiKey = Object.hasOwn(auth, "apiKey") ? auth.apiKey : req.apiKey;
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    throw new Error("Set an API key before sending files to the relevance model.");
+  }
   const response = await fetch(`${root}/chat/completions`, {
     method: "POST",
     signal: auth.signal,
@@ -709,6 +713,7 @@ export async function filterRelevant(files, task, opts = {}) {
   const store = resolveCache(opts.cache);
   const entries = Object.entries(files);
   const signal = opts.signal;
+  let rejectedStatus;
   signal?.throwIfAborted();
 
   async function cacheGet(key) {
@@ -739,6 +744,7 @@ export async function filterRelevant(files, task, opts = {}) {
     let attempt = 0;
     for (;;) {
       signal?.throwIfAborted();
+      if (rejectedStatus) throw new Error(`Not sent. The provider rejected this batch (HTTP ${rejectedStatus}).`);
       const payload = { ...request };
       if (effort) payload.reasoningEffort = effort;
       else delete payload.reasoningEffort;
@@ -746,6 +752,12 @@ export async function filterRelevant(files, task, opts = {}) {
         return { response: await callLlm(payload), effortSent: effort ? String(effort) : "" };
       } catch (err) {
         signal?.throwIfAborted();
+        const status = statusOf(err);
+        if ([401, 402, 403].includes(status)) {
+          rejectedStatus ??= status;
+          const action = status === 402 ? "Check your balance." : "Check your API key and model access.";
+          throw new Error(`Filter stopped (HTTP ${status}). ${action}`);
+        }
         if (effort && !stripped && reasoningEffortRejected(err)) {
           stripped = true;
           effort = null;
@@ -836,10 +848,10 @@ export async function filterRelevant(files, task, opts = {}) {
   });
 
   signal?.throwIfAborted();
-  /** @type {Record<string, string | Uint8Array>} */
-  const relevant = {};
-  /** @type {Record<string, string | Uint8Array>} */
-  const dropped = {};
+  /** @type {[string, string | Uint8Array][]} */
+  const kept = [];
+  /** @type {[string, string | Uint8Array][]} */
+  const excluded = [];
   let failedOpen = 0;
   for (const decision of decisions) {
     if (decision.failedOpen) failedOpen += 1;
@@ -848,16 +860,17 @@ export async function filterRelevant(files, task, opts = {}) {
     const stored = skipped === "binary" || skipped === "ignored" || typeof content === "string" || !(content instanceof Uint8Array)
       ? content
       : decodeUtf8Bytes(content);
-    if (decision.relevant) relevant[decision.path] = stored;
-    else dropped[decision.path] = stored;
+    (decision.relevant ? kept : excluded).push([decision.path, stored]);
   }
+  const relevant = Object.fromEntries(kept);
   return {
     relevant,
-    dropped,
+    dropped: Object.fromEntries(excluded),
     files: relevant,
     decisions,
     failedOpen,
     failed_open: failedOpen,
+    ...(rejectedStatus && { rejectedStatus }),
     model,
   };
 }

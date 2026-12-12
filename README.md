@@ -193,8 +193,11 @@ A shared URL opens a separate copy. Later edits do not change the old link. Shar
 
 ## Realtime video overlay (`overlay.html`)
 
-Edit `title` in `config.json` to change the lower third, then choose **replay** to see the
-opening, hold and closing animation. Try **webcam** to see the overlay on a local camera
+Edit `title` in `config.json` to change the lower third. For example, replace
+`MIKKEL GARCIA` with `NIGHT SHIFT`. Leave **live edits** on and wait for the
+preview to update. Choose **replay** to watch the opening, hold and closing
+animation again. The subtitle should still read `TECH CONFLUENCE`.
+Try **webcam** to see the overlay on a local camera
 preview. Switch back to **transparent** to release the camera. A goal can change the
 configuration, SVG layers or [GSAP](https://gsap.com) timeline and add or remove files.
 

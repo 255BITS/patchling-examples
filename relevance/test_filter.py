@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -33,6 +34,7 @@ from filter_relevant import (
     is_ignored_path,
     make_cache_key,
     parse_yes_no,
+    post_chat,
     truncate_text,
     truncate_utf8,
 )
@@ -126,6 +128,43 @@ class ParseTests(unittest.TestCase):
 
 
 class FilterTests(unittest.TestCase):
+    def test_relevance_post_requires_a_nonblank_key(self):
+        with patch("urllib.request.urlopen") as send:
+            for key in (None, "", "   "):
+                with self.assertRaisesRegex(ValueError, "API key"):
+                    post_chat(key, None, "fixture", [], 3)
+            send.assert_not_called()
+
+    def test_account_rejection_stops_queued_requests_and_effort_retries(self):
+        files = {"a": "one", "b": "two", "__proto__": "three"}
+        for status in (401, 402, 403):
+            with self.subTest(status=status):
+                calls = []
+                cache = MemoryCache()
+
+                def reject(**kwargs):
+                    calls.append(kwargs["model"])
+                    error = RuntimeError("reasoning effort unavailable")
+                    error.status = status
+                    raise error
+
+                result = filter_relevant(files, "edit", concurrency=1, cache=cache, call_llm=reject)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(result["rejected_status"], status)
+                self.assertEqual(result["failed_open"], 3)
+                self.assertEqual(result["relevant"], files)
+                self.assertIn("Not sent", result["decisions"][1]["error"])
+
+                def success(**kwargs):
+                    calls.append(kwargs["model"])
+                    return {"choices": [{"message": {"content": "no"}}]}
+
+                retry = filter_relevant(files, "edit", cache=cache, call_llm=success)
+                self.assertEqual(len(calls), 4)
+                self.assertNotIn("rejected_status", retry)
+                self.assertEqual(retry["dropped"], files)
+                self.assertEqual(retry["relevant"], {})
+
     def test_keeps_yes_drops_no_fails_open(self):
         files = {
             "ink/commands/search.py": "search",

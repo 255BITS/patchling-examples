@@ -25,11 +25,47 @@ import {
   makeCacheKey,
   MemoryCache,
   parseYesNo,
+  postChat,
   truncateText,
   truncateUtf8,
 } from "./filterRelevant.js";
 
 const TASK = "Paginate the book list and update its tests.";
+
+test("no relevance text is sent with a missing, blank or explicitly cleared key", async t => {
+  const send = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected request"); });
+  const req = { model: "fixture", messages: [], maxTokens: 3 };
+  await assert.rejects(postChat(req), /API key/);
+  await assert.rejects(postChat(req, { apiKey: "   " }), /API key/);
+  await assert.rejects(postChat({ ...req, apiKey: "prior" }, { apiKey: "" }), /API key/);
+  assert.equal(send.mock.callCount(), 0);
+});
+
+for (const status of [401, 402, 403]) {
+  test(`HTTP ${status} stops queued requests and effort retries, then allows a new batch`, async () => {
+    const files = { a: "one", b: "two", ["__proto__"]: "three" };
+    const cache = new MemoryCache();
+    let calls = 0;
+    const result = await filterRelevant(files, TASK, {
+      concurrency: 1, cache, callLlm: async () => {
+        calls++;
+        throw Object.assign(new Error("reasoning effort unavailable"), { status });
+      },
+    });
+    assert.equal(calls, 1);
+    assert.equal(result.rejectedStatus, status);
+    assert.equal(result.failedOpen, 3);
+    assert.deepEqual(result.relevant, files);
+    assert.match(result.decisions[1].error, /Not sent/);
+    const retry = await filterRelevant(files, TASK, {
+      cache, callLlm: async () => { calls++; return { choices: [{ message: { content: "no" } }] }; },
+    });
+    assert.equal(calls, 4);
+    assert.equal(retry.rejectedStatus, undefined);
+    assert.deepEqual(retry.dropped, files);
+    assert.deepEqual(retry.relevant, {});
+  });
+}
 
 test("canceled filters skip queued files and never turn cancellation into a keep", async () => {
   const controller = new AbortController();

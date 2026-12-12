@@ -94,7 +94,7 @@ def live_filter(files: dict[str, str], task: str, model: str):
         print("error: pip install patchling  (needed for a live filter; --check and --dry-run do not need it)", file=sys.stderr)
         return None
     api_key = patchling.resolve_api_key(os.getenv("PATCHLING_LLM_API_KEY"))
-    if not api_key:
+    if not api_key or not api_key.strip():
         print("error: set PATCHLING_LLM_API_KEY, or pass --dry-run to preview the prompt", file=sys.stderr)
         return None
     base_url = patchling.resolve_base_url(os.getenv("PATCHLING_LLM_BASE_URL"))
