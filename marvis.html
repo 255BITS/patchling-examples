@@ -44,7 +44,11 @@
   #shared p { margin-top: 0; }
   #stage-chat, #chatmeta, #appH1, .heroinfo, .modelrow, #facebar, #toast { overflow-wrap: anywhere; }
   .facebtns, .saybar { flex-wrap: wrap; }
-  .saybar input { min-width: 9rem; }
+  .saybar input { flex: 1 1 16rem; min-width: min(14rem, 100%); }
+  .saybar input::placeholder { color: var(--dim); opacity: 1; }
+  @media (max-width: 560px) {
+    .saybar input { flex-basis: 100%; font-size: 1rem; }
+  }
   #share-url { margin-top: .5rem; }
   @media (max-width: 450px) {
     .stage { padding: .9rem; }
@@ -142,7 +146,7 @@
   <label for="direction" style="margin-top:0">✦ Change its personality</label>
   <p class="help">Apply sends the files and recent conversation to the selected models. Leave this blank to update mood and memory using the default direction in config.json. Render a changed portrait separately.</p>
   <div class="saybar" style="margin-top:.4rem">
-    <input id="direction" placeholder="e.g. “it grows anxious and the lab dims to a cold red”" />
+    <input id="direction" placeholder="e.g. Be more curious" />
     <button id="run" class="go primary" style="margin-top:0">✦ apply</button>
     <button id="undo" class="go" style="margin-top:0" disabled>↶ undo</button>
   </div>

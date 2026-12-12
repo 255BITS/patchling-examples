@@ -308,7 +308,7 @@ Drop, paste or choose a photo. **Use camera** opens a local preview. **Take phot
 
 - **Transform each** sends the cropped photo to the selected image editor once per selected look. A one-off description adds one more image.
 - **Fuse** needs at least two selected looks and an empty one-off description. A text model combines the descriptions first. If it succeeds, the image editor receives the crop once per take (1, 2, 4 or 8). If writing fails, the photo stays local.
-- **Enhance** is an optional paid text request when adding a look. Leave it off to save the description as written. The meter covers images only.
+- **Enhance** is an optional paid text request when adding a look. Leave it off to save the description as written. **Stop** ignores any late response. Reopen **Add look** in this tab to resume the draft with Enhance off. A request already sent can still be billed. The meter covers images only.
 - **Stop** cancels outstanding work. Replacing or removing the photo prevents old results from appearing. Retry a failed tile individually, or zoom and download a successful result as PNG.
 
 **Models & options** shows the active IDs and rates. A custom ID takes precedence.

@@ -146,3 +146,50 @@ test("Picture Me restores both choices through a delayed catalog, crop change an
   await page.waitForFunction(() => document.querySelector("#catalogState").textContent === "");
   for (const [key, id] of Object.entries(choices)) assert.equal(await page.locator("#" + key + "Model").inputValue(), id);
 });
+
+test("Picture Me keeps a canceled look draft without repeating a paid request", async t => {
+  const page = await openDemo(t, "pictureme", url => {
+    if (url.hostname === "nano-gpt.com") {
+      return { json: { data: rows(url.pathname.includes("image-models") ? catalog.images : catalog.text) } };
+    }
+  });
+  await page.click("#pastebtn");
+  await page.fill("#keyinput", "test-only");
+  await page.click("#keysave");
+  const finish = Promise.withResolvers();
+  let calls = 0;
+  await page.route("**/chat/completions", async route => {
+    calls++;
+    await finish.promise;
+    await route.fulfill({ json: { choices: [{ finish_reason: "stop", message: { content: "late reply" } }] } });
+  });
+  const active = () => page.evaluate(() => document.activeElement.id);
+  const prompt = page.locator("#addPrompt");
+  await page.click(".chip.add");
+  await page.click("#addSave");
+  assert.equal(await active(), "addName");
+  await page.fill("#addName", "Night");
+  await page.click("#addSave");
+  assert.equal(await active(), "addPrompt");
+  await prompt.fill("neon and chrome");
+  await page.check("#addEnhance");
+  for (const key of ["Enter", "Escape"]) {
+    await prompt.dispatchEvent("keydown", { key, isComposing: true });
+    assert.ok(await prompt.isVisible());
+    assert.equal(calls, 0);
+  }
+  try {
+    await Promise.all([page.waitForRequest("**/chat/completions"), prompt.press("Enter")]);
+    assert.equal(await active(), "addCancel");
+    assert.equal(await page.innerText("#addCancel"), "Stop");
+    await page.keyboard.press("Enter");
+  } finally { finish.resolve(); }
+  await page.click(".chip.add");
+  assert.equal(await prompt.inputValue(), "neon and chrome");
+  assert.equal(await page.isChecked("#addEnhance"), false);
+  await page.click("#addSave");
+  const added = page.locator(".chiptog").filter({ hasText: "Night" });
+  assert.equal(await added.count(), 1);
+  assert.equal(await added.getAttribute("title"), "neon and chrome");
+  assert.equal(calls, 1);
+});
