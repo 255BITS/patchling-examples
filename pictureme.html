@@ -32,7 +32,7 @@
         font-weight:700; padding:.7rem 1.3rem; font-size:1rem;}
   .card{background:var(--panel); border:1px solid var(--line); border-radius:1rem; padding:1.1rem;}
   label{display:block; font-size:.78rem; color:var(--dim); margin:0 0 .35rem; text-transform:uppercase; letter-spacing:.04em;}
-  select, input[type=text]{ width:100%; font:inherit; padding:.5rem .6rem; border-radius:.55rem;
+  select, input[type=text], input[type=password]{ width:100%; font:inherit; padding:.5rem .6rem; border-radius:.55rem;
         border:1px solid var(--line); background:var(--panel2); color:var(--ink);}
   .row{display:flex; gap:.8rem; flex-wrap:wrap}
   .row > div{flex:1 1 220px; min-width:0}
@@ -135,6 +135,7 @@
   #authnote:empty, #storage-alert:empty { display: none; }
   #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
+<link rel="stylesheet" href="account-controls.css" />
 </head>
 <body>
 <div class="wrap">
@@ -142,12 +143,12 @@
   <header>
     <h1 class="logo">Picture Me <span class="as">As…</span></h1>
     <div class="spacer"></div>
-    <span id="status">checking…</span>
+    <span id="status" role="status" tabindex="-1">checking…</span>
     <span id="storage-alert" role="status"></span>
     <span id="authnote" role="status"></span>
-    <button id="signin" class="link" style="display:none">sign in</button>
-    <button id="pastebtn" class="link" style="display:none">paste key</button>
-    <button id="signout" class="link" style="display:none">sign out</button>
+    <button id="signin" class="link" style="display:none">Sign in</button>
+    <button id="pastebtn" class="link" style="display:none">Paste key</button>
+    <button id="signout" class="link" style="display:none">Sign out</button>
   </header>
   <p class="tagline">Try a new look with one photo. Transform and Fuse send a cropped copy to NanoGPT and can incur charges. You can choose looks and preview the crop locally.</p>
   <div id="incoming" class="card" hidden>
@@ -158,8 +159,8 @@
 
   <div id="keyrow">
     <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="paste NanoGPT API key (sk-nano-… or a UUID)" />
-    <button id="keysave" class="btn">save</button>
-    <span class="muted" style="font-size:.78rem">from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
+    <button id="keysave" class="btn">Save</button>
+    <span class="muted" style="font-size:.78rem">Get a key from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
   </div>
 
   <!-- step 1: photo -->
@@ -704,7 +705,7 @@ function accountChanged() {
 function renderAuth(){
   const ok = !!getKey();
   $("status").textContent = ok ? (pageSettings.isTemporary?.("ngpt_key") ? "key in this tab" : "key saved") : "not signed in";
-  if (getKey()) { $("authnote").textContent = ""; $("keyinput").value = ""; $("keyrow").style.display = "none"; }
+  if (ok) { $("keyinput").value = ""; $("keyrow").style.display = "none"; }
   $("signin").style.display = ok ? "none" : "";
   $("pastebtn").style.display = ok ? "none" : "";
   $("signout").style.display = ok ? "" : "none";
@@ -713,31 +714,33 @@ function renderAuth(){
 
 // browser OAuth (PKCE) — NanoGPT auth endpoints are CORS-open
 if (location.hostname === "127.0.0.1") location.hostname = "localhost";
-async function signIn(returning = false) {
-  if (location.protocol === "file:") {
+function signIn(returning = false) {
+  if (location.protocol === "file:" || !pageSettings.signIn) {
     $("pastebtn").click();
-    $("authnote").textContent = "Use a key here. Browser sign-in needs localhost or HTTPS.";
+    $("authnote").textContent = "Use a key here. Browser sign-in needs the demo scripts on localhost or HTTPS.";
     return;
   }
-  $("authnote").textContent = returning ? "Finishing sign-in…" : "Opening NanoGPT…";
-  try {
-    const auth = await import("./sign-in.mjs");
-    if (returning) setKey(await auth.complete());
-    else await auth.begin("Picture Me As", () => !!(photoDataUrl || customText() || $("addName").value || $("addPrompt").value));
-    $("authnote").textContent = "";
-  } catch (error) {
-    $("authnote").textContent = error.message.startsWith("Sign-in canceled") ? error.message : "Sign-in failed. " + error.message;
-  }
+  return pageSettings.signIn("Picture Me As", () => !!(photoDataUrl || customText() || $("addName").value || $("addPrompt").value), setKey, returning);
 }
 
 $("signin").addEventListener("click", event => { event.preventDefault(); signIn(); });
 $("pastebtn").onclick = ()=>{ $("keyrow").style.display="flex"; $("keyinput").focus(); };
 $("keyinput").addEventListener("keydown", event => {
+  if (event.isComposing) return;
   if (event.key === "Enter") { event.preventDefault(); $("keysave").click(); }
-  if (event.key === "Escape") { $("keyinput").value = ""; $("keyrow").style.display = "none"; $("pastebtn").focus(); }
+  if (event.key === "Escape") {
+    $("keyinput").value = "";
+    $("keyrow").style.display = "none";
+    $("pastebtn").focus();
+  }
 });
-$("keysave").onclick = ()=>{ const k=$("keyinput").value.trim(); if(k){ setKey(k); $("keyrow").style.display="none"; } };
-$("signout").onclick = ()=> setKey(null);
+$("keysave").addEventListener("click", () => {
+  const key = $("keyinput").value.trim();
+  if (!key) return;
+  setKey(key);
+  $("status").focus();
+});
+$("signout").addEventListener("click", () => { setKey(null); $("status").focus(); });
 addEventListener("storage", event => {
   if (event.key === "ngpt_key" || event.key === null) accountChanged();
 });

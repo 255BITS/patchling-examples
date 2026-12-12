@@ -1,3 +1,27 @@
+// Show the same prompt in every demo with a saved account. The page handles
+// valid keys, including any project-specific work that needs to stop.
+{
+  const field = document.getElementById("keyinput");
+  const save = document.getElementById("keysave");
+  const note = document.getElementById("authnote");
+  if (field && save && note) {
+    const prompt = "Paste a key first.";
+    function clearPrompt() {
+      if (note.textContent === prompt) note.textContent = "";
+    }
+    field.addEventListener("input", clearPrompt);
+    field.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !event.isComposing) clearPrompt();
+    });
+    save.addEventListener("click", () => {
+      if (field.value.trim()) return;
+      field.value = "";
+      note.textContent = prompt;
+      field.focus();
+    });
+  }
+}
+
 // The same Stop buttons are revealed for streaming, filtering and image requests.
 // Observe their enabled state so keyboard behavior follows the actual request.
 for (const stop of document.querySelectorAll("button[data-request-status]")) {

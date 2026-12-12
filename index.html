@@ -81,6 +81,7 @@
   #authnote:empty, #storage-alert:empty { display: none; }
   #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
+<link rel="stylesheet" href="account-controls.css" />
 </head>
 <body>
 <div id="banner">
@@ -90,19 +91,19 @@
 </div>
 <header>
   <h1>Patchling · Try a patch</h1>
-  <span id="status">checking…</span>
+  <span id="status" role="status" tabindex="-1">checking…</span>
   <span id="storage-alert" role="status"></span>
   <span id="authnote" role="status"></span>
   <a id="signin" href="#" style="display:none">Sign in with NanoGPT</a>
-  <button id="pastebtn" class="link" style="display:none">paste key</button>
-  <button id="signout" class="link" style="display:none">sign out</button>
+  <button id="pastebtn" class="link" style="display:none">Paste key</button>
+  <button id="signout" class="link" style="display:none">Sign out</button>
 </header>
 <div id="engine-alert" role="status">Loading Patchling…</div>
 
 <div id="key">
   <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
-  <button id="keysave" class="link">save</button>
-  <span class="dim" style="font-size:.78rem">— from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
+  <button id="keysave" class="link">Save</button>
+  <span class="dim" style="font-size:.78rem">Get a key from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
 <button id="sample" class="go" disabled>Apply sample · no key</button>
@@ -214,21 +215,13 @@ addEventListener("storage", (event) => {
 });
 
 // ---------- browser OAuth PKCE (token + register are CORS-open) ----------
-async function signIn(returning = false) {
-  if (location.protocol === "file:") {
+function signIn(returning = false) {
+  if (location.protocol === "file:" || !pageSettings.signIn) {
     $("pastebtn").click();
-    $("authnote").textContent = "Use a key here. Browser sign-in needs localhost or HTTPS.";
+    $("authnote").textContent = "Use a key here. Browser sign-in needs the demo scripts on localhost or HTTPS.";
     return;
   }
-  $("authnote").textContent = returning ? "Finishing sign-in…" : "Opening NanoGPT…";
-  try {
-    const auth = await import("./sign-in.mjs");
-    if (returning) setKey(await auth.complete());
-    else await auth.begin("patchling single-file", () => versions.length > 1 || !atStarter() || $("goal").value !== $("goal").defaultValue);
-    $("authnote").textContent = "";
-  } catch (error) {
-    $("authnote").textContent = error.message.startsWith("Sign-in canceled") ? error.message : "Sign-in failed. " + error.message;
-  }
+  return pageSettings.signIn("patchling single-file", () => versions.length > 1 || !atStarter() || $("goal").value !== $("goal").defaultValue, setKey, returning);
 }
 
 function accountChanged() {
@@ -239,7 +232,7 @@ function accountChanged() {
 function renderAuth() {
   const signed = !!getKey();
   $("status").textContent = signed ? (pageSettings.isTemporary?.("ngpt_key") ? "key in this tab" : "key saved") : "not signed in";
-  if (getKey()) { $("authnote").textContent = ""; $("keyinput").value = ""; $("key").style.display = "none"; }
+  if (signed) { $("keyinput").value = ""; $("key").style.display = "none"; }
   $("signin").style.display = signed ? "none" : "";
   $("pastebtn").style.display = signed ? "none" : "";
   $("signout").style.display = signed ? "" : "none";
@@ -249,11 +242,22 @@ function renderAuth() {
 $("signin").addEventListener("click", event => { event.preventDefault(); signIn(); });
 $("pastebtn").addEventListener("click", () => { $("key").style.display = "block"; $("keyinput").focus(); });
 $("keyinput").addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); $("keysave").click(); }
-  if (event.key === "Escape") { $("keyinput").value = ""; $("key").style.display = "none"; $("pastebtn").focus(); }
+  if (event.isComposing) return;
+  if (event.key === "Enter") { event.preventDefault(); $("keysave").click(); }
+  if (event.key === "Escape") {
+    $("keyinput").value = "";
+    $("key").style.display = "none";
+    $("pastebtn").focus();
+  }
 });
-$("keysave").addEventListener("click", () => { const k = $("keyinput").value.trim(); if (k) { setKey(k); $("key").style.display = "none"; renderAuth(); } });
-$("signout").addEventListener("click", () => { setKey(null); renderAuth(); });
+$("keysave").addEventListener("click", () => {
+  const key = $("keyinput").value.trim();
+  if (!key) return;
+  setKey(key);
+  renderAuth();
+  $("status").focus();
+});
+$("signout").addEventListener("click", () => { setKey(null); renderAuth(); $("status").focus(); });
 
 // ---------- model selection ----------
 let allModels = null;     // [{ id, prompt, completion, owned_by, created }]  prices = USD per 1M

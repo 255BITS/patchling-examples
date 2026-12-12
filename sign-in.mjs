@@ -26,29 +26,24 @@ async function register(clientName) {
   return id;
 }
 
-let starting = false;
 export async function begin(clientName, hasDraft) {
-  if (starting) return;
   if (!crypto.subtle) throw new Error("Open the demo on localhost or HTTPS, or paste a key.");
-  starting = true;
-  try {
-    try { sessionStorage.getItem(store); } catch { throw new Error(storageHelp); }
-    const id = await register(clientName);
-    const verifier = random(32), state = random(16);
-    const challenge = encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-    // A key may have been pasted in this tab or another while registering.
-    if (settings.getItem("ngpt_key")) return;
-    if (hasDraft() && !confirm("Signing in reloads this page and can clear your work. Cancel and paste a key to keep it. Continue to NanoGPT?")) return;
-    try { sessionStorage.setItem(store, JSON.stringify({ verifier, state, id, hash: location.hash })); }
-    catch { throw new Error(storageHelp); }
-    const params = new URLSearchParams({
-      response_type: "code", client_id: id, redirect_uri: redirect, scope: "api.use models.read",
-      state, code_challenge: challenge, code_challenge_method: "S256", invitation_code: "FXrrGWE4",
-    });
-    location.assign(provider + "/oauth/authorize?" + params);
-  } finally {
-    starting = false;
-  }
+  const revision = settings.accountRevision;
+  try { sessionStorage.getItem(store); } catch { throw new Error(storageHelp); }
+  const id = await register(clientName);
+  const verifier = random(32), state = random(16);
+  const challenge = encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  // A key may have been pasted in this tab or another while registering.
+  if (revision !== settings.accountRevision || settings.getItem("ngpt_key")) return;
+  if (hasDraft() && !confirm("Signing in reloads this page and can clear your work. Cancel and paste a key to keep it. Continue to NanoGPT?")) return;
+  try { sessionStorage.setItem(store, JSON.stringify({ verifier, state, id, hash: location.hash })); }
+  catch { throw new Error(storageHelp); }
+  settings.rememberSignIn?.("ngpt_key");
+  const params = new URLSearchParams({
+    response_type: "code", client_id: id, redirect_uri: redirect, scope: "api.use models.read",
+    state, code_challenge: challenge, code_challenge_method: "S256", invitation_code: "FXrrGWE4",
+  });
+  location.assign(provider + "/oauth/authorize?" + params);
 }
 
 export async function complete() {
@@ -70,17 +65,26 @@ export async function complete() {
   sessionStorage.removeItem(store);
   // Keep shared projects and looks local to the tab, even on cancellation.
   if (saved.hash?.startsWith("#")) history.replaceState(history.state, "", page + saved.hash);
-  if (params.has("error")) throw new Error(params.get("error") === "access_denied" ? "Sign-in canceled. Try again or paste a key." : "NanoGPT declined the request.");
-  if (!params.get("code")) throw new Error("Missing authorization code.");
-  const account = settings.getItem("ngpt_key");
-  const response = await fetch(provider + "/oauth/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id, redirect_uri: redirect,
-      code: params.get("code"), code_verifier: saved.verifier }),
-  });
-  if (!response.ok) throw new Error("Token exchange failed (HTTP " + response.status + ").");
-  const token = (await response.json()).access_token;
-  if (typeof token !== "string" || !token.trim()) throw new Error("NanoGPT returned no key.");
-  if (account !== settings.getItem("ngpt_key")) throw new Error("The account changed in another tab.");
-  return token;
+  const attempt = settings.signInGuard?.("ngpt_key");
+  function checkAccount() {
+    if (attempt) attempt.check();
+    else if (settings.getItem("ngpt_key")) throw new Error("Sign-in canceled. Kept the newer account.");
+  }
+  try {
+    if (params.has("error")) throw new Error(params.get("error") === "access_denied" ? "Sign-in canceled. Try again or paste a key." : "NanoGPT declined the request.");
+    if (!params.get("code")) throw new Error("Missing authorization code.");
+    checkAccount();
+    const response = await fetch(provider + "/oauth/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id, redirect_uri: redirect,
+        code: params.get("code"), code_verifier: saved.verifier }),
+    });
+    if (!response.ok) throw new Error("Token exchange failed (HTTP " + response.status + ").");
+    const token = (await response.json()).access_token;
+    if (typeof token !== "string" || !token.trim()) throw new Error("NanoGPT returned no key.");
+    return token;
+  } finally {
+    // A rejected request can also be stale. Keep the newer account either way.
+    try { checkAccount(); } finally { attempt?.finish(); }
+  }
 }

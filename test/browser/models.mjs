@@ -29,6 +29,40 @@ async function openDemo(t, name, respond) {
   return page;
 }
 
+test("a saved key can be corrected or canceled with the keyboard at phone width", async t => {
+  const page = await openDemo(t, "index", url => {
+    if (url.hostname === "esm.sh") return { contentType: "text/javascript", body: "export {}" };
+    if (url.pathname.endsWith("/v1/models")) return { json: { data: rows(catalog.text) } };
+  });
+  const active = () => page.evaluate(() => document.activeElement.id);
+  const input = page.locator("#keyinput");
+  await page.click("#pastebtn");
+  assert.equal(await active(), "keyinput");
+  await input.fill("  ");
+  await page.click("#keysave");
+  assert.equal(await active(), "keyinput");
+  assert.equal(await input.inputValue(), "");
+  assert.match(await page.innerText("#authnote"), /Paste a key/);
+  await input.fill("fixture");
+  assert.equal(await page.textContent("#authnote"), "");
+  for (const key of ["Enter", "Escape"]) {
+    await input.dispatchEvent("keydown", { key, isComposing: true });
+    assert.equal(await input.inputValue(), "fixture");
+    assert.ok(await input.isVisible());
+  }
+  await input.press("Escape");
+  assert.equal(await active(), "pastebtn");
+  await page.click("#pastebtn");
+  await input.fill("fixture");
+  await input.press("Enter");
+  assert.equal(await active(), "status");
+  assert.equal(await input.inputValue(), "");
+  assert.ok(await page.isVisible("#signout"));
+  await page.click("#signout");
+  assert.equal(await active(), "status");
+  assert.ok(await page.isVisible("#pastebtn"));
+});
+
 test("a stalled engine leaves Play and model controls usable, with a retry after a failed catalog", async t => {
   const engine = Promise.withResolvers();
   const first = Promise.withResolvers();

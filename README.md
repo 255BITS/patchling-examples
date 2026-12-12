@@ -103,8 +103,9 @@ node --test test/browser/*.mjs
 For a custom edit on the homepage, sign in or paste a key, enter a goal, then choose **Diff & apply with NanoGPT**.
 
 - **Sign in with NanoGPT** redirects away and back. Serve the site from localhost or HTTPS. Sign in before you start editing, or cancel the redirect and paste a key to keep a draft.
-- **Paste key** uses your key from [NanoGPT](https://nano-gpt.com/r/FXrrGWE4) under Settings → API. Press Enter or choose Save.
+- **Paste key** uses your key from [NanoGPT](https://nano-gpt.com/r/FXrrGWE4) under Settings → API. Choosing it cancels a sign-in that is still opening. Press Enter or choose **Save**. Escape clears and closes the key field.
 - The single-file, overlay, 3D, comic, MARVIS, Picture Me, counting and relevance demos share a saved key in `localStorage` on the same origin. Sign out to remove it. Beacon Run, the site editor and the résumé editor keep a separate key in page memory. Patch rescue uses one key per attempt.
+- Saving a key or signing out cancels an earlier sign-in across the eight demos that share the key. If you left a sign-in open in another tab, check the account status at the top before starting another request.
 - **Stop** cancels pending work. A request already sent can still be billed. Changing accounts also invalidates pending results in the signed-in demos.
 
 When browser storage is blocked or full, a warning tells you which settings
@@ -139,7 +140,7 @@ from esm.sh and other CDNs still need a network connection.
 
 ### Deploy it
 
-Serve the HTML, scripts (including `browser-settings.js`, `module-error.js`, `request-focus.js`, `sign-in.mjs` and `project-share.js`), styles and sample project directories together on an HTTPS static host. Preserve relative paths and serve `.mjs` as JavaScript. Keep `.nojekyll` for GitHub Pages. Test the sample and sign-in callback on the deployed origin.
+Serve the HTML, scripts (including `browser-settings.js`, `module-error.js`, `request-focus.js`, `sign-in.mjs` and `project-share.js`), styles (including `account-controls.css`) and sample project directories together on an HTTPS static host. Preserve relative paths and serve `.mjs` as JavaScript. Keep `.nojekyll` for GitHub Pages. Test the sample and sign-in callback on the deployed origin.
 
 ## How it works
 

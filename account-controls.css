@@ -1,0 +1,18 @@
+/* Keep each title together above the account controls on narrow screens. */
+body header { align-items: center; }
+header #status { opacity: 1; }
+#signin, #pastebtn, #signout, #keysave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+#keyrow #keyinput { flex: 1 1 10rem; min-width: 0; }
+@media (max-width: 680px) {
+  body header { gap: .15rem .55rem; }
+  header > h1, header > h1.logo { flex: 1 0 100%; overflow-wrap: anywhere; }
+  header > .spacer { display: none; }
+  #key #keyinput { max-width: calc(100% - 5rem); }
+  #key > span { display: block; }
+}
