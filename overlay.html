@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>patchling · realtime video overlay</title>
 <style>
-  :root { color-scheme: light dark; }
+  button.link[data-request-status] { min-height: 2.75rem; padding: .35rem .8rem; border: 1px solid currentColor; border-radius: .5rem; font-weight: 600; }
+  :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 1320px; margin: 1.2rem auto; padding: 0 1rem; }
   header { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
   h1 { font-size: 1.15rem; margin: 0; flex: 1; }
@@ -20,7 +21,14 @@
   .dim { opacity: .6; }
 
   .lab { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; margin-top: 1rem; align-items: start; }
-  @media (max-width: 900px) { .lab { grid-template-columns: 1fr; } }
+  .jump, details:has(> #diff:empty) { display: none; }
+  .lab > [tabindex] { scroll-margin-top: .8rem; }
+  @media (max-width: 900px) {
+    .lab { grid-template-columns: 1fr; }
+    button.link, .ftab button { min-height: 2rem; }
+    #files .ftab button.x { min-width: 1.7rem; }
+    .jump { display: block; font-weight: 600; }
+  }
 
   /* file tabs */
   #files { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
@@ -44,25 +52,28 @@
   #key { display: none; margin-top: .5rem; }
   #key input { max-width: 420px; display: inline-block; width: auto; }
 
-  .modelrow { font-size: .85rem; }
+  .modelrow { font-size: .85rem; overflow-wrap: anywhere; }
   .modelrow b { font-family: ui-monospace, monospace; }
   #modelrow { margin-top: .6rem; } #modelrow-apply { margin-top: .25rem; }
+  .pickerhead { display: flex; gap: .6rem; justify-content: space-between; align-items: center; margin-bottom: .4rem; font-size: .82rem; }
   #modelpicker { display: none; margin-top: .4rem; border: 1px solid #8884; border-radius: .5rem; padding: .6rem; max-width: 560px; }
   #modellist { max-height: 240px; overflow: auto; margin-top: .4rem; }
-  #modellist button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left;
+  #modellist button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .8rem; width: 100%; text-align: left;
                       font-family: ui-monospace, monospace; font-size: 12px; padding: .3rem .4rem; border: none;
                       background: none; border-radius: .3rem; cursor: pointer; }
   #modellist button:hover { background: #8882; }
   #modellist button.sel { background: #2563eb22; font-weight: 600; }
-  #modellist .price { opacity: .6; white-space: nowrap; }
-  #modellist .divider { font-size: 11px; opacity: .5; text-align: center; margin: .35rem 0; }
-  #modellist .mname { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+  #modellist .price { opacity: .75; white-space: nowrap; margin-left: auto; }
+  #modellist .divider { font-size: 12px; opacity: .7; text-align: center; margin: .35rem 0; }
+  #modellist .mname { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; }
+  .modelrow [id^="modelprice-"] { display: block; min-height: 1.5em; font-size: .78rem; opacity: .76; }
+  @media (max-width: 560px) { #modelsearch { font-size: 16px; } }
   .tag { font-family: system-ui, sans-serif; font-size: 10px; padding: .05rem .35rem; border-radius: .6rem; white-space: nowrap; }
-  .tag.priv { background: #3b82f622; color: #2563eb; } .tag.closed { background: #f59e0b22; color: #b45309; }
+  .tag.priv { background: #3b82f622; color: #154ab7; } .tag.closed { background: #f59e0b22; color: #873a06; }
 
   /* preview */
   .pvtools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; }
-  .pvtools .grow { flex: 1; }
+  .pvtools .grow { flex: 1 1 max-content; }
   .toggle { font-size: .78rem; display: inline-flex; align-items: center; gap: .3rem; opacity: .85; }
   .stagewrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: .6rem; overflow: hidden; border: 1px solid #8884; }
   .backdrop { position: absolute; inset: 0; }
@@ -80,7 +91,28 @@
   #pvframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
   .hint { font-size: .76rem; opacity: .6; margin-top: .5rem; }
   .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   @keyframes spin { to { transform: rotate(360deg); } }
+  #files .ftab { max-width: 100%; box-sizing: border-box; }
+  .ftab button { font: inherit; background: transparent; color: inherit; padding: .15rem; border: 0; cursor: pointer; overflow-wrap: anywhere; }
+  #files .ftab .x { opacity: .8; min-width: 1.3rem; }
+  #activelabel, #changes, #share-status, #preview-status { overflow-wrap: anywhere; }
+  #preview-status { margin: .45rem 0; font-size: .85rem; }
+  #preview-status:empty { display: none; }
+  label .dim, summary .dim { opacity: 1; }
+  .pvtools label.toggle { display: inline-flex; white-space: nowrap; align-items: center; gap: .25rem; }
+  input[type=checkbox] { width: auto; }
+  .lab > div { min-width: 0; }
+  #modellist button { flex-wrap: wrap; gap: .25rem; }
+  .modelrow, #modellist button, .modelrow b { overflow-wrap: anywhere; }
+  @media (prefers-color-scheme: dark) {
+    a, button.link, .ftab.add, .tag.priv { color: #92b8ff; }
+    .tag.closed { color: #ffce81; }
+    .diff .add, #changes .a { color: #70e4a7; }
+    .diff .del, #changes .r, .err { color: #ff9ca5; }
+  }
+  #authnote:empty, #storage-alert:empty { display: none; }
+  #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -98,16 +130,18 @@
 <header>
   <h1>patchling · realtime video overlay</h1>
   <span id="status">checking…</span>
+  <span id="storage-alert" role="status"></span>
+  <span id="authnote" role="status"></span>
   <a id="signin" href="#" style="display:none">Sign in with NanoGPT</a>
   <button id="pastebtn" class="link" style="display:none">paste key</button>
   <button id="signout" class="link" style="display:none">sign out</button>
 </header>
+<div id="engine-alert" role="status">Loading Patchling…</div>
 
 <p class="dim" style="font-size:.85rem;margin:.3rem 0 0">
-  A broadcast overlay built from <b>multiple files</b> — SVG layers + a GSAP timeline + a JSON config + the
-  preview that stitches them together. Describe a change, and patchling rewrites <i>all</i> of them (adding or
-  removing files as needed); the loop re-renders live on the right. <b>Export</b> a standalone transparent
-  file for OBS / your editor.
+  Edit the SVG layers, animation and JSON settings in this tab. The preview loops automatically.
+  <b>Export bundle</b> downloads one transparent HTML file for OBS. Its animation loads GSAP from the web.
+  A custom goal sends your files and instructions to NanoGPT and can incur charges.
 </p>
 
 <div id="key">
@@ -116,17 +150,19 @@
   <span class="dim" style="font-size:.78rem">— from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
-<div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span> <button class="link modelchange" data-target="diff">change</button></div>
-<div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span> <button class="link modelchange" data-target="apply">change</button></div>
+<div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
+<div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
 <div id="modelpicker">
-  <input id="modelsearch" placeholder="Filter text models or type an exact ID…" autocomplete="off" />
+  <div class="pickerhead"><b id="pickertarget"></b><button type="button" id="modelcancel" class="link">Cancel</button></div>
+  <input id="modelsearch" aria-label="Search models or enter a model ID" placeholder="Search or enter ID" autocomplete="off" />
   <div id="modellist"></div>
-  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · presets first · price = $ in / $ out per 1M · Enter to use exact text</div>
+  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount" role="status"></span> · presets first · USD in / out per 1M tokens · Enter uses the exact ID · Esc cancels</div>
 </div>
 
 <div class="lab" inert>
   <!-- LEFT: the multi-file project + the goal -->
-  <div>
+  <div id="project-panel" tabindex="-1" role="region" aria-label="Project files">
+    <button class="link jump" data-jump="preview-panel">View preview ↓</button>
     <label>Project files <span class="dim">(patchling edits, adds &amp; removes these)</span></label>
     <div id="files"></div>
 
@@ -136,34 +172,38 @@
     <label for="goal">Goal (what to change)</label>
     <input id="goal" value="Make the style flashier bigger better" />
 
-    <div style="display:flex;gap:.5rem;align-items:center">
-      <button id="run" class="go primary">Diff &amp; apply → re-render</button>
+    <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+      <button id="run" class="go primary" disabled>Diff &amp; apply → re-render</button>
       <button id="undo" class="go" disabled>↶ undo</button>
       <button id="share" class="go" disabled>Share</button>
     </div>
 
+    <p class="hint">Custom goals send the project and goal to NanoGPT. Generation and repairs may incur charges. Manual edits clear Undo.</p>
     <div id="share-status" role="status" class="dim"></div>
 
     <div id="progress">
-      <span class="spin">◐</span> <b id="phase">starting…</b> · ⏱ <span id="elapsed">0.0</span>s
+      <span class="spin">◐</span> <b id="phase" role="status">starting…</b> <button id="stop-apply" data-request-status="phase" data-request-field="goal" type="button" class="link" hidden>Stop</button> · ⏱ <span id="elapsed">0.0</span>s
+      <div id="requestSummary" style="overflow-wrap:anywhere"></div>
       <div class="metrics">↓ <span id="inTok">0</span> in · ↑ <span id="outTok">0</span> out · <span id="cost">$0.00000</span> <span id="livenote" class="dim"></span></div>
     </div>
-    <div id="changes"></div>
+    <div id="changes" role="status"></div>
 
     <details>
       <summary>Generated diff</summary>
-      <pre id="diff" class="diff" style="margin-top:.4rem"></pre>
+      <pre id="diff" role="region" aria-label="Generated diff" tabindex="0" class="diff" style="margin-top:.4rem"></pre>
     </details>
   </div>
 
   <!-- RIGHT: the live looping preview -->
-  <div>
+  <div id="preview-panel" tabindex="-1" role="region" aria-label="Project preview">
+    <button class="link jump" data-jump="project-panel">↑ Project files</button>
     <div class="pvtools">
       <span class="grow" style="font-size:.85rem;font-weight:600">Live preview · looping</span>
       <label class="toggle"><input type="checkbox" id="live" checked /> live edits</label>
       <button id="refresh" class="link">↻ replay</button>
-      <button id="export" class="link">⬇ export bundle</button>
+      <button id="export" class="link" disabled>⬇ export bundle</button>
     </div>
+    <p id="preview-status" role="status"></p>
     <div class="stagewrap">
       <div id="backdrop" class="backdrop checker">
         <video id="cam" autoplay muted playsinline></video>
@@ -179,7 +219,7 @@
     <div class="hint">
       The overlay itself is transparent — the checkerboard is just empty space. Switch to <b>📷 webcam</b> to
       preview it composited over your live camera (just like an OBS <i>Browser Source</i> over a camera). <b>Export
-      bundle</b> inlines every file into one HTML (1920×1080, transparent) you can drop into OBS, record, or hand to a video editor.
+      bundle</b> downloads the project as one transparent HTML file for a 1920×1080 OBS source. The starter loads GSAP from the network.
     </div>
   </div>
 </div>
@@ -189,19 +229,31 @@
 </footer>
 
 <script src="project-share.js"></script>
+<script src="request-focus.js"></script>
+<script src="browser-settings.js"></script>
 <script type="module">
-import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply }
-  from "https://esm.sh/patchling@0.3.2";
+const pageSettings = window.PatchlingSettings || window.localStorage;
+// Loading the patch engine must not block account, editor or preview controls.
+let buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply;
+const engineReady = import("https://esm.sh/patchling@0.3.3").catch(() => ({}));
 
 const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL;
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
-  const saved = localStorage.getItem(key)?.trim();
+  const saved = pageSettings.getItem(key)?.trim();
   return saved && saved !== "xiaomi/mimo-v2.5-pro-ultraspeed" ? saved : fallback;
 };
 const NANOGPT = "https://nano-gpt.com";
 const $ = (id) => document.getElementById(id);
+// A shared project uses the URL fragment, so navigate within the page without touching it.
+for (const button of document.querySelectorAll("[data-jump]")) {
+  button.addEventListener("click", () => {
+    const panel = $(button.dataset.jump);
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "start" });
+  });
+}
 
 let MODEL = storedModel("ngpt_model", DEFAULT_MODEL);
 let APPLY = storedModel("ngpt_apply_model", APPLY_DEFAULT);
@@ -210,70 +262,51 @@ let pickerTarget = "diff";
 if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
 // ---------- key storage ----------
-const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); $("keyinput").value = ""; invalidateModels(); };
+const getKey = () => pageSettings.getItem("ngpt_key");
+const setKey = (k) => { k ? pageSettings.setItem("ngpt_key", k) : pageSettings.removeItem("ngpt_key"); $("keyinput").value = ""; accountChanged(); };
 addEventListener("storage", (event) => {
-  if (event.key === "ngpt_key" || event.key === null) { invalidateModels(); renderAuth(); }
+  if (event.key === "ngpt_key" || event.key === null) { accountChanged(); renderAuth(); }
 });
 
 // ---------- browser OAuth PKCE ----------
-const REDIRECT_URI = location.origin + location.pathname;
-const b64url = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const rand = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
-const sha256url = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+const hasProjectWork = () => applying || !!undoSnapshot || projectRevision > 0 || $("goal").value !== $("goal").defaultValue;
+async function signIn(returning = false) {
+  if (location.protocol === "file:") {
+    $("pastebtn").click();
+    $("authnote").textContent = "Use a key here. Browser sign-in needs localhost or HTTPS.";
+    return;
+  }
+  $("authnote").textContent = returning ? "Finishing sign-in…" : "Opening NanoGPT…";
+  try {
+    const auth = await import("./sign-in.mjs");
+    if (returning) setKey(await auth.complete());
+    else await auth.begin("patchling overlay", hasProjectWork);
+    $("authnote").textContent = "";
+  } catch (error) {
+    $("authnote").textContent = error.message.startsWith("Sign-in canceled") ? error.message : "Sign-in failed. " + error.message;
+  }
+}
 
-async function clientId() {
-  const cached = JSON.parse(localStorage.getItem("ngpt_client") || "null");
-  if (cached && cached.redirect === REDIRECT_URI) return cached.id;
-  const r = await fetch(`${NANOGPT}/oauth/register`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_name: "patchling overlay", redirect_uris: [REDIRECT_URI],
-      grant_types: ["authorization_code"], response_types: ["code"], token_endpoint_auth_method: "none" }),
-  });
-  if (!r.ok) throw new Error("register " + r.status);
-  const id = (await r.json()).client_id;
-  localStorage.setItem("ngpt_client", JSON.stringify({ id, redirect: REDIRECT_URI }));
-  return id;
+function accountChanged() {
+  invalidateModels();
+  applyController?.abort("account");
 }
-async function signIn() {
-  const id = await clientId();
-  const verifier = rand(32), state = rand(16);
-  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id,
-    projectHash: location.hash.startsWith("#project=") && location.hash.length <= 8192 ? location.hash : "" }));
-  const u = new URL(`${NANOGPT}/oauth/authorize`);
-  u.search = new URLSearchParams({
-    response_type: "code", client_id: id, redirect_uri: REDIRECT_URI, scope: "api.use models.read",
-    state, code_challenge: await sha256url(verifier), code_challenge_method: "S256", invitation_code: "FXrrGWE4",
-  }).toString();
-  location.assign(u.toString());
-}
-async function handleRedirect() {
-  const p = new URLSearchParams(location.search);
-  if (!p.has("code") && !p.has("error")) return;
-  history.replaceState({}, "", REDIRECT_URI);
-  const saved = JSON.parse(sessionStorage.getItem("pkce") || "null");
-  sessionStorage.removeItem("pkce");
-  if (p.get("error")) throw new Error(p.get("error"));
-  if (!saved || p.get("state") !== saved.state) throw new Error("state mismatch");
-  if (saved.projectHash?.startsWith("#project=")) history.replaceState({}, "", REDIRECT_URI + saved.projectHash);
-  const r = await fetch(`${NANOGPT}/oauth/token`, {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id,
-      redirect_uri: REDIRECT_URI, code: p.get("code"), code_verifier: saved.verifier }),
-  });
-  if (!r.ok) throw new Error("token exchange: " + (await r.text()));
-  setKey((await r.json()).access_token);
-}
+
 function renderAuth() {
   const signed = !!getKey();
-  $("status").textContent = signed ? "ready ✓" : "not signed in";
+  $("status").textContent = signed ? (pageSettings.isTemporary?.("ngpt_key") ? "key in this tab" : "key saved") : "not signed in";
+  if (getKey()) { $("authnote").textContent = ""; $("keyinput").value = ""; $("key").style.display = "none"; }
   $("signin").style.display = signed ? "none" : "";
   $("pastebtn").style.display = signed ? "none" : "";
   $("signout").style.display = signed ? "" : "none";
-  $("run").disabled = !signed || applying;
+  $("run").disabled = !generateDiff || !signed || applying || !$("goal").value.trim();
 }
-$("signin").addEventListener("click", (e) => { e.preventDefault(); signIn().catch((err) => $("status").textContent = "sign-in error: " + err.message); });
+$("signin").addEventListener("click", event => { event.preventDefault(); signIn(); });
 $("pastebtn").addEventListener("click", () => { $("key").style.display = "block"; $("keyinput").focus(); });
+$("keyinput").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); $("keysave").click(); }
+  if (event.key === "Escape") { $("keyinput").value = ""; $("key").style.display = "none"; $("pastebtn").focus(); }
+});
 $("keysave").addEventListener("click", () => { const k = $("keyinput").value.trim(); if (k) { setKey(k); $("key").style.display = "none"; renderAuth(); } });
 $("signout").addEventListener("click", () => { setKey(null); renderAuth(); });
 
@@ -291,7 +324,7 @@ const LABS = [
 ];
 const PINNED = [DEFAULT_MODEL, "xiaomi/mimo-v2.6-pro", "z-ai/glm-5.3-flash"];
 const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:(low|medium|high|thinking)|cheaper|multi-agent|-\d+b\b|a\d+b\b|^tee\//i;
-const px = (x) => (x == null ? null : "$" + Number(x).toFixed(2));
+const px = (x) => x > 0 && x < .01 ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
 const priceOf = (id) => (allModels || []).find((m) => m.id === id);
 function computeTop() {
   const ids = new Set(allModels.map((m) => m.id));
@@ -308,8 +341,8 @@ function computeTop() {
 const rank = (id) => (topOrder.has(id) ? topOrder.get(id) : 1e9);
 const selectedFor = (target) => (target === "apply" ? APPLY : MODEL);
 function setModel(id, target) {
-  if (target === "apply") { APPLY = id; localStorage.setItem("ngpt_apply_model", id); }
-  else { MODEL = id; localStorage.setItem("ngpt_model", id); }
+  if (target === "apply") { APPLY = id; pageSettings.setItem("ngpt_apply_model", id); }
+  else { MODEL = id; pageSettings.setItem("ngpt_model", id); }
   renderModelRow(target);
 }
 function renderModelRow(target) {
@@ -318,7 +351,8 @@ function renderModelRow(target) {
   const m = listed || { id };
   $(`modelname-${target}`).textContent = id;
   $(`modelprice-${target}`).textContent = modelsLoaded && !listed ? "Unlisted ID · check before running"
-    : m.prompt != null ? `(${px(m.prompt)} / ${px(m.completion)} per 1M)` : "";
+    : m.prompt != null ? px(m.prompt) + " in / " + px(m.completion) + " out per 1M tokens"
+    : allModels ? "Price unavailable" : "";
   $(`modeltags-${target}`).replaceChildren(...tagEls(m));
 }
 async function loadModels() {
@@ -374,13 +408,20 @@ async function loadModels() {
   })();
   return request.promise;
 }
+let pickerTrigger = null;
+function closeModelPicker(restoreFocus = true) {
+  $("modelpicker").style.display = "none";
+  pickerTrigger?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) pickerTrigger?.focus();
+  pickerTrigger = null;
+}
 function invalidateModels() {
   allModels = null;
   modelsLoaded = false;
   modelsKey = null;
   modelsRequest = null;
   topOrder = new Map();
-  $("modelpicker").style.display = "none";
+  closeModelPicker(false);
   $("modellist").innerHTML = "";
   $("modelcount").textContent = "";
   renderModelRow("diff"); renderModelRow("apply");
@@ -397,17 +438,18 @@ function tagEls(m) {
 }
 function modelButton(m) {
   const b = document.createElement("button");
-  if (m.id === selectedFor(pickerTarget)) b.className = "sel";
+  if (m.id === selectedFor(pickerTarget)) { b.className = "sel"; b.setAttribute("aria-current", "true"); }
   const left = document.createElement("span"); left.className = "mname";
   const name = document.createElement("span"); name.textContent = m.id;
   left.append(name, ...tagEls(m));
   const price = document.createElement("span"); price.className = "price";
   price.textContent = m.prompt != null ? `${px(m.prompt)} / ${px(m.completion)}` : "—";
   b.append(left, price);
-  b.addEventListener("click", () => { setModel(m.id, pickerTarget); $("modelpicker").style.display = "none"; });
+  b.addEventListener("click", () => { setModel(m.id, pickerTarget); closeModelPicker(); });
   return b;
 }
 function renderModelList() {
+  if (modelsRequest || !pickerTrigger) return;
   const q = $("modelsearch").value.trim().toLowerCase();
   const matches = (allModels || []).filter((m) => m.id.toLowerCase().includes(q));
   const shown = matches;
@@ -426,15 +468,30 @@ function renderModelList() {
 for (const btn of document.querySelectorAll(".modelchange")) {
   btn.addEventListener("click", async () => {
     const target = btn.dataset.target;
-    const same = $("modelpicker").style.display === "block" && pickerTarget === target;
+    const same = pickerTrigger === btn;
+    closeModelPicker(false);
+    if (same) return;
     pickerTarget = target;
-    $("modelpicker").style.display = same ? "none" : "block";
-    if (!same) { $("modelsearch").value = ""; $("modellist").innerHTML = "<div class='dim'>loading…</div>"; await loadModels(); renderModelList(); $("modelsearch").focus(); }
+    pickerTrigger = btn;
+    btn.setAttribute("aria-expanded", "true");
+    $("modelpicker").style.display = "block";
+    $("pickertarget").textContent = btn.getAttribute("aria-label");
+    $("modelsearch").value = "";
+    $("modelsearch").setAttribute("aria-label", btn.getAttribute("aria-label") + ". Search or enter a model ID");
+    $("modelsearch").focus();
+    $("modellist").textContent = "";
+    $("modelcount").textContent = "Loading models…";
+    await loadModels();
+    if (pickerTrigger === btn) renderModelList();
   });
 }
+$("modelpicker").addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); closeModelPicker(); }
+});
+$("modelcancel").addEventListener("click", () => closeModelPicker());
 $("modelsearch").addEventListener("input", renderModelList);
 $("modelsearch").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { const v = $("modelsearch").value.trim(); if (v) { setModel(v, pickerTarget); $("modelpicker").style.display = "none"; } }
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); const v = $("modelsearch").value.trim(); if (v) { setModel(v, pickerTarget); closeModelPicker(); } }
 });
 
 // ---------- streaming LLM client injected into patchling ----------
@@ -454,7 +511,7 @@ async function readCompletionStream(response, onChunk) {
   if (!response.body || typeof response.body.getReader !== "function") throw new Error("No completion stream");
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let buffer = "", dataLines = [], content = "", pricing = null, finished = false, finishReason = null;
-  let endedWithCR = false;
+  let endedWithCR = false, sawText = false;
   const incomplete = (message) => { const error = new Error(message); error.name = "IncompleteCompletionError"; return error; };
   const dispatch = () => {
     if (!dataLines.length) return false;
@@ -466,8 +523,13 @@ async function readCompletionStream(response, onChunk) {
     catch { throw incomplete("Invalid JSON data in completion stream"); }
     if (chunk.error) throw new Error("LLM stream error: " + JSON.stringify(chunk.error));
     const reason = chunk.choices?.[0]?.finish_reason;
-    if (reason === "length" || reason === "content_filter") throw incomplete("Incomplete completion: " + reason);
-    const text = chunk.choices?.[0]?.delta?.content;
+    if (reason === "length" || reason === "max_tokens") throw incomplete("The reply hit the model’s output limit. Try a smaller request.");
+    if (["content_filter", "refusal", "error", "cancelled", "canceled", "tool_calls", "function_call"].includes(reason)) throw incomplete("Incomplete completion: " + reason);
+    const delta = chunk.choices?.[0]?.delta;
+    if (delta?.tool_calls?.length || delta?.function_call || delta?.refusal) throw incomplete("Tool call or refusal in a text response.");
+    const text = delta?.content;
+    if (typeof text === "string") sawText = true;
+    if (text != null && typeof text !== "string") throw incomplete("Invalid text in completion stream");
     if (finishReason != null && text) throw incomplete("Received content after the final choice");
     if (reason != null) finishReason = reason;
     if (typeof text === "string") content += text;
@@ -498,7 +560,8 @@ async function readCompletionStream(response, onChunk) {
     buffer += decoder.decode();
     if (!finished && buffer) finished = line(buffer);
     if (!finished) finished = dispatch();
-    if (!finished && !["stop", "tool_calls", "function_call"].includes(finishReason)) throw incomplete("Stream ended before a terminal completion event");
+    if (!finished && finishReason !== "stop") throw incomplete("Stream ended before a terminal completion event");
+    if (!sawText) throw incomplete("The model stream returned no assistant text.");
     return { content, pricing };
   } finally {
     try { if (typeof reader.cancel === "function") Promise.resolve(reader.cancel()).catch(() => {}); } catch { /* preserve result/error */ }
@@ -507,7 +570,8 @@ async function readCompletionStream(response, onChunk) {
 }
 
 function streamingCallLlm(phase) {
-  return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0 }) => {
+  return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0, signal }) => {
+    signal?.throwIfAborted();
     if (!apiKey || apiKey !== getKey()) throw new Error("The signed-in account changed. Start a new request.");
     $("phase").textContent = phase;
     const inEst = messages.reduce((s, m) => s + words(typeof m.content === "string" ? m.content : JSON.stringify(m.content)), 0);
@@ -528,16 +592,27 @@ function streamingCallLlm(phase) {
     let r;
     try {
       r = await fetch(endpoint, {
+        signal,
         method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         // No max_tokens by default → let the model emit its full output (avoids silent
         // truncation that produces an unparseable diff). Callers may still pass a cap.
         body: JSON.stringify({ model, messages, ...(maxTokens ? { max_tokens: maxTokens } : {}), temperature, stream: true }),
       });
-    } catch (e) { finishEstimate(); paintUsage(); throw e; }
-    if (!r.ok) { finishEstimate(); paintUsage(); throw new Error(`LLM ${r.status}: ${await r.text()}`); }
+    } catch (e) {
+      if (!signal?.aborted) { finishEstimate(); prog.cost = NaN; paintUsage(); }
+      throw e;
+    }
+    signal?.throwIfAborted();
+    if (!r.ok) {
+      finishEstimate(); prog.cost = NaN; paintUsage();
+      throw new Error(r.status === 401 || r.status === 403
+        ? "NanoGPT rejected this key. Sign out and sign in again."
+        : "NanoGPT request failed (HTTP " + r.status + ").");
+    }
     let content = "", reasoning = "", pricing = null, lastTick = 0;
     try {
       ({ content, pricing } = await readCompletionStream(r, (chunk) => {
+        signal?.throwIfAborted();
         const delta = chunk.choices?.[0]?.delta;
         if (!delta) return;
         if (delta.content) { content += delta.content; appendText(phase, delta.content); }
@@ -550,9 +625,13 @@ function streamingCallLlm(phase) {
         }
       }));
     } catch (error) {
-      finishEstimate(); paintUsage();
+      if (!signal?.aborted) {
+        if (!phase.startsWith("Applying")) $("diff").textContent = "";
+        finishEstimate(); prog.cost = NaN; paintUsage();
+      }
       throw error;
     }
+    signal?.throwIfAborted();
     finishEstimate();
     const amount = value => {
       if (typeof value === "string" && value.trim()) value = Number(value);
@@ -578,8 +657,16 @@ let undoSnapshot = null;
 /* PROJECT_RUN_STATE:START */
 // Only publish a result while it still belongs to the version the user ran.
 let projectRevision = 0, applyGeneration = 0, applying = false;
+let applyController = null;
+$("stop-apply").addEventListener("click", () => applyController?.abort("stop"));
 function projectEdited() {
   projectRevision += 1;
+  applyController?.abort("edit");
+  if (!applying) {
+    $("progress").style.display = "none";
+    $("diff").textContent = "";
+    $("changes").textContent = undoSnapshot ? "Manual changes cleared Undo." : "Edited in this tab.";
+  }
   undoSnapshot = null;
   $("undo").disabled = true;
 }
@@ -589,13 +676,26 @@ function commitEditor() {
     projectEdited();
   }
 }
-function currentProjectRun(id, revision) {
-  return id === applyGeneration && revision === projectRevision;
+function currentProjectRun(id, revision, key) {
+  if (id === applyGeneration && key && key !== getKey()) applyController?.abort("account");
+  return id === applyGeneration && !applyController?.signal.aborted && revision === projectRevision;
 }
 function discardProjectRun(id) {
   if (id !== applyGeneration) return;
-  $("changes").textContent = "Kept your newer edits. Run again to apply this request to the new version.";
-  $("phase").textContent = "newer edits kept";
+  prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
+  prog.cost = NaN;
+  paintUsage();
+  const reason = applyController?.signal.reason;
+  if (reason === "stop" || reason === "account") {
+    $("diff").textContent = "";
+    $("changes").textContent = (reason === "account" ? "Account changed. " : "") +
+      "Stopped. No edit applied. A request already sent may still be billed.";
+    $("phase").textContent = "stopped";
+  } else {
+    $("changes").textContent = "Kept your newer edits. Run again to apply this request to the new version.";
+    $("phase").textContent = "newer edits kept";
+    $("diff").textContent = "";
+  }
   document.querySelector("#progress .spin").style.display = "none";
 }
 /* PROJECT_RUN_STATE:END */
@@ -631,18 +731,6 @@ const EMBEDDED_SEED = {
   <script src="overlay.js"><\/script>
 </body>
 </html>
-`,
-  "config.json": `{
-  "title": "MIKKEL GARCIA",
-  "subtitle": "TECH CONFLUENCE",
-  "logo": "TC",
-  "ticker": "LIVE — Tech Confluence —   ",
-  "accent": "#22d3ee",
-  "panel": "#0f172a",
-  "ink": "#f8fafc",
-  "holdSeconds": 6,
-  "gapSeconds": 0.8
-}
 `,
   "overlay.js": `(function () {
   var cfg = Object.assign({
@@ -684,6 +772,18 @@ const EMBEDDED_SEED = {
     .to("#lt-panel", { xPercent: -135, duration: 0.6, ease: "power3.in" }, "-=0.2")
     .to("#accent-line", { scaleX: 0, transformOrigin: "right center", duration: 0.5 }, "-=0.3");
 })();
+`,
+  "config.json": `{
+  "title": "MIKKEL GARCIA",
+  "subtitle": "TECH CONFLUENCE",
+  "logo": "TC",
+  "ticker": "LIVE — Tech Confluence —   ",
+  "accent": "#22d3ee",
+  "panel": "#0f172a",
+  "ink": "#f8fafc",
+  "holdSeconds": 6,
+  "gapSeconds": 0.8
+}
 `,
   "layers/backdrop.svg": `<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid meet" class="layer" xmlns="http://www.w3.org/2000/svg">
   <rect id="accent-line" class="accent" x="0" y="0" width="1920" height="6" />
@@ -732,10 +832,14 @@ async function loadSeed() {
     const man = await (await fetch("overlay/manifest.json", { cache: "no-store" })).json();
     const out = {};
     await Promise.all((man.files || []).map(async (p) => {
-      out[p] = await (await fetch("overlay/" + p, { cache: "no-store" })).text();
+      const file = await fetch("overlay/" + p, { cache: "no-store" });
+      if (!file.ok) throw new Error("Missing starter file " + p);
+      out[p] = await file.text();
     }));
     if (Object.keys(out).length) return out;
-  } catch { /* fall through to embedded */ }
+  } catch {
+    if (location.protocol !== "file:") $("changes").textContent = "Could not load all starter files. Using the built-in copy.";
+  }
   return { ...EMBEDDED_SEED };
 }
 
@@ -753,16 +857,29 @@ function renderTabs() {
   for (const path of fileOrder()) {
     const tab = document.createElement("span");
     tab.className = "ftab" + (path === active ? " sel" : "");
-    const name = document.createElement("span"); name.textContent = path;
-    name.addEventListener("click", () => selectFile(path));
-    const x = document.createElement("span"); x.className = "x"; x.textContent = "✕"; x.title = "delete file";
-    x.addEventListener("click", (e) => { e.stopPropagation(); deleteFile(path); });
+    const name = document.createElement("button");
+    name.textContent = path;
+    name.setAttribute("aria-pressed", String(path === active));
+    name.addEventListener("click", () => {
+      selectFile(path);
+      host.querySelector(".sel button")?.focus({ preventScroll: true });
+    });
+    const x = document.createElement("button");
+    x.className = "x"; x.textContent = "✕"; x.title = "Delete " + path;
+    x.setAttribute("aria-label", x.title);
+    x.addEventListener("click", () => {
+      deleteFile(path);
+      if (!x.isConnected) host.querySelector(".sel button, .add")?.focus({ preventScroll: true });
+    });
     tab.append(name, x);
     host.appendChild(tab);
   }
-  const add = document.createElement("span");
+  const add = document.createElement("button");
   add.className = "ftab add"; add.textContent = "+ file";
-  add.addEventListener("click", addFile);
+  add.addEventListener("click", () => {
+    addFile();
+    if (!add.isConnected) $("editor").focus();
+  });
   host.appendChild(add);
 }
 function selectFile(path) {
@@ -780,7 +897,13 @@ function addFile() {
   const path = prompt("New file path (e.g. layers/clock.svg)");
   if (!path) return;
   const p = path.trim();
-  if (!p || files[p] !== undefined) { if (files[p] !== undefined) selectFile(p); return; }
+  if (!p) return;
+  if (Object.hasOwn(files, p)) { selectFile(p); return; }
+  if (p.length > 512 || /[\\:\x00-\x1f\x7f]/.test(p) ||
+      p.split("/").some(part => !part || part === "." || part === ".." || part === "prototype" || Object.hasOwn(Object.prototype, part))) {
+    $("changes").textContent = "Choose a relative filename, such as notes.txt or notes/intro.md.";
+    return;
+  }
   projectEdited();
   files[p] = "";
   renderTabs(); selectFile(p); scheduleLive();
@@ -797,25 +920,30 @@ $("editor").addEventListener("input", () => { if (active != null) { commitEditor
 // ---------- preview bundler: stitch every file + GSAP into one HTML ----------
 function bundle(map) {
   let html = map["preview.html"];
-  if (html == null)
-    return `<!doctype html><meta charset=utf-8><body style="font:14px system-ui;color:#888;padding:2rem">No <code>preview.html</code> in the project — add one to render the overlay.</body>`;
+  if (!html?.trim()) throw new Error("Add a preview.html file to show this project.");
 
   // 1. config marker -> window.OVERLAY_CONFIG
   html = html.replace(/<!--\s*include-config:\s*([^>]+?)\s*-->/g, (_, p) => {
-    const raw = map[p.trim()]; let json = "{}";
-    if (raw != null) { try { json = JSON.stringify(JSON.parse(raw)); } catch { json = "{}"; } }
+    const path = p.trim();
+    if (!Object.hasOwn(map, path)) throw new Error("Missing " + path + " in preview.html.");
+    let config;
+    try { config = JSON.parse(map[path]); }
+    catch { throw new Error("Fix the invalid JSON in " + path + "."); }
+    if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error(path + " must contain a JSON object.");
+    const json = JSON.stringify(config).replace(/</g, "\\u003c");
     return `<script>window.OVERLAY_CONFIG = ${json};<\/script>`;
   });
   // 2. raw includes (SVG layers, partials)
   html = html.replace(/<!--\s*include:\s*([^>]+?)\s*-->/g, (_, p) => {
     const raw = map[p.trim()];
-    return raw != null ? raw : `<!-- missing: ${p.trim()} -->`;
+    if (raw == null) throw new Error("Missing " + p.trim() + " in preview.html.");
+    return raw;
   });
   // 3. local <script src="…"> -> inline contents (external/CDN left untouched)
   html = html.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*><\/script>/gi, (m, src) => {
     if (/^(https?:)?\/\//i.test(src) || /^data:/i.test(src)) return m;
     const raw = map[src];
-    if (raw == null) return m;
+    if (raw == null) throw new Error("Missing script " + src + " in preview.html.");
     return `<script>\n${String(raw).replace(/<\/script/gi, "<\\/script")}\n<\/script>`;
   });
   // 4. fallback: local src/href to a text asset -> data: URL
@@ -829,18 +957,79 @@ function bundle(map) {
 }
 
 // ---------- live preview ----------
-let liveTimer = null, previewEnabled = true;
+let liveTimer = null, previewEnabled = true, previewPending = false;
+let previewHtml = null, loadTimer = null;
+
+// This runs only in the disposable preview. Keep the downloaded HTML unchanged.
+function monitorOverlay() {
+  const report = error => parent.postMessage({ type: "overlay-preview", error }, "*");
+  addEventListener("error", event => {
+    if (event.target?.tagName === "SCRIPT") {
+      report(event.target.src.includes("/gsap@")
+        ? "GSAP could not load. Check your connection and choose Update preview."
+        : "An overlay script could not load. Check the script links in preview.html.");
+    } else if (event.target === window) {
+      report("Overlay script failed. " + (event.message || "Check the JavaScript."));
+      event.preventDefault();
+    }
+  }, true);
+  addEventListener("unhandledrejection", event => {
+    report("Overlay script failed. " + (event.reason?.message || "Check the JavaScript."));
+    event.preventDefault();
+  });
+  addEventListener("load", () => report(null));
+}
+function pendingPreview(message) {
+  clearTimeout(loadTimer);
+  previewHtml = null;
+  previewPending = true;
+  $("refresh").textContent = "Update preview";
+  $("preview-status").textContent = message;
+  $("export").disabled = true;
+}
+addEventListener("message", event => {
+  if (event.source !== $("pvframe").contentWindow || !previewHtml || event.data?.type !== "overlay-preview") return;
+  if (event.data.error) {
+    pendingPreview(String(event.data.error));
+    return;
+  }
+  clearTimeout(loadTimer);
+  previewPending = false;
+  $("preview-status").textContent = "";
+  $("export").disabled = false;
+});
 function refreshPreview() {
+  clearTimeout(liveTimer);
   if (!previewEnabled) return;
   commitEditor();
-  $("pvframe").srcdoc = bundle(files);
+  pendingPreview("Loading the overlay…");
+  try {
+    previewHtml = bundle(files);
+    const monitor = "<script>(" + monitorOverlay.toString() + ")();<\/script>";
+    const old = $("pvframe"), frame = old.cloneNode(false);
+    // A new frame keeps a late load or error from a previous edit out of this one.
+    frame.srcdoc = previewHtml.replace(/^\s*(?:<!doctype[^>]*>\s*)?(?:<html\b[^>]*>\s*)?(?:<head\b[^>]*>)?/i,
+      prefix => prefix + monitor);
+    old.replaceWith(frame);
+    $("refresh").textContent = "↻ replay";
+    loadTimer = setTimeout(() => {
+      $("preview-status").textContent = "Still loading. Check your script links and connection, then replay.";
+    }, 15000);
+  } catch (error) {
+    pendingPreview(error.message + " Preview not updated.");
+  }
 }
 function scheduleLive() {
   clearTimeout(liveTimer);
+  if (!previewEnabled) return;
+  pendingPreview("Files changed. Update the preview before exporting.");
   if (!$("live").checked) return;
   liveTimer = setTimeout(refreshPreview, 450);
 }
-$("live").addEventListener("change", scheduleLive);
+$("live").addEventListener("change", () => {
+  if ($("live").checked && previewPending) scheduleLive();
+  else clearTimeout(liveTimer);
+});
 $("refresh").addEventListener("click", () => {
   previewEnabled = true;
   $("refresh").textContent = "↻ replay";
@@ -894,7 +1083,8 @@ $("bg-cam").addEventListener("click", async () => {
 // ---------- export standalone bundle ----------
 $("export").addEventListener("click", () => {
   commitEditor();
-  const blob = new Blob([bundle(files)], { type: "text/html" });
+  if (!previewEnabled || previewPending || !previewHtml) return;
+  const blob = new Blob([previewHtml], { type: "text/html" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "overlay-bundle.html";
   document.body.appendChild(a); a.click(); a.remove();
@@ -930,24 +1120,30 @@ function showChanges(added, removed, changed) {
 
 // ---------- run: diff → smartapply → reconcile → re-render ----------
 async function run() {
-  const key = getKey(); if (!key || applying) return;
+  const key = getKey(); if (!generateDiff || !key || applying || !$("goal").value.trim()) return;
   commitEditor();
   const inputFiles = { ...files };
   const runId = ++applyGeneration, runRevision = projectRevision;
   const goal = $("goal").value, diffModel = MODEL, applyModel = APPLY;
   applying = true;
+  applyController = new AbortController();
+  const signal = applyController?.signal;
+  $("stop-apply").hidden = !signal;
+  let changedFiles = false, proposalReady = false;
   $("run").disabled = true; $("undo").disabled = true; curPhase = ""; $("diff").textContent = ""; $("changes").textContent = "";
   prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
   prog.estimated = false; paintUsage();
+  $("requestSummary").textContent = "Diff · " + diffModel + " · Repair if needed · " + applyModel + " · " + goal.trim();
   $("progress").style.display = "block"; document.querySelector("#progress .spin").style.display = "";
   $("livenote").textContent = ""; $("phase").textContent = "starting…";
   const t0 = performance.now();
   const timer = setInterval(() => { $("elapsed").textContent = ((performance.now() - t0) / 1000).toFixed(1); }, 100);
 
   try {
-    const diff = await generateDiff(buildEnvironment(inputFiles), goal, { apiKey: key, model: diffModel, callLlm: streamingCallLlm("Generating diff") });
-    if (!currentProjectRun(runId, runRevision)) { discardProjectRun(runId); return; }
+    const diff = await generateDiff(buildEnvironment(inputFiles), goal, { apiKey: key, model: diffModel, signal, callLlm: streamingCallLlm("Generating diff") });
+    if (!currentProjectRun(runId, runRevision, key)) { discardProjectRun(runId); return; }
     renderDiff(diff);
+    proposalReady = true;
     const parsed = parseDiffPerFile(diff);
     if (!diff.trim() || !parsed.length) {
       $("changes").textContent = "⚠ The model returned no applicable diff. Try rephrasing the goal.";
@@ -955,38 +1151,44 @@ async function run() {
       const applyLlm = streamingCallLlm("Applying diff");
       const before = inputFiles;
       const updated = await smartapply(diff, inputFiles, {
-        apiKey: key, model: applyModel,
+        apiKey: key, model: applyModel, signal,
         callLlmForApply: (p, o, d, m, o2) => callLlmForApply(p, o, d, m, { ...o2, callLlm: applyLlm }),
       });
-      if (!currentProjectRun(runId, runRevision)) { discardProjectRun(runId); return; }
+      if (!currentProjectRun(runId, runRevision, key)) { discardProjectRun(runId); return; }
       const beforeKeys = new Set(Object.keys(before)), afterKeys = new Set(Object.keys(updated));
       const added = [...afterKeys].filter((k) => !beforeKeys.has(k));
       const removed = [...beforeKeys].filter((k) => !afterKeys.has(k));
       const changed = [...afterKeys].filter((k) => beforeKeys.has(k) && before[k] !== updated[k]);
       showChanges(added, removed, changed);
       if (added.length || removed.length || changed.length) {
+        changedFiles = true;
         undoSnapshot = inputFiles;
         files = updated;
         if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
         renderTabs(); loadEditor(); refreshPreview();
       }
     }
-    $("phase").textContent = "done"; document.querySelector("#progress .spin").style.display = "none";
+    $("phase").textContent = changedFiles ? "applied" : "no change"; document.querySelector("#progress .spin").style.display = "none";
   } catch (e) {
-    if (!currentProjectRun(runId, runRevision)) { discardProjectRun(runId); return; }
-    $("changes").textContent = "Error: " + e.message;
-    $("progress").style.display = "none";
+    if (!currentProjectRun(runId, runRevision, key)) { discardProjectRun(runId); return; }
+    $("changes").textContent = (proposalReady ? "Could not apply the patch. " : "No complete diff received. ") + e.message;
+    $("phase").textContent = "failed";
+    document.querySelector("#progress .spin").style.display = "none";
   } finally {
     clearInterval(timer);
     if (runId === applyGeneration) {
       applying = false;
-      $("run").disabled = !getKey();
+      applyController = null;
+      $("stop-apply").hidden = true;
+      $("livenote").textContent = "";
+      $("run").disabled = !generateDiff || !getKey() || !$("goal").value.trim();
       $("undo").disabled = !undoSnapshot;
     }
   }
 }
 $("run").addEventListener("click", run);
-$("goal").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!$("run").disabled) run(); } });
+$("goal").addEventListener("input", () => { $("run").disabled = !generateDiff || applying || !getKey() || !$("goal").value.trim(); });
+$("goal").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!$("run").disabled) run(); } });
 $("undo").addEventListener("click", () => {
   if (!undoSnapshot || applying) return;
   const previous = undoSnapshot;
@@ -998,19 +1200,26 @@ $("undo").addEventListener("click", () => {
 });
 
 // ---------- boot ----------
+engineReady.then(engine => {
+  ({ buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply } = engine);
+  $("engine-alert").textContent = generateDiff ? "" :
+    "Patchling could not load. You can still edit files and preview the overlay. Check your connection to esm.sh and reload to retry.";
+  $("run").disabled = !generateDiff || !getKey() || applying || !$("goal").value.trim();
+});
 (async () => {
   renderModelRow("diff"); renderModelRow("apply");
-  try { await handleRedirect(); } catch (e) { $("status").textContent = "sign-in error: " + e.message; }
+  if (/[?&](code|error)=/.test(location.search)) await signIn(true);
   renderAuth();
   const sharing = typeof ProjectShare !== "undefined";
   const shared = sharing ? await ProjectShare.load("overlay") : null;
   files = shared ?? await loadSeed();
-  if (sharing) ProjectShare.bind("overlay", () => { commitEditor(); return files; }, getKey);
+  if (sharing) ProjectShare.bind("overlay", () => { commitEditor(); return files; }, getKey, hasProjectWork);
   else $("share").hidden = true;
   document.querySelector(".lab").inert = false;
   active = fileOrder().includes("preview.html") ? "preview.html" : (fileOrder()[0] || null);
   if (shared) {
     previewEnabled = false;
+    $("preview-status").textContent = "Review the files and run the shared preview before exporting.";
     $("refresh").textContent = "Run shared preview";
     $("pvframe").srcdoc = "<p style='font:15px system-ui;padding:1em'>Review the files, then choose Run shared preview to execute this project.</p>";
   }

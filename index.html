@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Patchling · Try a patch in your browser</title>
 <style>
-  :root { color-scheme: light dark; }
+  button.link[data-request-status] { min-height: 2.75rem; padding: .35rem .8rem; border: 1px solid currentColor; border-radius: .5rem; font-weight: 600; }
+  :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; }
   header { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
   h1 { font-size: 1.15rem; margin: 0; flex: 1; }
@@ -16,8 +17,8 @@
   textarea { font-family: ui-monospace, monospace; font-size: 13px; }
   button.go { font: inherit; padding: .55rem 1rem; border-radius: .5rem; border: 1px solid #8888; cursor: pointer; background: #8881; margin-top: .8rem; }
   #sample { background: #12694d; color: #fff; border-color: transparent; font-weight: 600; }
-  #sampletip, #customtip { font-size: .85rem; margin: .35rem 0; }
-  .modelrow b, .mname { overflow-wrap: anywhere; }
+  #sampletip, #customtip, #feedback { font-size: .85rem; margin: .35rem 0; }
+  #feedback:empty { display: none; }
   button:disabled { opacity: .5; cursor: default; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   @media (max-width: 680px) { .cols { grid-template-columns: 1fr; } }
@@ -29,24 +30,26 @@
   #progress .dim { opacity: .6; }
   #key { display: none; margin-top: .5rem; }
   #key input { max-width: 420px; display: inline-block; width: auto; }
-  .modelrow { font-size: .85rem; }
+  .modelrow { font-size: .85rem; overflow-wrap: anywhere; }
   .modelrow b { font-family: ui-monospace, monospace; }
   #modelrow { margin-top: .9rem; }
   #modelrow-apply { margin-top: .25rem; }
+  .pickerhead { display: flex; gap: .6rem; justify-content: space-between; align-items: center; margin-bottom: .4rem; font-size: .82rem; }
   #modelpicker { display: none; margin-top: .4rem; border: 1px solid #8884; border-radius: .5rem; padding: .6rem; max-width: 520px; }
   #modellist { max-height: 240px; overflow: auto; margin-top: .4rem; }
-  #modellist button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left;
+  #modellist button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .8rem; width: 100%; text-align: left;
                       font-family: ui-monospace, monospace; font-size: 12px; padding: .3rem .4rem; border: none;
                       background: none; border-radius: .3rem; cursor: pointer; }
   #modellist button:hover { background: #8882; }
   #modellist button.sel { background: #2563eb22; font-weight: 600; }
-  #modellist .price { opacity: .6; white-space: nowrap; }
-  #modellist .divider { font-size: 11px; opacity: .5; text-align: center; margin: .35rem 0; }
-  #modellist .mname { display: flex; align-items: center; gap: .4rem; min-width: 0; }
-  #modelprice { opacity: .6; font-family: ui-monospace, monospace; }
+  #modellist .price { opacity: .75; white-space: nowrap; margin-left: auto; }
+  #modellist .divider { font-size: 12px; opacity: .7; text-align: center; margin: .35rem 0; }
+  #modellist .mname { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; }
+  .modelrow [id^="modelprice-"] { display: block; min-height: 1.5em; font-size: .78rem; opacity: .76; }
+  @media (max-width: 560px) { #modelsearch { font-size: 16px; } }
   .tag { font-family: system-ui, sans-serif; font-size: 10px; padding: .05rem .35rem; border-radius: .6rem; white-space: nowrap; }
-  .tag.priv { background: #3b82f622; color: #2563eb; }
-  .tag.closed { background: #f59e0b22; color: #b45309; }
+  .tag.priv { background: #3b82f622; color: #154ab7; }
+  .tag.closed { background: #f59e0b22; color: #873a06; }
   #playmodal { position: fixed; inset: 0; background: #000; display: none; z-index: 50; }
   #playmodal.open { display: block; }
   #playframe { border: 0; width: 100vw; height: 100vh; display: block; background: #222; }
@@ -54,6 +57,7 @@
                border: 1px solid #fff6; border-radius: .4rem; padding: .35rem .7rem; cursor: pointer; font: 14px system-ui; }
   #playclose:hover { background: #000d; }
   .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
   @keyframes spin { to { transform: rotate(360deg); } }
   #banner { font-size: .8rem; text-align: center; padding: .5rem 1rem; margin: -1.5rem -1rem 1.2rem;
             border-bottom: 1px solid #8883; background: #8881; }
@@ -68,6 +72,14 @@
   .ver.cur { background: #2563eb22; border-color: #2563eb88; font-weight: 600; }
   .ver.seed { font-style: italic; opacity: .85; }
   .ver .play { opacity: .65; font-size: .72rem; }
+  @media (prefers-color-scheme: dark) {
+    a, button.link, .tag.priv { color: #92b8ff; }
+    .tag.closed { color: #ffce81; }
+    .diff .add { color: #70e4a7; }
+    .diff .del { color: #ff9ca6; }
+  }
+  #authnote:empty, #storage-alert:empty { display: none; }
+  #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -79,10 +91,13 @@
 <header>
   <h1>Patchling · Try a patch</h1>
   <span id="status">checking…</span>
+  <span id="storage-alert" role="status"></span>
+  <span id="authnote" role="status"></span>
   <a id="signin" href="#" style="display:none">Sign in with NanoGPT</a>
   <button id="pastebtn" class="link" style="display:none">paste key</button>
   <button id="signout" class="link" style="display:none">sign out</button>
 </header>
+<div id="engine-alert" role="status">Loading Patchling…</div>
 
 <div id="key">
   <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
@@ -94,17 +109,19 @@
 <button id="play" class="go" disabled>▶ Play this file</button>
 <p id="sampletip">Add a reset button and win message to Reach 17. Inspect the patch below, then press Play.</p>
 <div id="versions" aria-label="Version history"></div>
+<p id="feedback" role="status"></p>
 <p id="customtip">For custom edits, sign in and enter a goal below. NanoGPT receives the file and goal. Your key stays in this browser until you sign out.</p>
-<div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span> <button class="link modelchange" data-target="diff">change</button></div>
-<div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span> <button class="link modelchange" data-target="apply">change</button></div>
+<div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
+<div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
 <div id="modelpicker">
-  <input id="modelsearch" placeholder="Filter text models or type an exact ID…" autocomplete="off" />
+  <div class="pickerhead"><b id="pickertarget"></b><button type="button" id="modelcancel" class="link">Cancel</button></div>
+  <input id="modelsearch" aria-label="Search models or enter a model ID" placeholder="Search or enter ID" autocomplete="off" />
   <div id="modellist"></div>
-  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · presets first · price = $ in / $ out per 1M · Enter to use exact text</div>
+  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount" role="status"></span> · presets first · USD in / out per 1M tokens · Enter uses the exact ID · Esc cancels</div>
 </div>
 
 <label for="path">File path</label>
-<input id="path" value="index.html" />
+<input id="path" value="index.html" required />
 
 <label for="content">Existing file</label>
 <textarea id="content" rows="12" spellcheck="false">&lt;!doctype html&gt;
@@ -132,21 +149,23 @@
 </textarea>
 
 <label for="goal">Goal (what to change)</label>
-<input id="goal" value="Add an undo button that reverses the last jump." />
+<input id="goal" value="Add an undo button that reverses the last jump." required />
 
 <button id="run" class="go" disabled>Diff &amp; apply with NanoGPT</button>
 
-<div id="progress" role="status">
-  <span class="spin">◐</span> <b id="phase">starting…</b> · ⏱ <span id="elapsed">0.0</span>s
+<div id="progress">
+  <span class="spin">◐</span> <b id="phase" role="status">starting…</b> <button id="stop-apply" data-request-status="phase" data-request-field="goal" type="button" class="link" hidden>Stop</button> · ⏱ <span id="elapsed">0.0</span>s
+  <div id="requestSummary" style="overflow-wrap:anywhere"></div>
+  <div id="requestNote" style="overflow-wrap:anywhere"></div>
   <div class="metrics">
     ↓ <span id="inTok">0</span> in · ↑ <span id="outTok">0</span> out · <span id="cost">$0.00000</span>
     <span id="live" class="dim"></span>
   </div>
 </div>
 
-<div class="cols" style="margin-top:1rem">
-  <div><label>Unified diff</label><pre id="diff" class="diff"></pre></div>
-  <div><label>Result</label><pre id="result"></pre></div>
+<div class="cols" id="comparison" style="margin-top:1rem;display:none">
+  <div><label>Unified diff</label><pre id="diff" class="diff" tabindex="0" aria-label="Unified diff"></pre></div>
+  <div><label>Result</label><pre id="result" tabindex="0" aria-label="Result"></pre></div>
 </div>
 
 <footer style="margin-top:2rem;padding-top:1rem;border-top:1px solid #8883;font-size:.85rem">
@@ -161,15 +180,19 @@
   <button id="playclose">✕ close (Esc)</button>
 </div>
 
+<script src="request-focus.js"></script>
+<script src="browser-settings.js"></script>
 <script type="module">
-import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply }
-  from "https://esm.sh/patchling@0.3.2";
+const pageSettings = window.PatchlingSettings || window.localStorage;
+// Loading the patch engine must not block account, editor or preview controls.
+let buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply;
+const engineReady = import("https://esm.sh/patchling@0.3.3").catch(() => ({}));
 
 const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL; // smartapply default (fast, mechanical)
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
-  const saved = localStorage.getItem(key)?.trim();
+  const saved = pageSettings.getItem(key)?.trim();
   return saved && saved !== "xiaomi/mimo-v2.5-pro-ultraspeed" ? saved : fallback;
 };
 const NANOGPT = "https://nano-gpt.com";
@@ -184,72 +207,51 @@ let pickerTarget = "diff";                                             // which 
 if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
 // ---------- key storage ----------
-const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); $("keyinput").value = ""; invalidateModels(); };
+const getKey = () => pageSettings.getItem("ngpt_key");
+const setKey = (k) => { k ? pageSettings.setItem("ngpt_key", k) : pageSettings.removeItem("ngpt_key"); $("keyinput").value = ""; accountChanged(); };
 addEventListener("storage", (event) => {
-  if (event.key === "ngpt_key" || event.key === null) { invalidateModels(); renderAuth(); }
+  if (event.key === "ngpt_key" || event.key === null) { accountChanged(); renderAuth(); }
 });
 
 // ---------- browser OAuth PKCE (token + register are CORS-open) ----------
-const REDIRECT_URI = location.origin + location.pathname;
-const b64url = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const rand = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
-const sha256url = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-
-async function clientId() {
-  const cached = JSON.parse(localStorage.getItem("ngpt_client") || "null");
-  if (cached && cached.redirect === REDIRECT_URI) return cached.id;
-  const r = await fetch(`${NANOGPT}/oauth/register`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_name: "patchling single-file", redirect_uris: [REDIRECT_URI],
-      grant_types: ["authorization_code"], response_types: ["code"], token_endpoint_auth_method: "none" }),
-  });
-  if (!r.ok) throw new Error("register " + r.status);
-  const id = (await r.json()).client_id;
-  localStorage.setItem("ngpt_client", JSON.stringify({ id, redirect: REDIRECT_URI }));
-  return id;
+async function signIn(returning = false) {
+  if (location.protocol === "file:") {
+    $("pastebtn").click();
+    $("authnote").textContent = "Use a key here. Browser sign-in needs localhost or HTTPS.";
+    return;
+  }
+  $("authnote").textContent = returning ? "Finishing sign-in…" : "Opening NanoGPT…";
+  try {
+    const auth = await import("./sign-in.mjs");
+    if (returning) setKey(await auth.complete());
+    else await auth.begin("patchling single-file", () => versions.length > 1 || !atStarter() || $("goal").value !== $("goal").defaultValue);
+    $("authnote").textContent = "";
+  } catch (error) {
+    $("authnote").textContent = error.message.startsWith("Sign-in canceled") ? error.message : "Sign-in failed. " + error.message;
+  }
 }
 
-async function signIn() {
-  const id = await clientId();
-  const verifier = rand(32), state = rand(16);
-  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id }));
-  const u = new URL(`${NANOGPT}/oauth/authorize`);
-  u.search = new URLSearchParams({
-    response_type: "code", client_id: id, redirect_uri: REDIRECT_URI, scope: "api.use models.read",
-    state, code_challenge: await sha256url(verifier), code_challenge_method: "S256", invitation_code: "FXrrGWE4",
-  }).toString();
-  location.assign(u.toString());
-}
-
-async function handleRedirect() {
-  const p = new URLSearchParams(location.search);
-  if (!p.has("code") && !p.has("error")) return;
-  history.replaceState({}, "", REDIRECT_URI);
-  const saved = JSON.parse(sessionStorage.getItem("pkce") || "null");
-  sessionStorage.removeItem("pkce");
-  if (p.get("error")) throw new Error(p.get("error"));
-  if (!saved || p.get("state") !== saved.state) throw new Error("state mismatch");
-  const r = await fetch(`${NANOGPT}/oauth/token`, {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id,
-      redirect_uri: REDIRECT_URI, code: p.get("code"), code_verifier: saved.verifier }),
-  });
-  if (!r.ok) throw new Error("token exchange: " + (await r.text()));
-  setKey((await r.json()).access_token);
+function accountChanged() {
+  invalidateModels();
+  applyController?.abort("account");
 }
 
 function renderAuth() {
   const signed = !!getKey();
-  $("status").textContent = signed ? "ready ✓" : "not signed in";
+  $("status").textContent = signed ? (pageSettings.isTemporary?.("ngpt_key") ? "key in this tab" : "key saved") : "not signed in";
+  if (getKey()) { $("authnote").textContent = ""; $("keyinput").value = ""; $("key").style.display = "none"; }
   $("signin").style.display = signed ? "none" : "";
   $("pastebtn").style.display = signed ? "none" : "";
   $("signout").style.display = signed ? "" : "none";
-  $("run").disabled = !signed || applying;
+  updateRunButton();
 }
 
-$("signin").addEventListener("click", (e) => { e.preventDefault(); signIn().catch((err) => $("status").textContent = "sign-in error: " + err.message); });
+$("signin").addEventListener("click", event => { event.preventDefault(); signIn(); });
 $("pastebtn").addEventListener("click", () => { $("key").style.display = "block"; $("keyinput").focus(); });
+$("keyinput").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); $("keysave").click(); }
+  if (event.key === "Escape") { $("keyinput").value = ""; $("key").style.display = "none"; $("pastebtn").focus(); }
+});
 $("keysave").addEventListener("click", () => { const k = $("keyinput").value.trim(); if (k) { setKey(k); $("key").style.display = "none"; renderAuth(); } });
 $("signout").addEventListener("click", () => { setKey(null); renderAuth(); });
 
@@ -274,7 +276,7 @@ const LABS = [
 const PINNED = [DEFAULT_MODEL, "xiaomi/mimo-v2.6-pro", "z-ai/glm-5.3-flash"];
 // Exclude small/cheap/variant rows. \bmini\b avoids matching "geMINI".
 const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:(low|medium|high|thinking)|cheaper|multi-agent|-\d+b\b|a\d+b\b|^tee\//i;
-const px = (x) => (x == null ? null : "$" + Number(x).toFixed(2));
+const px = (x) => x > 0 && x < .01 ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
 const priceOf = (id) => (allModels || []).find((m) => m.id === id);
 
 function computeTop() {
@@ -294,8 +296,8 @@ const rank = (id) => (topOrder.has(id) ? topOrder.get(id) : 1e9);
 const selectedFor = (target) => (target === "apply" ? APPLY : MODEL);
 
 function setModel(id, target) {
-  if (target === "apply") { APPLY = id; localStorage.setItem("ngpt_apply_model", id); }
-  else { MODEL = id; localStorage.setItem("ngpt_model", id); }
+  if (target === "apply") { APPLY = id; pageSettings.setItem("ngpt_apply_model", id); }
+  else { MODEL = id; pageSettings.setItem("ngpt_model", id); }
   renderModelRow(target);
 }
 
@@ -305,7 +307,8 @@ function renderModelRow(target) {
   const m = listed || { id };
   $(`modelname-${target}`).textContent = id;
   $(`modelprice-${target}`).textContent = modelsLoaded && !listed ? "Unlisted ID · check before running"
-    : m.prompt != null ? `(${px(m.prompt)} / ${px(m.completion)} per 1M)` : "";
+    : m.prompt != null ? px(m.prompt) + " in / " + px(m.completion) + " out per 1M tokens"
+    : allModels ? "Price unavailable" : "";
   $(`modeltags-${target}`).replaceChildren(...tagEls(m));
 }
 
@@ -362,13 +365,20 @@ async function loadModels() {
   })();
   return request.promise;
 }
+let pickerTrigger = null;
+function closeModelPicker(restoreFocus = true) {
+  $("modelpicker").style.display = "none";
+  pickerTrigger?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) pickerTrigger?.focus();
+  pickerTrigger = null;
+}
 function invalidateModels() {
   allModels = null;
   modelsLoaded = false;
   modelsKey = null;
   modelsRequest = null;
   topOrder = new Map();
-  $("modelpicker").style.display = "none";
+  closeModelPicker(false);
   $("modellist").innerHTML = "";
   $("modelcount").textContent = "";
   renderModelRow("diff"); renderModelRow("apply");
@@ -388,18 +398,19 @@ function tagEls(m) {
 
 function modelButton(m) {
   const b = document.createElement("button");
-  if (m.id === selectedFor(pickerTarget)) b.className = "sel";
+  if (m.id === selectedFor(pickerTarget)) { b.className = "sel"; b.setAttribute("aria-current", "true"); }
   const left = document.createElement("span"); left.className = "mname";
   const name = document.createElement("span"); name.textContent = m.id;
   left.append(name, ...tagEls(m));
   const price = document.createElement("span"); price.className = "price";
   price.textContent = m.prompt != null ? `${px(m.prompt)} / ${px(m.completion)}` : "—";
   b.append(left, price);
-  b.addEventListener("click", () => { setModel(m.id, pickerTarget); $("modelpicker").style.display = "none"; });
+  b.addEventListener("click", () => { setModel(m.id, pickerTarget); closeModelPicker(); });
   return b;
 }
 
 function renderModelList() {
+  if (modelsRequest || !pickerTrigger) return;
   const q = $("modelsearch").value.trim().toLowerCase();
   const matches = (allModels || []).filter((m) => m.id.toLowerCase().includes(q));
   const shown = matches;
@@ -419,15 +430,30 @@ function renderModelList() {
 for (const btn of document.querySelectorAll(".modelchange")) {
   btn.addEventListener("click", async () => {
     const target = btn.dataset.target;
-    const same = $("modelpicker").style.display === "block" && pickerTarget === target;
+    const same = pickerTrigger === btn;
+    closeModelPicker(false);
+    if (same) return;
     pickerTarget = target;
-    $("modelpicker").style.display = same ? "none" : "block";
-    if (!same) { $("modelsearch").value = ""; $("modellist").innerHTML = "<div class='dim'>loading…</div>"; await loadModels(); renderModelList(); $("modelsearch").focus(); }
+    pickerTrigger = btn;
+    btn.setAttribute("aria-expanded", "true");
+    $("modelpicker").style.display = "block";
+    $("pickertarget").textContent = btn.getAttribute("aria-label");
+    $("modelsearch").value = "";
+    $("modelsearch").setAttribute("aria-label", btn.getAttribute("aria-label") + ". Search or enter a model ID");
+    $("modelsearch").focus();
+    $("modellist").textContent = "";
+    $("modelcount").textContent = "Loading models…";
+    await loadModels();
+    if (pickerTrigger === btn) renderModelList();
   });
 }
+$("modelpicker").addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); closeModelPicker(); }
+});
+$("modelcancel").addEventListener("click", () => closeModelPicker());
 $("modelsearch").addEventListener("input", renderModelList);
 $("modelsearch").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { const v = $("modelsearch").value.trim(); if (v) { setModel(v, pickerTarget); $("modelpicker").style.display = "none"; } }
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); const v = $("modelsearch").value.trim(); if (v) { setModel(v, pickerTarget); closeModelPicker(); } }
 });
 
 // ---------- streaming LLM client injected into patchling ----------
@@ -450,7 +476,7 @@ async function readCompletionStream(response, onChunk) {
   if (!response.body || typeof response.body.getReader !== "function") throw new Error("No completion stream");
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let buffer = "", dataLines = [], content = "", pricing = null, finished = false, finishReason = null;
-  let endedWithCR = false;
+  let endedWithCR = false, sawText = false;
   const incomplete = (message) => { const error = new Error(message); error.name = "IncompleteCompletionError"; return error; };
   const dispatch = () => {
     if (!dataLines.length) return false;
@@ -462,8 +488,13 @@ async function readCompletionStream(response, onChunk) {
     catch { throw incomplete("Invalid JSON data in completion stream"); }
     if (chunk.error) throw new Error("LLM stream error: " + JSON.stringify(chunk.error));
     const reason = chunk.choices?.[0]?.finish_reason;
-    if (reason === "length" || reason === "content_filter") throw incomplete("Incomplete completion: " + reason);
-    const text = chunk.choices?.[0]?.delta?.content;
+    if (reason === "length" || reason === "max_tokens") throw incomplete("The reply hit the model’s output limit. Try a smaller request.");
+    if (["content_filter", "refusal", "error", "cancelled", "canceled", "tool_calls", "function_call"].includes(reason)) throw incomplete("Incomplete completion: " + reason);
+    const delta = chunk.choices?.[0]?.delta;
+    if (delta?.tool_calls?.length || delta?.function_call || delta?.refusal) throw incomplete("Tool call or refusal in a text response.");
+    const text = delta?.content;
+    if (typeof text === "string") sawText = true;
+    if (text != null && typeof text !== "string") throw incomplete("Invalid text in completion stream");
     if (finishReason != null && text) throw incomplete("Received content after the final choice");
     if (reason != null) finishReason = reason;
     if (typeof text === "string") content += text;
@@ -494,7 +525,8 @@ async function readCompletionStream(response, onChunk) {
     buffer += decoder.decode();
     if (!finished && buffer) finished = line(buffer);
     if (!finished) finished = dispatch();
-    if (!finished && !["stop", "tool_calls", "function_call"].includes(finishReason)) throw incomplete("Stream ended before a terminal completion event");
+    if (!finished && finishReason !== "stop") throw incomplete("Stream ended before a terminal completion event");
+    if (!sawText) throw incomplete("The model stream returned no assistant text.");
     return { content, pricing };
   } finally {
     try { if (typeof reader.cancel === "function") Promise.resolve(reader.cancel()).catch(() => {}); } catch { /* preserve result/error */ }
@@ -503,7 +535,8 @@ async function readCompletionStream(response, onChunk) {
 }
 
 function streamingCallLlm(phase) {
-  return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0 }) => {
+  return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0, signal }) => {
+    signal?.throwIfAborted();
     if (!apiKey || apiKey !== getKey()) throw new Error("The signed-in account changed. Start a new request.");
     $("phase").textContent = phase;
     // Input estimate from the prompt (words ≈ tokens) — shown immediately, fixed for the call.
@@ -526,17 +559,28 @@ function streamingCallLlm(phase) {
     let r;
     try {
       r = await fetch(endpoint, {
+        signal,
         method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         // No max_tokens by default → let the model emit its full output (avoids silent
         // truncation that produces an unparseable diff). Callers may still pass a cap.
         body: JSON.stringify({ model, messages, ...(maxTokens ? { max_tokens: maxTokens } : {}), temperature, stream: true }),
       });
-    } catch (e) { finishEstimate(); paintUsage(); throw e; }
-    if (!r.ok) { finishEstimate(); paintUsage(); throw new Error(`LLM ${r.status}: ${await r.text()}`); }
+    } catch (e) {
+      if (!signal?.aborted) { finishEstimate(); prog.cost = NaN; paintUsage(); }
+      throw e;
+    }
+    signal?.throwIfAborted();
+    if (!r.ok) {
+      finishEstimate(); prog.cost = NaN; paintUsage();
+      throw new Error(r.status === 401 || r.status === 403
+        ? "NanoGPT rejected this key. Sign out and sign in again."
+        : "NanoGPT request failed (HTTP " + r.status + ").");
+    }
 
     let content = "", reasoning = "", pricing = null, lastTick = 0;
     try {
       ({ content, pricing } = await readCompletionStream(r, (chunk) => {
+        signal?.throwIfAborted();
         const delta = chunk.choices?.[0]?.delta;
         if (!delta) return;
         if (delta.content) { content += delta.content; appendText(phase, delta.content); }
@@ -549,9 +593,13 @@ function streamingCallLlm(phase) {
         }
       }));
     } catch (error) {
-      finishEstimate(); paintUsage();
+      if (!signal?.aborted) {
+        if (!phase.startsWith("Applying")) $("diff").textContent = "";
+        finishEstimate(); prog.cost = NaN; paintUsage();
+      }
       throw error;
     }
+    signal?.throwIfAborted();
     finishEstimate();
     const amount = value => {
       if (typeof value === "string" && value.trim()) value = Number(value);
@@ -572,6 +620,7 @@ function streamingCallLlm(phase) {
 // ---------- diff lab ----------
 let curPhase = "";
 function appendText(phase, chunk) {
+  if (streamRevision !== editorRevision) return;
   const pane = phase.startsWith("Generating") ? $("diff") : $("result");
   if (phase !== curPhase) { curPhase = phase; pane.textContent = ""; }
   pane.textContent += chunk;
@@ -610,32 +659,77 @@ const SAMPLE_GOAL = "Add a reset button and a win message.";
 // Restore the saved sample even if the browser filled in a draft before the module loaded.
 const starter = { path: $("path").defaultValue, content: $("content").defaultValue };
 /* SINGLE_RUN_STATE:START */
-let editorRevision = 0, applyGeneration = 0, applying = false;
-function editorEdited() { editorRevision += 1; if (versions.length === 1) renderVersions(); }
-function currentEditorRun(id, revision) {
-  return id === applyGeneration && revision === editorRevision;
+let editorRevision = 0, streamRevision = 0, applyGeneration = 0, applying = false;
+let applyController = null;
+$("stop-apply").addEventListener("click", () => applyController?.abort("stop"));
+function updateRunButton() {
+  $("run").disabled = !generateDiff || applying || !getKey() || !$("path").value.trim() || !$("goal").value.trim();
+}
+function editorEdited() {
+  editorRevision++;
+  applyController?.abort("edit");
+  const version = versions[curVer];
+  const draft = version.content !== $("content").value || version.path !== $("path").value;
+  if (!applying) $("progress").style.display = "none";
+  $("comparison").style.display = !draft && version.diff ? "" : "none";
+  $("diff").textContent = $("result").textContent = "";
+  if (!draft && version.diff) {
+    renderDiff(version.diff);
+    $("result").textContent = version.content || "(empty file)";
+  }
+  $("feedback").textContent = draft
+    ? "Editing a draft from v" + curVer + ". Switching versions saves this draft in the tab."
+    : "Viewing v" + curVer + " · " + version.goal;
+  renderVersions();
+  updateRunButton();
+}
+function currentEditorRun(id, revision, key) {
+  if (id === applyGeneration && key && key !== getKey()) applyController?.abort("account");
+  return id === applyGeneration && !applyController?.signal.aborted && revision === editorRevision;
 }
 function discardEditorRun(id) {
   if (id !== applyGeneration) return;
-  $("result").textContent = "Kept your newer edits. Run again to apply this request to the new version.";
-  $("phase").textContent = "newer edits kept";
+  prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
+  prog.cost = NaN;
+  paintUsage();
+  const reason = applyController?.signal.reason;
+  if (reason === "stop" || reason === "account") {
+    $("diff").textContent = "";
+    $("comparison").style.display = "none";
+    $("requestNote").textContent = (reason === "account" ? "Account changed. " : "") +
+      "Stopped. No edit applied. A request already sent may still be billed.";
+    $("phase").textContent = "stopped";
+  } else {
+    $("requestNote").textContent = "Kept your newer edits. Run again to apply this request to the new version.";
+    $("phase").textContent = "newer edits kept";
+  }
   document.querySelector("#progress .spin").style.display = "none";
 }
 /* SINGLE_RUN_STATE:END */
 
 async function run(sample = false) {
   const key = sample ? null : getKey();
-  if (applying || (sample ? !atStarter() : !key)) return;
-  const path = $("path").value.trim() || "file.txt";
+  if (!generateDiff || applying || (sample ? !atStarter() : !key)) return;
+  const path = $("path").value.trim();
+  if (!path || (!sample && !$("goal").value.trim())) return;
   const content = $("content").value;
   const files = { [path]: content };
   const runId = ++applyGeneration, runRevision = editorRevision;
+  streamRevision = runRevision;
   const goal = sample ? SAMPLE_GOAL : $("goal").value, diffModel = MODEL, applyModel = APPLY;
   applying = true;
+  applyController = sample ? null : new AbortController();
+  const signal = applyController?.signal;
+  $("stop-apply").hidden = !signal;
+  let changedFiles = false, proposalReady = false;
+  $("feedback").textContent = $("requestNote").textContent = "";
+  $("comparison").style.display = "";
   $("sample").disabled = $("run").disabled = true; curPhase = "";
   $("diff").textContent = ""; $("result").textContent = "";
   prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
   prog.estimated = false; paintUsage();
+  $("requestSummary").textContent = sample ? "Recorded sample · " + goal :
+    "Diff · " + diffModel + " · Repair if needed · " + applyModel + " · " + goal.trim();
   $("progress").style.display = "block";
   document.querySelector("#progress .spin").style.display = "";
   $("live").textContent = ""; $("phase").textContent = "starting…";
@@ -645,48 +739,54 @@ async function run(sample = false) {
 
   try {
     // Diff uses the selected model; smartapply uses its separately selected model.
-    const diff = sample ? SAMPLE_DIFF : await generateDiff(buildEnvironment(files), goal, { apiKey: key, model: diffModel, callLlm: streamingCallLlm("Generating diff") });
-    if (!currentEditorRun(runId, runRevision)) { discardEditorRun(runId); return; }
+    const diff = sample ? SAMPLE_DIFF : await generateDiff(buildEnvironment(files), goal, { apiKey: key, model: diffModel, signal, callLlm: streamingCallLlm("Generating diff") });
+    if (!currentEditorRun(runId, runRevision, key)) { discardEditorRun(runId); return; }
+    proposalReady = true;
+    renderDiff(diff);
     const parsed = parseDiffPerFile(diff);
     if (!diff.trim() || !parsed.length) {
-      renderDiff(diff || "");
       $("result").textContent = "⚠ The model returned no applicable diff. Try rephrasing the goal.";
     } else if (parsed.some(([name]) => name !== path)) {
-      renderDiff(diff);
       $("result").textContent = "This editor can only change " + path + ". The original file was kept.";
     } else {
       const applyLlm = streamingCallLlm("Applying diff");
       const updated = await smartapply(diff, files, sample ? {
         callLlmForApply() { throw new Error("The sample could not be applied locally."); },
       } : {
-        apiKey: key, model: applyModel,
+        apiKey: key, model: applyModel, signal,
         callLlmForApply: (p, o, d, m, o2) => callLlmForApply(p, o, d, m, { ...o2, callLlm: applyLlm }),
       });
-      if (!currentEditorRun(runId, runRevision)) { discardEditorRun(runId); return; }
-      renderDiff(diff);
+      if (!currentEditorRun(runId, runRevision, key)) { discardEditorRun(runId); return; }
       const result = updated[path];
       if (!Object.hasOwn(updated, path) || typeof result !== "string" || Object.keys(updated).length !== 1) {
         $("result").textContent = "This editor cannot add or delete files. The original file was kept.";
       } else if (result === content) {
         $("result").textContent = "⚠ smartapply produced no change.";
       } else {
-        pushVersion(result, goal);
-        $("content").value = result;
+        pushVersion(result, goal, diff);
+        changedFiles = true;
         $("result").textContent = result || "(empty file)";
+        $("feedback").textContent = "Applied v" + curVer + " · " + goal;
         updatePlayState();
       }
     }
-    $("phase").textContent = sample ? "sample complete · 0 model calls" : "done";
+    $("phase").textContent = changedFiles ? (sample ? "sample complete · 0 model calls" : "applied") : "no change";
     document.querySelector("#progress .spin").style.display = "none";
   } catch (e) {
-    if (!currentEditorRun(runId, runRevision)) { discardEditorRun(runId); return; }
-    $("diff").textContent = "Error: " + e.message;
-    $("progress").style.display = "none";
+    if (!currentEditorRun(runId, runRevision, key)) { discardEditorRun(runId); return; }
+    $("requestNote").textContent = (proposalReady ? "Could not apply the patch. " : "No complete diff received. ") + e.message;
+    $("comparison").style.display = proposalReady ? "" : "none";
+    $("result").textContent = "Original file kept.";
+    $("phase").textContent = "failed";
+    document.querySelector("#progress .spin").style.display = "none";
   } finally {
     clearInterval(timer);
     if (runId === applyGeneration) {
       applying = false;
-      $("run").disabled = !getKey();
+      applyController = null;
+      $("stop-apply").hidden = true;
+      $("live").textContent = "";
+      updateRunButton();
       updatePlayState();
     }
   }
@@ -694,7 +794,8 @@ async function run(sample = false) {
 
 $("sample").addEventListener("click", () => run(true));
 $("run").addEventListener("click", () => run());
-$("goal").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!$("run").disabled) run(); } });
+$("goal").addEventListener("input", updateRunButton);
+$("goal").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!$("run").disabled) run(); } });
 
 // ---------- play modal: render the current file in a sandboxed iframe ----------
 const playModal = $("playmodal"), playFrame = $("playframe");
@@ -706,10 +807,12 @@ function updatePlayState() {
   const ok = looksLikeHtml($("content").value);
   $("play").disabled = !ok;
   $("play").title = ok ? "" : "Play needs an HTML file.";
-  $("sample").disabled = applying || !atStarter();
+  $("sample").disabled = !generateDiff || applying || !atStarter();
   $("sampletip").textContent = atStarter()
     ? "Add a reset button and win message to Reach 17. Inspect the patch below, then press Play."
-    : "Choose v0 to return to the starter and try the sample again.";
+    : versions[curVer]?.diff === SAMPLE_DIFF && versions[curVer].content === $("content").value
+      ? "Play this file. Press +3 four times, then +5 to reach 17. Choose v0 to restore the original."
+      : "Choose v0 to return to the starter. History lasts until you reload or close the page.";
 }
 // The preview runs sandboxed WITHOUT allow-same-origin, so the game can't read the
 // page's stored API key. Two consequences we patch up by injecting a small preamble:
@@ -738,7 +841,12 @@ function openPlay() {
 }
 $("content").addEventListener("input", () => { editorEdited(); updatePlayState(); });
 $("path").addEventListener("input", () => { editorEdited(); updatePlayState(); });
-function closePlay() { playModal.classList.remove("open"); playFrame.srcdoc = ""; }
+function closePlay() {
+  playModal.classList.remove("open");
+  playFrame.onload = null;
+  playFrame.srcdoc = "";
+  $("play").focus();
+}
 $("play").addEventListener("click", openPlay);
 $("playclose").addEventListener("click", closePlay);
 playModal.addEventListener("click", (e) => { if (e.target === playModal) closePlay(); });
@@ -767,9 +875,11 @@ function renderVersions() {
   wrap.appendChild(label);
   versions.forEach((v, i) => {
     const seed = i === 0;
+    const current = i === curVer && v.path === $("path").value && v.content === $("content").value;
     const playable = looksLikeHtml(v.content);
     const b = document.createElement("button");
-    b.className = "ver" + (i === curVer ? " cur" : "") + (seed ? " seed" : "");
+    b.className = "ver" + (current ? " cur" : "") + (seed ? " seed" : "");
+    if (current) b.setAttribute("aria-current", "true");
     b.append(seed ? "v0 · seed" : "v" + i);
     if (playable) { const p = document.createElement("span"); p.className = "play"; p.textContent = "▶"; b.appendChild(p); }
     b.title = v.path + " · " + v.goal;
@@ -781,26 +891,32 @@ function renderVersions() {
 function selectVersion(i) {
   if (i < 0 || i >= versions.length) return;
   saveDraft();
-  editorEdited();
   curVer = i;
   $("path").value = versions[i].path;
   $("content").value = versions[i].content;
+  editorEdited();
   updatePlayState();
-  renderVersions();
 }
 
-function pushVersion(content, goal) {
+function pushVersion(content, goal, diff) {
   saveDraft();
-  versions.push({ path: $("path").value, content, goal });
+  $("content").value = content;
+  versions.push({ path: $("path").value, content, goal, diff });
   curVer = versions.length - 1;
   renderVersions();
 }
 
 // ---------- boot ----------
+engineReady.then(engine => {
+  ({ buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply } = engine);
+  $("engine-alert").textContent = generateDiff ? "" :
+    "Patchling could not load. You can still edit and play the file. Check your connection to esm.sh and reload to retry.";
+  updateRunButton(); updatePlayState();
+});
 (async () => {
   renderModelRow("diff"); renderModelRow("apply");
   renderVersions();
-  try { await handleRedirect(); } catch (e) { $("status").textContent = "sign-in error: " + e.message; }
+  if (/[?&](code|error)=/.test(location.search)) await signIn(true);
   renderAuth();
   updatePlayState();
   if (getKey()) loadModels();

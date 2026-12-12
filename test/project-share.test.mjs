@@ -23,6 +23,26 @@ function harness(demo, options = {}) {
   });
 }
 
+test('opening a second snapshot protects in-progress work and cancellation restores the address', () => {
+  let navigate, accepted = false, dirty = true, reloads = 0, restored;
+  const api = harness('comic', {
+    location: { hash: '#project=v1.gz.second', reload() { reloads++; } },
+    window: { addEventListener(_, fn) { navigate = fn; }, confirm: () => accepted },
+    history: { replaceState(_, __, href) { restored = href; } },
+    document: { getElementById: () => ({}) }, URL,
+  });
+  api.bind('comic', () => ({}), () => null, () => dirty);
+  const oldURL = 'https://example.test/comic.html#project=v1.gz.original';
+  navigate({ oldURL });
+  assert.equal(restored, oldURL);
+  assert.equal(reloads, 0);
+  accepted = true;
+  navigate({ oldURL });
+  dirty = accepted = false;
+  navigate({ oldURL });
+  assert.equal(reloads, 2);
+});
+
 for (const demo of ['overlay', 'object3d', 'comic']) {
   test(demo + ' files round-trip with edits, additions, deletions and no external requests', async () => {
     const api = harness(demo);

@@ -32,7 +32,7 @@
   label[for="key"] { margin-top: 10px; font-size: .85rem; }
   .hint, #status { font-size: .8rem; line-height: 1.5; color: #52625a; margin: 8px 0; }
   #status:empty { display: none; }
-  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   #apply { color: white; border-color: #244c3b; background: #244c3b; }
   #apply:hover:enabled { background: #163a2b; }
   .files { display: flex; gap: 5px; flex-wrap: wrap; margin: 12px 0 8px; }
@@ -64,9 +64,10 @@
         <textarea id="goal" required>Tailor this for a staff backend role.</textarea>
         <label for="key">NanoGPT API key</label>
         <input id="key" type="password" autocomplete="off" spellcheck="false" required>
-        <p class="hint">Applying a goal sends your résumé, theme, and goal to NanoGPT. Manual edits and printing stay in your browser.</p>
+        <p class="hint">Apply sends your résumé, theme, and goal to NanoGPT and may incur charges. Manual edits and printing stay in your browser.</p>
         <div class="actions">
-          <button id="apply" type="submit">Apply goal</button>
+          <button id="apply" type="submit" disabled>Apply goal</button>
+          <button id="stop" data-request-status="status" type="button" hidden>Stop</button>
           <button id="undo" type="button" disabled>Undo goal</button>
         </div>
         <p id="status" role="status"></p>
@@ -152,6 +153,7 @@ a { color: inherit; text-underline-offset: .16em; }
     </section>
   </div>
 </main>
+<script src="request-focus.js"></script>
 <script src="resume.js"></script>
 </body>
 </html>

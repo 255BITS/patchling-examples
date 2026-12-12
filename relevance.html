@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>patchling · relevance filter</title>
 <style>
-  :root { color-scheme: light dark; }
+  :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 980px; margin: 1.5rem auto; padding: 0 1rem; }
   header { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
   h1 { font-size: 1.15rem; margin: 0; flex: 1; }
@@ -29,11 +29,19 @@
   .files button:hover, .files button.on { background: #2563eb18; }
 .files button.on { box-shadow: inset 3px 0 0 #2563eb; }
   .pill { font-family: system-ui, sans-serif; font-size: 10px; padding: .05rem .4rem; border-radius: 999px; white-space: nowrap; }
-  .pill.gold { background: #f59e0b22; color: #b45309; }
-  .pill.yes { background: #16a34a22; color: #15803d; }
+  .pill.gold { background: #f59e0b22; color: #834005; }
+  .pill.yes { background: #16a34a22; color: #10652e; }
   .pill.no { background: #8882; color: inherit; opacity: .75; }
   .pill.miss { background: #dc262622; color: #b91c1c; }
-  .pill.extra { background: #d9770622; color: #b45309; }
+  .pill.extra { background: #d9770622; color: #834005; }
+  label .muted { opacity: 1; }
+  .files button span:first-child, #misses, #phase { overflow-wrap: anywhere; }
+  @media (prefers-color-scheme: dark) {
+    a, button.link { color: #94bdff; }
+    .pill.gold, .pill.extra { color: #ffc679; }
+    .pill.yes { color: #7de8a8; }
+    .pill.miss { color: #ff9b9b; }
+  }
   .muted { opacity: .7; font-size: .85rem; }
   #key { display: none; margin-top: .5rem; }
   #key input { max-width: 420px; display: inline-block; width: auto; }
@@ -46,6 +54,8 @@
   @media (max-width: 760px) {
     .steps, .row { grid-template-columns: 1fr; }
   }
+  #authnote:empty, #storage-alert:empty { display: none; }
+  #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -57,6 +67,8 @@
 <header>
   <h1>patchling · relevance filter</h1>
   <span id="status">checking…</span>
+  <span id="storage-alert" role="status"></span>
+  <span id="authnote" role="status"></span>
   <a id="signin" href="#" style="display:none">Sign in with NanoGPT</a>
   <button id="pastebtn" class="link" style="display:none">paste key</button>
   <button id="signout" class="link" style="display:none">sign out</button>
@@ -70,12 +82,12 @@
 <p>
   Opt-in. <code>generateDiff</code> / <code>smartapply</code> still see whatever map you hand them.
   <code>filterRelevant</code> (JavaScript) and <code>filter_relevant</code> (Python) ask a cheap model,
-  once per file, “is this file relevant to the task?” — yes or no — and only the yeses go on.
-  An answer that is not a leading yes or no is kept, so a confused reply cannot drop a file the edit needs.
+  “is this file relevant to the task?” A clear “no” drops the file. A “yes” keeps it.
+  An unclear or missing answer keeps the file too, marked <b>keep?</b> for review.
 </p>
 <p class="muted">
   The default model is <code>xiaomi/mimo-v2.6-flash</code>. The filter uses prompt version 4 and up to 1,024 output tokens. MiMo 2.6 Flash and Pro use <code>none</code> reasoning effort. Other models use <code>low</code>.
-  The cache key includes the file path, so two files with the same text are judged separately.
+  Files with the same text at different paths are judged separately.
   Check the missed files against the labels before editing the filtered subset.
 </p>
 <div class="steps">
@@ -112,11 +124,11 @@
   </div>
   <div>
     <label id="filelabel">File</label>
-    <pre id="filebody">Loading the sample projects…</pre>
+    <pre tabindex="0" aria-label="Selected file" id="filebody">Loading the sample projects…</pre>
   </div>
 </div>
-<label>Prompt the cheap model sees for this file</label>
-<pre id="prompt"></pre>
+<label>Filter prompt for the original sample</label>
+<pre tabindex="0" aria-label="Filter prompt" id="prompt"></pre>
 
 <div class="row">
   <div>
@@ -129,21 +141,25 @@
   </div>
 </div>
 
-<button id="run" class="go">Ask the filter</button>
+<p id="notice" class="muted">Filtering sends each sample file and the task to NanoGPT. Calls and retries can incur charges.</p>
+<button id="run" class="go" disabled>Ask the filter</button>
+<button id="stop" data-request-status="phase" class="go" hidden>Stop filter</button>
+<button id="retry" class="go" hidden>Retry loading files</button>
 
 <div id="progress">
-  <b id="phase">starting…</b>
+  <b id="phase" role="status">starting…</b>
   <div id="usage" class="muted"></div>
   <div id="grade" class="grade"></div>
   <div id="misses" class="muted"></div>
 </div>
 
 <h2>Edit the kept files</h2>
+<p class="muted">Generating a diff can incur additional charges. Review it before applying. The file list shows your edits until you filter again, change tasks or accounts, or reload. Each new filter starts from the original sample.</p>
 <div id="editor">Run the filter to choose which files go into the diff prompt.</div>
 
 <h2>JavaScript</h2>
-<pre>import { filterRelevant, postChat } from "./relevance/filterRelevant.js";
-import "https://cdn.jsdelivr.net/gh/255BITS/patchling@65d2e6a9295b5573532247cad4654d1c1d5c3770/src/element.js";
+<pre tabindex="0" aria-label="JavaScript example">import { filterRelevant, postChat } from "./relevance/filterRelevant.js";
+import "https://esm.sh/patchling@0.3.3/element";
 
 const filtered = await filterRelevant(files, task, {
   model: "xiaomi/mimo-v2.6-flash",
@@ -152,18 +168,20 @@ const filtered = await filterRelevant(files, task, {
   callLlm: (req) => postChat(req, { apiKey, baseUrl }),
 });
 
+if (filtered.failedOpen) throw new Error("Review uncertain decisions first.");
+if (!Object.keys(filtered.relevant).length) throw new Error("No files selected.");
 const editor = document.querySelector("describe-change");
 editor.files = filtered.relevant;
 editor.goal = task;
-editor.options = { apiKey, model: "xiaomi/mimo-v2.6-flash" };
+editor.options = { apiKey, baseUrl, model: "xiaomi/mimo-v2.6-flash" };
 editor.addEventListener("patchling-change", ({ detail }) =&gt; {
   filtered.relevant = detail.files; // approved map, or the previous map after Undo
 });</pre>
-<p class="muted"><code>node relevance/example.js --check</code> validates the labels. Add <code>--project shelf --task paginate-books</code> to call the model, and <code>--apply</code> to continue into generateDiff and smartapply. <code>--dry-run</code> prints one prompt and does not call anything.</p>
+<p class="muted">From the repository root, <code>node relevance/example.js --check</code> validates the labels and exits. Preview one prompt with <code>node relevance/example.js --project shelf --task paginate-books --dry-run</code>. Remove <code>--dry-run</code> to call the filter. Add <code>--apply</code> for a diff and an in-memory update. Both stages can incur charges.</p>
 
 <h2>Python</h2>
-<pre>from patchling import build_environment, generate_diff, smartapply
-from filter_relevant import filter_relevant, post_chat
+<pre tabindex="0" aria-label="Python example">from patchling import build_environment, generate_diff, smartapply
+from relevance.filter_relevant import filter_relevant, post_chat
 
 filtered = filter_relevant(
     files,
@@ -175,6 +193,10 @@ filtered = filter_relevant(
     max_output_tokens=1024,
     reasoning_effort="none",
 )
+if filtered["failed_open"]:
+    raise ValueError("Review uncertain decisions first.")
+if not filtered["relevant"]:
+    raise ValueError("No files selected.")
 options = dict(api_key=api_key, base_url=base_url, model="xiaomi/mimo-v2.6-flash")
 diff = generate_diff(build_environment(filtered["relevant"]), task, **options)
 updated = smartapply(diff, filtered["relevant"], **options)</pre>
@@ -192,21 +214,25 @@ updated = smartapply(diff, filtered["relevant"], **options)</pre>
   <b>Other examples</b> · <a href="index.html">patchling · diff → smartapply</a> · <a href="overlay.html">🎬 realtime video overlay</a> · <a href="object3d.html">🧊 3d object studio</a> · <a href="comic.html">📖 AI-liftoff comic</a> · <a href="marvis.html">🤖 MARVIS</a> · <a href="pictureme.html">🪞 picture me as…</a> · <a href="count.html">🔢 count to 100</a>
 </footer>
 
-<script type="module">
+<script src="request-focus.js"></script>
+<script src="browser-settings.js"></script>
+<script src="module-error.js"></script>
+<script type="module" onerror="document.getElementById('status').textContent = 'Samples unavailable';
+  showModuleError('filebody', 'Could not load the filter.')">
+const pageSettings = window.PatchlingSettings || window.localStorage;
 import { filterRelevant, buildPrompt, gradeDecisions, postChat, CHEAP_MODEL } from "./relevance/filterRelevant.js";
 import { createPageSession } from "./relevance/pageSession.js";
 
-const NANOGPT = "https://nano-gpt.com";
 const $ = (id) => document.getElementById(id);
 const FILTER_KEY = "ngpt_filter_model";
 const DIFF_KEY = "ngpt_filter_diff_model";
 
 if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
-const getKey = () => localStorage.getItem("ngpt_key");
+const getKey = () => pageSettings.getItem("ngpt_key");
 const setKey = (k) => {
   $("keyinput").value = "";
-  k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key");
+  k ? pageSettings.setItem("ngpt_key", k) : pageSettings.removeItem("ngpt_key");
   if (state.task) showTask();
 };
 addEventListener("storage", (event) => {
@@ -215,77 +241,51 @@ addEventListener("storage", (event) => {
     renderAuth();
   }
 });
-$("filtermodel").value = localStorage.getItem(FILTER_KEY) || CHEAP_MODEL;
-$("diffmodel").value = localStorage.getItem(DIFF_KEY) || CHEAP_MODEL;
+$("filtermodel").value = pageSettings.getItem(FILTER_KEY) || CHEAP_MODEL;
+$("diffmodel").value = pageSettings.getItem(DIFF_KEY) || CHEAP_MODEL;
 $("filtermodel").addEventListener("change", () => {
-  localStorage.setItem(FILTER_KEY, $("filtermodel").value.trim());
+  pageSettings.setItem(FILTER_KEY, $("filtermodel").value.trim());
   if (state.files) showFile();
 });
 $("diffmodel").addEventListener("change", () => {
-  localStorage.setItem(DIFF_KEY, $("diffmodel").value.trim());
+  pageSettings.setItem(DIFF_KEY, $("diffmodel").value.trim());
   const editor = $("editor").querySelector("describe-change");
   if (editor) editor.options = editorOptions();
 });
 
-const REDIRECT_URI = location.origin + location.pathname;
-const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const rand = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
-const sha256url = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-
-async function clientId() {
-  const cached = JSON.parse(localStorage.getItem("ngpt_client") || "null");
-  if (cached && cached.redirect === REDIRECT_URI) return cached.id;
-  const response = await fetch(`${NANOGPT}/oauth/register`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_name: "patchling relevance filter", redirect_uris: [REDIRECT_URI],
-      grant_types: ["authorization_code"], response_types: ["code"], token_endpoint_auth_method: "none" }),
-  });
-  if (!response.ok) throw new Error("register " + response.status);
-  const id = (await response.json()).client_id;
-  localStorage.setItem("ngpt_client", JSON.stringify({ id, redirect: REDIRECT_URI }));
-  return id;
-}
-
-async function signIn() {
-  const id = await clientId();
-  const verifier = rand(32), state = rand(16);
-  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id }));
-  const url = new URL(`${NANOGPT}/oauth/authorize`);
-  url.search = new URLSearchParams({
-    response_type: "code", client_id: id, redirect_uri: REDIRECT_URI, scope: "api.use models.read",
-    state, code_challenge: await sha256url(verifier), code_challenge_method: "S256", invitation_code: "FXrrGWE4",
-  }).toString();
-  location.assign(url.toString());
-}
-
-async function handleRedirect() {
-  const params = new URLSearchParams(location.search);
-  if (!params.has("code") && !params.has("error")) return;
-  history.replaceState({}, "", REDIRECT_URI);
-  const saved = JSON.parse(sessionStorage.getItem("pkce") || "null");
-  sessionStorage.removeItem("pkce");
-  if (params.get("error")) throw new Error(params.get("error"));
-  if (!saved || params.get("state") !== saved.state) throw new Error("state mismatch");
-  const response = await fetch(`${NANOGPT}/oauth/token`, {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id,
-      redirect_uri: REDIRECT_URI, code: params.get("code"), code_verifier: saved.verifier }),
-  });
-  if (!response.ok) throw new Error("token exchange: " + (await response.text()));
-  setKey((await response.json()).access_token);
+async function signIn(returning = false) {
+  if (location.protocol === "file:") {
+    $("pastebtn").click();
+    $("authnote").textContent = "Use a key here. Browser sign-in needs localhost or HTTPS.";
+    return;
+  }
+  $("authnote").textContent = returning ? "Finishing sign-in…" : "Opening NanoGPT…";
+  try {
+    const auth = await import("./sign-in.mjs");
+    if (returning) setKey(await auth.complete());
+    else await auth.begin("patchling relevance filter", () => !!state.relevant);
+    $("authnote").textContent = "";
+  } catch (error) {
+    $("authnote").textContent = error.message.startsWith("Sign-in canceled") ? error.message : "Sign-in failed. " + error.message;
+  }
 }
 
 function renderAuth() {
   const signed = !!getKey();
-  $("status").textContent = signed ? "ready" : "not signed in";
+  $("status").textContent = signed ? (pageSettings.isTemporary?.("ngpt_key") ? "key in this tab" : "key saved") : "not signed in";
+  if (getKey()) { $("authnote").textContent = ""; $("keyinput").value = ""; $("key").style.display = "none"; }
   $("signin").style.display = signed ? "none" : "";
   $("pastebtn").style.display = signed ? "none" : "";
   $("signout").style.display = signed ? "" : "none";
-  $("run").disabled = !signed || !state.files;
+  $("run").disabled = !signed || !state.files || !!filterRequest;
 }
 
-$("signin").addEventListener("click", (event) => { event.preventDefault(); signIn().catch((err) => { $("status").textContent = "sign-in error: " + err.message; }); });
+$("signin").addEventListener("click", event => { event.preventDefault(); signIn(); });
 $("pastebtn").addEventListener("click", () => { $("key").style.display = "block"; $("keyinput").focus(); });
+$("keyinput").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); $("keysave").click(); }
+  if (event.key === "Escape") { $("keyinput").value = ""; $("key").style.display = "none"; $("pastebtn").focus(); }
+});
 $("keysave").addEventListener("click", () => { const key = $("keyinput").value.trim(); if (key) { setKey(key); $("key").style.display = "none"; renderAuth(); } });
 $("signout").addEventListener("click", () => { setKey(null); renderAuth(); });
 
@@ -295,6 +295,7 @@ const cache = new Map();
 let tokensIn = 0;
 let tokensOut = 0;
 let loadGen = 0;
+let filterRequest = null;
 
 function currentProject() {
   return state.corpus.projects.find((project) => project.id === $("project").value);
@@ -310,7 +311,7 @@ function fillTasks() {
   for (const task of project.tasks) {
     const option = document.createElement("option");
     option.value = task.id;
-    option.textContent = task.id;
+    option.textContent = task.id + (task.filterOnly ? " (filter only)" : "");
     select.appendChild(option);
   }
 }
@@ -332,12 +333,15 @@ function renderFiles() {
   const decisions = new Map((state.decisions || []).map((row) => [row.path, row]));
   const box = $("files");
   box.replaceChildren();
-  for (const path of Object.keys(state.files)) {
+  for (const path of new Set([...Object.keys(state.files), ...Object.keys(state.relevant || {})])) {
     const button = document.createElement("button");
     button.type = "button";
-    if (path === state.selected) button.className = "on";
+    if (path === state.selected) {
+      button.className = "on";
+      button.setAttribute("aria-current", "true");
+    }
     const name = document.createElement("span");
-    name.textContent = path;
+    name.textContent = fileLabel(path);
     button.appendChild(name);
     const decision = decisions.get(path);
     if (decision) {
@@ -353,7 +357,12 @@ function renderFiles() {
       pill.textContent = "labeled";
       button.appendChild(pill);
     }
-    button.addEventListener("click", () => { state.selected = path; renderFiles(); showFile(); });
+    button.addEventListener("click", () => {
+      state.selected = path;
+      renderFiles();
+      box.querySelector("button.on")?.focus({ preventScroll: true });
+      showFile();
+    });
     box.appendChild(button);
   }
   const selected = box.querySelector("button.on");
@@ -365,51 +374,92 @@ function renderFiles() {
   }
 }
 
+function fileStatus(path) {
+  if (!state.relevant) return "";
+  if (!Object.hasOwn(state.files, path)) return "new";
+  if (Object.hasOwn(state.relevant, path)) return state.relevant[path] === state.files[path] ? "" : "edited";
+  return state.decisions.some(row => row.path === path && row.relevant) ? "deleted" : "";
+}
+function fileLabel(path) {
+  const status = fileStatus(path);
+  return status ? path + " · " + status : path;
+}
+
 function showFile() {
+  if (!state.files) return;
   const path = state.selected;
-  $("filelabel").textContent = path;
-  $("filebody").textContent = state.files[path];
-  $("prompt").textContent = buildPrompt(path, state.files[path], state.task.task, { model: $("filtermodel").value.trim() || CHEAP_MODEL });
+  $("filelabel").textContent = fileLabel(path);
+  $("filebody").textContent = fileStatus(path) === "deleted" ? "(deleted)" : (state.relevant?.[path] ?? state.files[path]);
+  $("prompt").textContent = Object.hasOwn(state.files, path)
+    ? buildPrompt(path, state.files[path], state.task.task, { model: $("filtermodel").value.trim() || CHEAP_MODEL })
+    : "New file. The filter did not see it.";
+}
+
+function endFilter() {
+  filterRequest = null;
+  $("stop").hidden = true;
+  $("filtermodel").disabled = false;
+  $("run").disabled = !getKey() || !state.files;
 }
 
 function showTask() {
   session.invalidate();
+  filterRequest?.abort();
+  endFilter();
   const project = currentProject();
   const task = currentTask();
   state.project = project;
   state.task = task;
   state.decisions = [];
   state.relevant = null;
-  $("run").disabled = !getKey() || !state.files;
+  if (state.files) {
+    state.selected = task.relevant[0] || project.files[0];
+    renderFiles();
+    showFile();
+  }
   $("tasktext").textContent = task.task;
+  if (task.filterOnly) $("tasktext").append(" " + task.filterOnly);
   $("taskmeta").textContent = `${task.relevant.length} of ${project.files.length} files are labeled relevant: ${task.relevant.join(", ")}`;
   if (task.notes) $("taskmeta").textContent += " — " + task.notes;
-  $("editor").textContent = "Run the filter to choose which files go into the diff prompt.";
+  $("editor").textContent = task.filterOnly || "Run the filter to choose which files go into the diff prompt.";
   $("grade").textContent = "";
   $("misses").textContent = "";
+  $("usage").textContent = "";
   $("progress").style.display = "none";
+}
+
+function stopFilter(message) {
+  if (!filterRequest) return;
+  showTask();
+  $("phase").textContent = message;
+  $("progress").style.display = "block";
 }
 
 async function selectProject() {
   const gen = ++loadGen;
   const project = currentProject();
+  state.files = null;
+  $("files").replaceChildren();
+  $("filelabel").textContent = "File";
+  $("retry").hidden = true;
   fillTasks();
   showTask();
   $("filebody").textContent = "Loading files…";
   $("prompt").textContent = "";
-  state.files = null;
   renderAuth();
   try {
     const files = await loadFiles(project);
     if (gen !== loadGen) return;
     state.files = files;
+    $("notice").textContent = `Filtering sends ${project.files.length} sample files and the task to NanoGPT, one request per file. Calls and retries can incur charges.`;
     state.selected = currentTask().relevant[0] || project.files[0];
     renderFiles();
     showFile();
     renderAuth();
   } catch (err) {
     if (gen !== loadGen) return;
-    $("filebody").textContent = "Could not load the sample project. Serve this folder (npx serve .) and open the page over http. " + err.message;
+    $("retry").hidden = false;
+    $("filebody").textContent = "Could not load the sample project. Check that the project files are available, then select the task again. " + err.message;
   }
 }
 
@@ -420,6 +470,8 @@ function renderGrade() {
   $("grade").textContent = `precision ${pct(grade.precision)}  recall ${pct(grade.recall)}  kept ${kept} / ${state.decisions.length}  labeled ${state.task.relevant.length}  (tp ${grade.tp} fp ${grade.fp} fn ${grade.fn} tn ${grade.tn})`;
   const gold = new Set(state.task.relevant);
   const lines = [];
+  const uncertain = state.decisions.filter(row => row.uncertain);
+  if (uncertain.length) lines.push(`Kept ${uncertain.length} without a clear answer. Review each “keep?” file.`);
   for (const row of state.decisions) {
     const expected = gold.has(row.path);
     if (row.relevant && !expected) lines.push("extra  " + row.path);
@@ -428,27 +480,36 @@ function renderGrade() {
   $("misses").textContent = lines.length ? lines.join("\n") : "Every yes/no matched the hand labels.";
 }
 
-function addUsage(usage = {}) {
-  tokensIn += usage.prompt_tokens || usage.input_tokens || usage.promptTokens || 0;
-  tokensOut += usage.completion_tokens || usage.output_tokens || usage.completionTokens || 0;
-  $("usage").textContent = `${tokensIn.toLocaleString()} in · ${tokensOut.toLocaleString()} out`;
+function addUsage(usage) {
+  const count = n => Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : 0;
+  tokensIn += count(usage?.prompt_tokens ?? usage?.input_tokens ?? usage?.promptTokens);
+  tokensOut += count(usage?.completion_tokens ?? usage?.output_tokens ?? usage?.completionTokens);
+  $("usage").textContent = tokensIn || tokensOut
+    ? `Reported tokens · ${tokensIn.toLocaleString()} in · ${tokensOut.toLocaleString()} out`
+    : "Token usage unavailable";
 }
 
 async function patchling() {
-  return import("https://esm.sh/patchling@0.3.2");
+  return import("https://esm.sh/patchling@0.3.3");
 }
 
 async function runFilter() {
   const key = getKey();
-  if (!key || !state.files) return;
+  if (!key || !state.files || filterRequest) return;
   const model = $("filtermodel").value.trim() || CHEAP_MODEL;
   const run = session.beginFilter();
+  filterRequest = new AbortController();
+  const { signal } = filterRequest;
+  $("stop").hidden = false;
+  $("filtermodel").disabled = true;
   $("editor").textContent = "Filtering files…";
   $("run").disabled = true;
   tokensIn = 0;
   tokensOut = 0;
   state.decisions = [];
   state.relevant = null;
+  if (!Object.hasOwn(state.files, state.selected)) state.selected = state.task.relevant[0];
+  showFile();
   $("progress").style.display = "block";
   $("phase").textContent = `asking ${Object.keys(state.files).length} files…`;
   $("grade").textContent = "";
@@ -459,12 +520,20 @@ async function runFilter() {
     const lib = await patchling();
     if (!session.isCurrent(run)) return;
     const result = await filterRelevant(state.files, state.task.task, {
-      model,
+      model, signal,
       callLlm: async (req) => {
         if (!session.isCurrent(run) || getKey() !== key) throw new Error("Filter canceled.");
-        const response = await postChat(req, { apiKey: key, baseUrl: lib.resolveBaseUrl() });
-        if (session.isCurrent(run)) addUsage(response.usage);
-        return response;
+        try {
+          const response = await postChat(req, { apiKey: key, baseUrl: lib.resolveBaseUrl(), signal });
+          if (session.isCurrent(run)) addUsage(response.usage);
+          return response;
+        } catch (err) {
+          if (session.isCurrent(run) && [401, 402, 403].includes(err.status)) {
+            const reason = err.status === 402 ? "Check your account balance." : "Sign out and check your NanoGPT key.";
+            stopFilter(`Filter stopped (HTTP ${err.status}). ${reason}`);
+          }
+          throw err;
+        }
       },
       onDecision: (decision) => {
         if (!session.acceptDecision(run, state, decision)) return;
@@ -473,17 +542,17 @@ async function runFilter() {
       },
     });
     if (!session.publishFilter(run, state, result)) return;
-    $("phase").textContent = "filter done";
+    $("phase").textContent = (result.failedOpen ? "Finished with uncertain answers" : "Filter done") + " · " + model;
     renderFiles();
     renderGrade();
     await showEditor(run);
   } catch (err) {
     if (!session.isCurrent(run)) return;
-    $("editor").textContent = "Run the filter again to edit the kept files.";
+    $("editor").textContent = state.task.filterOnly || "Run the filter again to edit the kept files.";
     $("phase").textContent = "filter failed";
     $("misses").textContent = err.message;
   } finally {
-    if (session.isCurrent(run)) $("run").disabled = !getKey();
+    if (session.isCurrent(run)) endFilter();
   }
 }
 
@@ -493,13 +562,16 @@ function editorOptions() {
 
 async function showEditor(run) {
   const kept = state.relevant;
+  if (state.task.filterOnly) {
+    $("editor").textContent = state.task.filterOnly;
+    return;
+  }
   if (!Object.keys(kept).length) {
     $("editor").textContent = "The filter kept no files.";
     return;
   }
   try {
-    // Source pin until an npm release includes patchling/element.
-    await import("https://cdn.jsdelivr.net/gh/255BITS/patchling@65d2e6a9295b5573532247cad4654d1c1d5c3770/src/element.js");
+    await import("https://esm.sh/patchling@0.3.3/element");
   } catch (error) {
     if (session.isCurrent(run)) $("editor").textContent = "Could not load the editor: " + error.message;
     return;
@@ -515,21 +587,19 @@ async function showEditor(run) {
     state.relevant = detail.files;
     const paths = new Set([...Object.keys(previous), ...Object.keys(detail.files)]);
     const changed = [...paths].filter(path => previous[path] !== detail.files[path]);
+    state.selected = changed.find(path => Object.hasOwn(state.files, path) || Object.hasOwn(detail.files, path)) || state.task.relevant[0];
+    renderFiles();
+    showFile();
     const action = detail.action === "undo" ? "Restored" : "Applied changes to";
     $("phase").textContent = action + " " + changed.join(", ");
   });
   $("editor").replaceChildren(editor);
 }
 
-$("project").addEventListener("change", () => { fillTasks(); selectProject(); });
-$("task").addEventListener("change", () => {
-  showTask();
-  if (state.files) {
-    state.selected = currentTask().relevant[0];
-    renderFiles();
-    showFile();
-  }
-});
+$("project").addEventListener("change", selectProject);
+$("task").addEventListener("change", showTask);
+$("retry").addEventListener("click", selectProject);
+$("stop").addEventListener("click", () => stopFilter("Filter stopped. Pending requests may still be billed."));
 $("run").addEventListener("click", () => { runFilter(); });
 
 try {
@@ -542,12 +612,12 @@ try {
     option.textContent = project.name;
     $("project").appendChild(option);
   }
-  try { await handleRedirect(); } catch (err) { $("status").textContent = "sign-in error: " + err.message; }
+  if (/[?&](code|error)=/.test(location.search)) await signIn(true);
   renderAuth();
   await selectProject();
 } catch (err) {
   $("status").textContent = "could not load samples";
-  $("filebody").textContent = "Could not load relevance/corpus.json. Serve this folder (npx serve .) and open the page over http. " + err.message;
+  $("filebody").textContent = "Could not load relevance/corpus.json. Check that the file is available and reload. " + err.message;
 }
 </script>
 </body>

@@ -36,12 +36,14 @@
         border:1px solid var(--line); background:var(--panel2); color:var(--ink);}
   .row{display:flex; gap:.8rem; flex-wrap:wrap}
   .row > div{flex:1 1 220px; min-width:0}
+  .advbody select { text-overflow: ellipsis; }
 
   /* drop zone */
   #drop{ border:1.5px dashed var(--line); border-radius:1rem; padding:1.4rem; text-align:center;
         background:var(--panel); transition:.15s; cursor:pointer;}
   #drop.drag{border-color:var(--accent); background:#171c2e}
   #drop.has{padding:.8rem}
+  #drop.has #photoAction{margin-top:.55rem}
   #drop .hint{color:var(--dim); font-size:.9rem}
   #preview{max-height:240px; max-width:100%; border-radius:.7rem; display:block; margin:0 auto;}
   .uploadbtns{display:flex; gap:.5rem; justify-content:center; margin-top:.7rem; flex-wrap:wrap}
@@ -89,6 +91,9 @@
   .tile .acts{display:flex; gap:.4rem; padding:0 .7rem .7rem; flex-wrap:wrap}
   .tile .acts button{padding:.32rem .55rem; font-size:.8rem}
   .tile.fail{border-color:#5a2a2a}
+  .tile.fail .imgwrap{aspect-ratio:auto;min-height:7rem}
+  .tile.fail .load{color:var(--bad)}
+  #looksMsg.error{color:var(--bad)}
   .spin{display:inline-block; width:22px; height:22px; border:2.5px solid #ffffff22; border-top-color:var(--accent); border-radius:50%; animation:sp 1s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
 
@@ -103,12 +108,32 @@
   /* zoom modal */
   #zoom{ position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
         background:#05060ae6; backdrop-filter:blur(4px); padding:2.5rem 1rem;}
-  #zoom.open{display:flex}
   #zoom img{ max-width:100%; max-height:100%; border-radius:.7rem; box-shadow:0 20px 60px #000a; cursor:zoom-out;}
   #zoom .bar{ position:fixed; top:14px; right:16px; display:flex; gap:.5rem;}
   #zoom .bar button{ background:#0009; border:1px solid #ffffff33; color:#fff; padding:.45rem .8rem; backdrop-filter:blur(4px);}
   #zoom .bar button:hover{ border-color:#fff8;}
   #zoom .cap{ position:fixed; bottom:18px; left:0; right:0; text-align:center; color:#cfd5e2; font-size:.95rem; padding:0 1rem;}
+  [hidden]{display:none!important}
+  button:focus-visible,[tabindex]:focus-visible{outline:2px solid #c2ceff;outline-offset:3px}
+  .wrap{overflow-wrap:anywhere}
+  .lookhead,.seg{flex-wrap:wrap}
+  .chip,#addForm input,.chip .chiptog,.uploadbtns button,#bar button{min-width:0;max-width:100%}
+  .chip .x{opacity:.8}
+  #addForm .enh{flex-shrink:1}
+  .note,#looksMsg,#runStatus,#priceNote,#cameraStatus{font-size:.84rem;margin:.45rem 0}
+  #runStatus,#cameraStatus{color:var(--dim)}
+  #runStatus:empty,#looksMsg:empty,#cameraStatus:empty,#priceNote:empty{display:none}
+  #preview{aspect-ratio:var(--aspect);width:min(100%,calc(240px * var(--aspect)));object-fit:cover}
+  #cameraPreview video{display:block;width:min(100%,420px);max-height:42vh;margin:.75rem auto;border-radius:.75rem}
+  .tile .imgwrap button{border:0;padding:0;border-radius:0;position:absolute;inset:0}
+  .tile .imgwrap button:focus-visible{outline-offset:-4px}
+  .tile img{object-fit:contain}
+  #zoom{padding:3.5rem 1rem;max-width:none;width:100%;height:100%;max-height:none;border:0}
+  #zoom::backdrop{background:#06080fbb}
+  #zoom[open]{display:flex}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+  #authnote:empty, #storage-alert:empty { display: none; }
+  #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -118,11 +143,18 @@
     <h1 class="logo">Picture Me <span class="as">As…</span></h1>
     <div class="spacer"></div>
     <span id="status">checking…</span>
+    <span id="storage-alert" role="status"></span>
+    <span id="authnote" role="status"></span>
     <button id="signin" class="link" style="display:none">sign in</button>
     <button id="pastebtn" class="link" style="display:none">paste key</button>
     <button id="signout" class="link" style="display:none">sign out</button>
   </header>
-  <p class="tagline">Drop in one photo and see yourself reimagined — a Renaissance oil painting, a cyberpunk hero, a claymation toy. Runs entirely in your browser; pick any model you like.</p>
+  <p class="tagline">Try a new look with one photo. Transform and Fuse send a cropped copy to NanoGPT and can incur charges. You can choose looks and preview the crop locally.</p>
+  <div id="incoming" class="card" hidden>
+    <p id="incomingNote"></p>
+    <button id="applyLooks">Use shared looks</button>
+    <button id="skipLooks">Keep mine</button>
+  </div>
 
   <div id="keyrow">
     <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="paste NanoGPT API key (sk-nano-… or a UUID)" />
@@ -131,17 +163,19 @@
   </div>
 
   <!-- step 1: photo -->
-  <div id="drop" tabindex="0">
-    <input id="file" type="file" accept="image/*" capture="user" hidden />
-    <div id="dropEmpty">
-      <div style="font-size:2rem">📷</div>
-      <div><b>Drop a photo here</b> or click to choose</div>
-      <div class="hint">a clear selfie or portrait works best · stays on your device until you transform it</div>
-    </div>
+  <input id="file" type="file" accept="image/*" hidden />
+  <div id="drop" tabindex="0" role="button">
+    <div id="dropEmpty" style="font-size:2rem" aria-hidden="true">📷</div>
     <img id="preview" alt="your photo" style="display:none" />
+    <div id="photoAction"><b>Drop a photo here</b> or click to choose</div>
+    <div class="hint" id="photoHint">Use a clear portrait. It stays on your device until you transform it.</div>
   </div>
+  <div id="cameraPreview" hidden></div>
+  <div id="cameraStatus" role="status"></div>
   <div class="uploadbtns">
     <button id="camBtn" class="btn">📸 use camera</button>
+    <button id="capture" class="btn" hidden>Take photo</button>
+    <button id="cancelCamera" class="btn" hidden>Cancel camera</button>
     <button id="clearBtn" class="btn" style="display:none">✕ remove photo</button>
   </div>
 
@@ -150,25 +184,28 @@
     <div class="lookhead">
       <label style="margin:0">Pick your looks <span class="muted" style="text-transform:none;letter-spacing:0">— tap a few · add your own</span></label>
       <span class="grow"></span>
-      <span id="looksMsg"></span>
+      <button id="deselect" class="link">deselect all</button>
       <button id="shareLooks" class="link">🔗 share looks</button>
       <button id="resetLooks" class="link">↺ reset</button>
     </div>
+    <div id="looksMsg" role="status"></div>
+    <input id="looksUrl" type="text" readonly aria-label="Copy this link" hidden />
     <div id="styles"></div>
     <div id="addForm">
-      <input id="addName" type="text" placeholder="name (e.g. Vaporwave)" />
-      <input id="addPrompt" type="text" placeholder="describe the look — e.g. 80s neon, chrome, retro grid sunset" />
-      <label class="enh" title="rewrite your description into a richer prompt with the selected text model first"><input type="checkbox" id="addEnhance" checked /> ✨ enhance</label>
+      <input id="addName" type="text" aria-label="Look name" placeholder="name (e.g. Vaporwave)" />
+      <input id="addPrompt" type="text" aria-label="Look description" placeholder="describe the look — e.g. 80s neon, chrome, retro grid sunset" />
+      <label class="enh" title="rewrite your description into a richer prompt with the selected text model first"><input type="checkbox" id="addEnhance" /> ✨ enhance (paid text call)</label>
       <button id="addSave" class="btn">add look</button>
       <button id="addCancel" class="link">cancel</button>
     </div>
     <div style="margin-top:.9rem">
-      <label>…or describe your own <span class="muted" style="text-transform:none;letter-spacing:0">— renders once; Fuse is for the chips above</span></label>
+      <label for="custom">…or describe your own <span class="muted" style="text-transform:none;letter-spacing:0">— adds one image to Transform each. Clear this field to use Fuse.</span></label>
       <input id="custom" type="text" placeholder="e.g. as a 1920s silent-film star in black and white" />
     </div>
   </div>
 
   <!-- bar -->
+  <p class="muted note" id="priceNote"></p>
   <div id="bar">
     <button id="fuse" class="primary" disabled title="blend every selected look into one hybrid">🧬 Fuse selected</button>
     <div class="seg" id="fuseCount" title="how many fused takes to generate at once">
@@ -179,31 +216,37 @@
       <button data-n="8">8</button>
     </div>
     <button id="go" class="btn" disabled title="render each selected look separately">✨ Transform each</button>
+    <button id="stop" data-request-status="runStatus errmsg" hidden>Stop</button>
     <span class="meter" id="meter"></span>
-    <span class="meter err" id="errmsg"></span>
+    <span class="meter err" id="errmsg" role="alert"></span>
   </div>
 
+  <div id="runStatus" role="status"></div>
   <div id="grid"></div>
 
   <!-- advanced: model pickers -->
   <details class="adv">
-    <summary>⚙︎ models &amp; options — pick any of NanoGPT's models</summary>
+    <summary>⚙︎ models &amp; options — choose an image editor and a fusion writer</summary>
     <div class="advbody card">
+      <div id="catalogState" class="note" role="status"></div>
+      <button id="retryCatalog" class="link" hidden>Retry model lists</button>
       <div class="row">
         <div>
-          <label>Image model <span class="pill">does the art</span></label>
-          <select id="imgModel"></select>
-          <input id="imgModelCustom" type="text" placeholder="…or type an exact image-model id" style="margin-top:.4rem" />
+          <label for="imgModel">Image model <span class="pill">does the art</span></label>
+          <select id="imgModel" aria-describedby="imgChoice"></select>
+          <div class="muted note" id="imgChoice"></div>
+          <input id="imgModelCustom" type="text" aria-label="Custom image model ID" placeholder="…or type an exact image-model id" style="margin-top:.4rem" />
         </div>
         <div>
-          <label>Fusion writer <span class="pill">art-directs the blend</span></label>
-          <select id="fuseModel"></select>
-          <input id="fuseModelCustom" type="text" placeholder="…or type an exact chat-model id" style="margin-top:.4rem" />
+          <label for="fuseModel">Fusion writer <span class="pill">art-directs the blend</span></label>
+          <select id="fuseModel" aria-describedby="fuseChoice"></select>
+          <div class="muted note" id="fuseChoice"></div>
+          <input id="fuseModelCustom" type="text" aria-label="Custom fusion writer ID" placeholder="…or type an exact chat-model id" style="margin-top:.4rem" />
         </div>
       </div>
       <div class="row" style="margin-top:.9rem">
         <div style="flex:0 0 auto">
-          <label>Output shape</label>
+          <label for="imgSize">Output shape</label>
           <select id="imgSize" style="width:auto">
             <option value="square">square (1:1)</option>
             <option value="portrait" selected>portrait (2:3)</option>
@@ -212,27 +255,30 @@
         </div>
       </div>
       <p class="muted" style="font-size:.8rem;margin:.8rem 0 0">
-        Every call goes straight from your browser to NanoGPT — no server in between. You pay per image (the exact cost shows up above) on your own key.
+        A custom ID overrides its list. Picking a model from the list clears that ID. The image meter excludes text calls for Fuse and Enhance. A ~ marks an estimate.
       </p>
     </div>
   </details>
 
   <div class="footer">
-    Made with <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">NanoGPT</a> · runs 100% in your browser, no server, no upload of your photo anywhere but the model you choose.
+    Made with <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">NanoGPT</a> · Looks and model choices are saved in this browser. Shared links omit the photo, results, one-off description and key.
     <br><a href="index.html">diff → smartapply</a> · <a href="relevance.html">relevance filter</a> · <a href="https://github.com/255BITS/patchling-examples">more examples</a>
   </div>
 </div>
 
-<div id="zoom">
+<dialog id="zoom" aria-label="Image preview">
   <div class="bar">
     <button id="zoomDl">⬇ download</button>
     <button id="zoomClose">✕ close (Esc)</button>
   </div>
   <img id="zoomImg" alt="" />
   <div class="cap" id="zoomCap"></div>
-</div>
+</dialog>
 
+<script src="request-focus.js"></script>
+<script src="browser-settings.js"></script>
 <script>
+const pageSettings = window.PatchlingSettings || window.localStorage;
 const NANOGPT = "https://nano-gpt.com";
 const IMG_ENDPOINT = `${NANOGPT}/v1/images/generations`;
 const CHAT_ENDPOINT = `${NANOGPT}/api/v1/chat/completions`;
@@ -253,12 +299,16 @@ let selectedStyles = new Set();       // selected keys
 
 const slug = (s)=> (String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"") || "look");
 // Rebuild looks with deterministic, de-duplicated keys so saved/shared selections line up.
-function makeLooks(raw){
-  const out=[];
-  for(const r of (raw||[])){
-    if(!r || !r.name || !r.prompt) continue;
-    let key=slug(r.name), i=1; while(out.some(s=>s.key===key)) key=slug(r.name)+"-"+(++i);
-    out.push({ key, em:(r.em||"✨").trim()||"✨", name:String(r.name).trim(), prompt:String(r.prompt).trim() });
+function makeLooks(raw) {
+  const out = [];
+  for (const r of raw) {
+    if (!r || typeof r.name !== "string" || !r.name.trim() || typeof r.prompt !== "string" || !r.prompt.trim())
+      throw new Error("Invalid look.");
+    const base = typeof r.key === "string" && /^[a-z0-9-]+$/.test(r.key) ? r.key : slug(r.name);
+    let key = base, i = 1;
+    while (out.some(s => s.key === key)) key = base + "-" + (++i);
+    const em = typeof r.em === "string" && r.em.trim() || "✨";
+    out.push({key, em, name:r.name.trim(), prompt:r.prompt.trim()});
   }
   return out;
 }
@@ -266,35 +316,81 @@ function makeLooks(raw){
 // ---- persistence + share-by-URL ----
 const b64urlEnc = (str)=> btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const b64urlDec = (b)=> decodeURIComponent(escape(atob(b.replace(/-/g,"+").replace(/_/g,"/"))));
-function looksPayload(){ return { v:1, looks:looks.map(({em,name,prompt})=>({em,name,prompt})), sel:[...selectedStyles], img:imgModel(), fuse:fuseModel() }; }
-function persistLooks(){ try{ localStorage.setItem("pm_looks", JSON.stringify(looksPayload())); }catch{} }
-function decodeLooksFromHash(){
-  const m = location.hash.match(/looks=([^&]+)/); if(!m) return null;
-  try{ const p=JSON.parse(b64urlDec(m[1])); return (p && Array.isArray(p.looks) && p.looks.length) ? p : null; }catch{ return null; }
+function looksPayload() {
+  return {v:1, looks, sel:[...selectedStyles], img:imgModel(), fuse:fuseModel()};
 }
+function persistLooks() {
+  $("looksUrl").hidden = true;
+  $("looksUrl").value = "";
+  try { localStorage.setItem("pm_looks", JSON.stringify(looksPayload())); }
+  catch { looksMsg("Browser storage unavailable. Copy a link to keep these looks.", true); }
+}
+function readPalette(src) {
+  if (!src || (src.v != null && src.v !== 1) || !Array.isArray(src.looks) ||
+      (src.sel != null && !Array.isArray(src.sel)) ||
+      [src.img, src.fuse].some(id => id != null && typeof id !== "string")) throw new Error("Invalid palette.");
+  const items = makeLooks(src.looks), keys = new Set(items.map(item => item.key));
+  const selected = (src.sel ?? items.slice(0,3).map(item => item.key)).filter(key => keys.has(key));
+  return {looks:items, selected:new Set(selected), img:src.img?.trim(), fuse:src.fuse?.trim()};
+}
+function setPalette(palette) {
+  looks = palette.looks;
+  selectedStyles = palette.selected;
+  bootImg = palette.img;
+  bootFuse = palette.fuse;
+  modelsTouched.clear();
+}
+function readSharedLooks() {
+  $("incoming").hidden = true;
+  if (!location.hash.startsWith("#looks=")) return;
+  function dismiss() {
+    history.replaceState(null, "", location.pathname + location.search);
+    $("incoming").hidden = true;
+  }
+  try {
+    const palette = readPalette(JSON.parse(b64urlDec(location.hash.slice(7))));
+    $("incomingNote").textContent = "Use " + palette.looks.length + " shared looks and the sender’s model choices? This replaces your saved looks. Review models and costs before rendering.";
+    $("incoming").hidden = false;
+    $("skipLooks").onclick = dismiss;
+    $("applyLooks").onclick = () => {
+      cancelEnhance();
+      showAddForm(false);
+      setPalette(palette);
+      applyBootModels();
+      persistLooks();
+      renderStyles();
+      updateGo();
+      dismiss();
+      document.querySelector(".adv").open = true;
+      looksMsg("Shared looks loaded. Check the selected models below.");
+    };
+  } catch {
+    dismiss();
+    looksMsg("Could not read the link. Your looks are unchanged.", true);
+  }
+}
+addEventListener("hashchange", readSharedLooks);
 // Model picks shared/saved alongside the looks; applied to the pickers once they're populated,
 // unless the user has already changed a model this session.
-let bootImg=null, bootFuse=null, modelsTouched=false;
+let bootImg = null, bootFuse = null;
+const modelsTouched = new Set();
 function applyBootModels(){
-  if(modelsTouched) return;
-  const set=(selId, customId, models, want)=>{ if(!want) return;
+  const set=(selId, customId, models, want)=>{ if(!want || modelsTouched.has(selId)) return;
     if(models.some(m=>m.id===want)){ $(selId).value=want; $(customId).value=""; } else { $(customId).value=want; } };
   set("imgModel","imgModelCustom", imgModels, bootImg);
   set("fuseModel","fuseModelCustom", fuseModels, bootFuse);
 }
-function loadLooks(){
-  const fromHash = decodeLooksFromHash();
-  const fromSaved = (()=>{ try{ return JSON.parse(localStorage.getItem("pm_looks")||"null"); }catch{ return null; } })();
-  const src = fromHash || (fromSaved && fromSaved.looks?.length ? fromSaved : { looks:DEFAULT_LOOKS, sel:null });
-  looks = makeLooks(src.looks);
-  const keys = new Set(looks.map(l=>l.key));
-  selectedStyles = new Set((src.sel && src.sel.length ? src.sel : looks.slice(0,3).map(l=>l.key)).filter(k=>keys.has(k)));
-  bootImg = src.img || null; bootFuse = src.fuse || null;
-  return fromHash ? "link" : (fromSaved ? "saved" : "default");
+function loadLooks() {
+  try {
+    const saved = localStorage.getItem("pm_looks");
+    if (saved) return setPalette(readPalette(JSON.parse(saved)));
+  } catch { looksMsg("Could not load saved looks. Showing the starter set.", true); }
+  setPalette(readPalette({looks:DEFAULT_LOOKS}));
 }
-
-let looksMsgT=0;
-function looksMsg(text){ const el=$("looksMsg"); el.textContent=text; const id=++looksMsgT; setTimeout(()=>{ if(id===looksMsgT) el.textContent=""; }, 2500); }
+function looksMsg(text, error = false) {
+  $("looksMsg").textContent = text;
+  $("looksMsg").classList.toggle("error", error);
+}
 
 function renderStyles(){
   const wrap = $("styles"); wrap.innerHTML = "";
@@ -304,9 +400,18 @@ function renderStyles(){
     const tog = document.createElement("button");
     tog.className = "chiptog"; tog.title = s.prompt;
     tog.innerHTML = `<span class="em">${esc(s.em)}</span>${esc(s.name)}`;
-    tog.onclick = ()=>{ selectedStyles.has(s.key) ? selectedStyles.delete(s.key) : selectedStyles.add(s.key); persistLooks(); renderStyles(); updateGo(); };
+    tog.setAttribute("aria-pressed", String(selectedStyles.has(s.key)));
+    tog.onclick = () => {
+      looksMsg("");
+      const on = !selectedStyles.has(s.key);
+      if (on) selectedStyles.add(s.key); else selectedStyles.delete(s.key);
+      tog.setAttribute("aria-pressed", String(on));
+      chip.classList.toggle("on", on);
+      persistLooks();
+      updateGo();
+    };
     const x = document.createElement("button");
-    x.className = "x"; x.textContent = "×"; x.title = "remove this look";
+    x.className = "x"; x.textContent = "×"; x.title = "Remove " + s.name; x.setAttribute("aria-label", x.title);
     x.onclick = (e)=>{ e.stopPropagation(); removeLook(s.key); };
     chip.append(tog, x);
     wrap.appendChild(chip);
@@ -319,52 +424,109 @@ function renderStyles(){
 function removeLook(key){
   looks = looks.filter(s=>s.key!==key); selectedStyles.delete(key);
   persistLooks(); renderStyles(); updateGo();
+  $("styles").querySelector("button").focus();
 }
+$("deselect").onclick = () => {
+  selectedStyles.clear();
+  persistLooks(); renderStyles(); updateGo();
+};
 function showAddForm(on){
   $("addForm").style.display = on ? "flex" : "none";
   if(on) $("addName").focus();
 }
 // Rewrite a short idea into a richer art-direction prompt with the selected text model.
-async function enhancePrompt(name, notes, model){
+async function enhancePrompt(name, notes, model, signal){
   const sys = "You turn a short style idea into ONE vivid art-direction prompt for restyling a portrait photo. Reply with ONLY the prompt: a single concise phrase of concrete visual detail (medium, lighting, color, texture, mood) — no preamble, no quotes, don't repeat the style's name.";
-  const r = await fetch(CHAT_ENDPOINT,{method:"POST",headers:{Authorization:`Bearer ${getKey()}`,"Content-Type":"application/json"},
+  const r = await fetch(CHAT_ENDPOINT,{method:"POST",signal,headers:{Authorization:`Bearer ${getKey()}`,"Content-Type":"application/json"},
     body:JSON.stringify({ model, messages:[{role:"system",content:sys},{role:"user",content:`Style: ${name}. Notes: ${notes}`}], temperature:0.8 })});
-  if(!r.ok) throw new Error("enhance "+r.status);
-  const txt = ((await r.json()).choices?.[0]?.message?.content||"").trim().replace(/^["“]|["”]$/g,"");
-  return txt || notes;
+  const raw = await completedText(r);
+  const text = raw.replace(/^["“]|["”]$/g,"").trim();
+  if (!text) throw new Error("No description returned.");
+  return text;
 }
-async function addLook(){
-  const name=$("addName").value.trim(), notes=$("addPrompt").value.trim();
-  if(!name || !notes){ looksMsg("name + description needed"); return; }
+async function completedText(response) {
+  if (!response.ok) throw new Error("NanoGPT returned HTTP " + response.status + ".");
+  const choice = (await response.json())?.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== "stop") throw new Error("Incomplete text response.");
+  if (choice?.message?.tool_calls?.length || choice?.message?.function_call || choice?.message?.refusal) {
+    throw new Error("Tool call or refusal in a text response.");
+  }
+  const value = choice?.message?.content;
+  if (typeof value !== "string" || !value.trim()) throw new Error("No text returned.");
+  return value.trim();
+}
+let enhanceRequest = null;
+function cancelEnhance() {
+  enhanceRequest?.abort();
+  enhanceRequest = null;
+  $("addSave").disabled = false;
+  $("addSave").textContent = "add look";
+}
+async function addLook() {
+  if (enhanceRequest) return;
+  const name = $("addName").value.trim(), notes = $("addPrompt").value.trim();
+  if (!name || !notes) { looksMsg("Enter a name and description.", true); return; }
   let prompt = notes;
-  if($("addEnhance").checked){
-    if(!getKey()){ looksMsg("sign in to enhance — added as-is"); }
-    else {
-      const btn=$("addSave"), orig=btn.textContent; btn.disabled=true; btn.textContent="enhancing…";
-      try{ prompt = await enhancePrompt(name, notes, fuseModel()); }
-      catch{ looksMsg("enhance failed — added as-is"); }
-      finally{ btn.disabled=false; btn.textContent=orig; }
+  if ($("addEnhance").checked) {
+    const key = getKey();
+    if (!key) { looksMsg("Sign in or turn off Enhance to add the look as written.", true); return; }
+    const request = new AbortController();
+    enhanceRequest = request;
+    $("addSave").disabled = true;
+    $("addSave").textContent = "Enhancing…";
+    try {
+      prompt = await enhancePrompt(name, notes, fuseModel(), request.signal);
+      if (enhanceRequest !== request || key !== getKey()) return;
+    } catch {
+      if (enhanceRequest === request) looksMsg("Enhance failed. Retry or turn it off to use your description.", true);
+      return;
+    } finally {
+      if (enhanceRequest === request) cancelEnhance();
     }
   }
-  let key=slug(name), i=1; while(looks.some(s=>s.key===key)) key=slug(name)+"-"+(++i);
-  looks.push({ key, em:"✨", name, prompt }); selectedStyles.add(key);
-  $("addName").value=$("addPrompt").value="";
+  let key = slug(name), i = 1;
+  while (looks.some(s => s.key === key)) key = slug(name) + "-" + (++i);
+  looks.push({key, em:"✨", name, prompt});
+  selectedStyles.add(key);
+  $("addName").value = $("addPrompt").value = "";
+  $("addEnhance").checked = false;
+  looksMsg("Added " + name + ".");
   showAddForm(false); persistLooks(); renderStyles(); updateGo();
+  $("styles").querySelector(".chip.add").focus();
 }
-function resetLooks(){
-  if(!confirm("Reset looks to the defaults? Custom looks here will be removed.")) return;
-  looks=makeLooks(DEFAULT_LOOKS); selectedStyles=new Set(looks.slice(0,3).map(l=>l.key));
+function resetLooks() {
+  if (!confirm("Reset looks to the defaults? Custom looks here will be removed.")) return;
+  cancelEnhance();
+  showAddForm(false);
+  looks = makeLooks(DEFAULT_LOOKS);
+  selectedStyles = new Set(looks.slice(0,3).map(l => l.key));
+  looksMsg("Starter looks restored.");
   persistLooks(); renderStyles(); updateGo();
 }
-async function shareLooks(){
-  const url = location.origin + location.pathname + "#looks=" + b64urlEnc(JSON.stringify(looksPayload()));
-  history.replaceState(null, "", url);
-  try{ await navigator.clipboard.writeText(url); looksMsg(`🔗 link copied · ${looks.length} looks`); }
-  catch{ looksMsg("link is in the address bar"); }
+async function shareLooks() {
+  const url = location.href.split(/[?#]/)[0] + "#looks=" + b64urlEnc(JSON.stringify(looksPayload()));
+  const hint = location.protocol === "file:" ? " This link needs the same local file path." : "";
+  try {
+    await navigator.clipboard.writeText(url);
+    looksMsg("Copied " + looks.length + " looks and model choices. No photo included." + hint);
+  } catch {
+    $("looksUrl").value = url;
+    $("looksUrl").hidden = false;
+    $("looksUrl").focus(); $("looksUrl").select();
+    looksMsg("Copy the selected link." + hint);
+  }
 }
 $("addSave").onclick = addLook;
-$("addCancel").onclick = ()=> showAddForm(false);
-$("addPrompt").addEventListener("keydown", (e)=>{ if(e.key==="Enter") addLook(); });
+$("addCancel").onclick = () => {
+  cancelEnhance();
+  showAddForm(false);
+  $("styles").querySelector(".chip.add").focus();
+};
+$("addForm").addEventListener("input", cancelEnhance);
+$("addForm").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing && e.target.tagName === "INPUT" && e.target.type === "text") addLook();
+  if (e.key === "Escape") $("addCancel").click();
+});
 $("shareLooks").onclick = shareLooks;
 $("resetLooks").onclick = resetLooks;
 
@@ -374,26 +536,24 @@ $("resetLooks").onclick = resetLooks;
 const IMG_ENDPOINT_MODELS = `${NANOGPT}/api/v1/image-models`;
 // Used only if the live fetch fails — so the app still works offline-of-the-catalog.
 const FALLBACK_IMG = [
-  { id:"flux-2-klein-base-4b/edit", price:0.015, label:"FLUX.2 Klein 4B Edit · $0.015", res:["auto"] },
-  { id:"nano-banana-2-lite", price:0.04, label:"Nano Banana 2 Lite · $0.040", res:["1k"] },
-  { id:"gpt-image-2", price:0.06551, label:"GPT Image 2 · $0.066", res:["1024x1024","1024x1536","1536x1024"] },
+  { id:"flux-2-klein-base-4b/edit", price:0.015, name:"FLUX.2 Klein 4B Edit", res:["auto"] },
+  { id:"nano-banana-2-lite", price:0.04, name:"Nano Banana 2 Lite", res:["1k"] },
+  { id:"gpt-image-2", price:0.06551, name:"GPT Image 2", res:["1024x1024","1024x1536","1536x1024"],
+    prices:{"1024x1024":0.06551, "1024x1536":0.05351, "1536x1024":0.05351} },
 ];
 // utilities that aren't a "restyle me" edit — kept out of the picker even though they accept an image
 const NON_RESTYLE = /upscal|cropper|remove-text|seedvr|background-removal/i;
 let imgModels = FALLBACK_IMG.slice();
-const priceById = Object.create(null), resById = Object.create(null);   // id -> price ; id -> supported output resolutions
-FALLBACK_IMG.forEach(m=>{ priceById[m.id]=m.price; resById[m.id]=m.res; });
-
-function imgPrice(m){
-  if (m.pricing?.currency !== "USD") return null;
-  const p = m.pricing.per_image;
-  if(typeof p==="number") return p;
-  if(p && typeof p==="object"){
-    if(typeof p.auto==="number") return p.auto;
-    const vals = Object.values(p).filter(v=>typeof v==="number");
-    return vals.length ? Math.min(...vals) : null;
-  }
-  return null;
+let imageCatalogLoaded = false;
+let priceById = Object.create(null), resById = Object.create(null);
+for (const m of FALLBACK_IMG) {
+  priceById[m.id] = m.prices || m.price;
+  resById[m.id] = m.res;
+}
+function imagePrice(id, size) {
+  const entry = priceById[id];
+  const p = typeof entry === "number" ? entry : entry?.[size] ?? entry?.auto;
+  return Number.isFinite(p) && p >= 0 ? p : null;
 }
 function isRestyleEdit(m){
   if (!m || m.available === false || typeof m.id !== "string" || !m.id.trim()) return false;
@@ -403,32 +563,68 @@ function isRestyleEdit(m){
   if(NON_RESTYLE.test(m.id)) return false;                          // skip upscalers/removers
   return true;
 }
-const fmtPrice = (p)=> p==null ? "—" : "$"+p.toFixed(p<0.1?3:2);
+const fmtPrice = (p)=> p==null ? "—" : "$" + (p > 0 && p < 0.001 ? Number(p.toPrecision(3)) : p.toFixed(p<0.1?3:2));
+// While a custom ID is active the select holds an empty placeholder. Keep the
+// previous list choice through catalog refreshes and output-shape changes.
+const listChoice = sel => sel.value || sel.dataset.previous;
+const narrowModels = matchMedia("(max-width: 750px)");
+function modelOption(model, label) {
+  const option = new Option(label, model.id);
+  option.dataset.name = model.name || model.label;
+  if (narrowModels.matches) option.label = option.dataset.name;
+  return option;
+}
+narrowModels.addEventListener("change", () => {
+  for (const option of document.querySelectorAll(".advbody option[data-name]")) {
+    if (narrowModels.matches) option.label = option.dataset.name;
+    else option.removeAttribute("label");
+  }
+});
 function populateImgSelect(){
-  const sel = $("imgModel"); const cur = sel.value;
+  const sel = $("imgModel"); const cur = listChoice(sel);
   sel.innerHTML = "";
   const g = document.createElement("optgroup"); g.label = `${imgModels.length} edit models · newest first`;
-  for(const m of imgModels){ const o=document.createElement("option"); o.value=m.id; o.textContent=m.label; g.appendChild(o); }
+  for (const m of imgModels) {
+    const price = imagePrice(m.id, pickSize(m.id, $("imgSize").value).size);
+    const label = m.name + " · " + fmtPrice(price) + (m.open ? " · unfiltered" : "");
+    g.appendChild(modelOption(m, label));
+  }
   sel.appendChild(g);
-  const want = (cur && imgModels.some(m=>m.id===cur)) ? cur : imgModels[0]?.id;  // default = most recently released
+  const want = (cur && imgModels.some(m=>m.id===cur)) ? cur : imgModels[0]?.id;
   if(want) sel.value = want;
-  applyBootModels();   // honor a shared/saved image-model pick once it's in the list
+  if (modelsTouched.has("imgModel") && cur && sel.value !== cur && !$("imgModelCustom").value) $("imgModelCustom").value = cur;
+  applyBootModels();
   updateGo();
 }
 async function loadImageModels(){
   try{
     const response = await fetch(IMG_ENDPOINT_MODELS);
-    if (!response.ok) return;
+    if (!response.ok) return false;
     const { data } = await response.json();
-    const supportedRes = (m)=>{ const r=m.supported_parameters?.resolutions; return (Array.isArray(r)&&r.length) ? r : Object.keys(m.pricing?.per_image||{}); };
-    const edit = data.filter(isRestyleEdit).map(m=>({ id:m.id, price:imgPrice(m), name:(m.name||m.id).trim(), created:m.created||0, open:!!m.capabilities?.nsfw, res:supportedRes(m) }));
-    if(!edit.length) return; // keep fallback
-    edit.sort((a,b)=> (b.created-a.created) || ((a.price??9)-(b.price??9)) || a.id.localeCompare(b.id)); // newest released first
-    for(const m of edit){ priceById[m.id]=m.price; resById[m.id]=m.res; }
-    // "unfiltered" tags models that allow mature content — a tasteful note, not a label
-    imgModels = edit.map(m=>({ id:m.id, price:m.price, label:`${m.name} · ${fmtPrice(m.price)}${m.open?" · unfiltered":""}` }));
+    const edit = [], prices = Object.create(null), resolutions = Object.create(null);
+    for (const m of data.filter(isRestyleEdit)) {
+      const id = m.id.trim();
+      if (Object.hasOwn(prices, id)) continue;
+      const pricing = m.pricing?.currency === "USD" ? m.pricing.per_image : null;
+      const sizes = m.supported_parameters?.resolutions ?? m.resolutions;
+      const usable = Array.isArray(sizes) ? sizes.filter(s => typeof s === "string" && s.trim()) : [];
+      resolutions[id] = usable.length ? usable : (typeof pricing === "object" ? Object.keys(pricing || {}) : []);
+      prices[id] = pricing;
+      const name = typeof m.name === "string" && m.name.trim() || id;
+      edit.push({id, name, created:m.created || 0, open:!!m.capabilities?.nsfw});
+    }
+    if (!edit.length) return false;
+    // Replace the whole snapshot. A model dropped by the provider no longer
+    // has a known price or shape, even if a preset still names it.
+    priceById = prices;
+    resById = resolutions;
+    imageCatalogLoaded = true;
+    for (const m of edit) m.price = imagePrice(m.id, pickSize(m.id, $("imgSize").value).size);
+    edit.sort((a,b) => (b.created - a.created) || ((a.price ?? 9) - (b.price ?? 9)) || a.id.localeCompare(b.id));
+    imgModels = edit;
     populateImgSelect();
-  }catch{ /* keep the fallback list */ }
+    return true;
+  } catch { return false; }
 }
 
 // ---------- fusion-writer (chat) models: also loaded LIVE from /api/v1/models so it stays current ----------
@@ -438,48 +634,77 @@ const FALLBACK_FUSE = [
   { id:"xiaomi/mimo-v2.6-pro", label:"MiMo V2.6 Pro" },
   { id:"z-ai/glm-5.3-flash", label:"GLM 5.3 Flash" },
 ];
-let fuseModels = FALLBACK_FUSE.slice();
-const tokPrice = (n)=> n==null ? "" : "$"+(+n).toFixed(2);
+let fuseModels = FALLBACK_FUSE.slice(), writerCatalogLoaded = false;
+const tokPrice = n => "$" + (n > 0 && n < .01 ? Number(n.toPrecision(3)) : n.toFixed(2));
 function isTextModel(m){
   if (!m || m.available === false || typeof m.id !== "string" || !m.id.trim()) return false;
   const { input_modalities, output_modalities } = m.architecture || {};
   return [input_modalities, output_modalities].every(list => list == null || (Array.isArray(list) && list.includes("text")));
 }
 function populateFuseSelect(){
-  const sel = $("fuseModel"); const cur = sel.value;
+  const sel = $("fuseModel"); const cur = listChoice(sel);
   sel.innerHTML = "";
   const g = document.createElement("optgroup"); g.label = `${fuseModels.length} chat models · newest first`;
-  for(const m of fuseModels){ const o=document.createElement("option"); o.value=m.id; o.textContent=m.label; g.appendChild(o); }
+  for (const m of fuseModels) g.appendChild(modelOption(m, m.label));
   sel.appendChild(g);
-  const want = (cur && fuseModels.some(m=>m.id===cur)) ? cur : fuseModels[0]?.id;  // default = most recently released
+  const want = (cur && fuseModels.some(m=>m.id===cur)) ? cur : fuseModels[0]?.id;
   if(want) sel.value = want;
-  applyBootModels();   // honor a shared/saved fusion-model pick once it's in the list
+  if (modelsTouched.has("fuseModel") && cur && sel.value !== cur && !$("fuseModelCustom").value) $("fuseModelCustom").value = cur;
+  applyBootModels();
 }
 async function loadChatModels(){
   try{
     const response = await fetch(CHAT_ENDPOINT_MODELS);
     if (!response.ok) return;
     const { data } = await response.json();
-    const list = data.filter(isTextModel).map(m=>{
-      const name = (m.name||m.id).trim(), p = m.pricing||{};
+    const list = [], seen = new Set();
+    for (const m of data.filter(isTextModel)) {
+      const id = m.id.trim();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const name = typeof m.name === "string" && m.name.trim() || id, p = m.pricing||{};
       const price = p.currency === "USD" && p.unit === "per_million_tokens" && [p.prompt,p.completion].every(n=>Number.isFinite(n) && n>=0) ? ` · ${tokPrice(p.prompt)}/${tokPrice(p.completion)} 1M` : "";
-      return { id:m.id, created:m.created||0, label:`${name}${price}` };
-    });
+      const rate = price ? tokPrice(p.prompt) + " input · " + tokPrice(p.completion) + " output per million tokens" : "";
+      list.push({ id, name, created:m.created||0, label:`${name}${price}`, rate });
+    }
     if(!list.length) return; // keep fallback
     list.sort((a,b)=> (b.created-a.created) || a.id.localeCompare(b.id)); // newest released first
+    writerCatalogLoaded = true;
     fuseModels = list; populateFuseSelect();
-  }catch{ /* keep the fallback list */ }
+    return true;
+  } catch { return false; }
 }
+
+async function refreshModels() {
+  $("retryCatalog").hidden = true;
+  $("catalogState").textContent = "Checking available models…";
+  const [images, writers] = await Promise.all([loadImageModels(), loadChatModels()]);
+  $("catalogState").textContent = [images ? "" : "Image catalog unavailable.", writers ? "" : "Text catalog unavailable.",
+    images && writers ? "" : "Showing saved choices or presets. Verify availability and cost."].filter(Boolean).join(" ");
+  $("retryCatalog").hidden = !!(images && writers);
+  updateGo();
+}
+$("retryCatalog").onclick = refreshModels;
 
 const imgModel = () => $("imgModelCustom").value.trim() || $("imgModel").value;
 const fuseModel = () => $("fuseModelCustom").value.trim() || $("fuseModel").value;
 
 // ---------- key + auth ----------
-const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { $("keyinput").value = ""; k ? localStorage.setItem("ngpt_key",k) : localStorage.removeItem("ngpt_key"); renderAuth(); };
+const getKey = () => pageSettings.getItem("ngpt_key");
+const setKey = k => {
+  $("keyinput").value = "";
+  k ? pageSettings.setItem("ngpt_key", k) : pageSettings.removeItem("ngpt_key");
+  accountChanged();
+};
+function accountChanged() {
+  cancelEnhance();
+  stopRun("Account changed. ");
+  renderAuth();
+}
 function renderAuth(){
   const ok = !!getKey();
-  $("status").textContent = ok ? "ready ✓" : "not signed in";
+  $("status").textContent = ok ? (pageSettings.isTemporary?.("ngpt_key") ? "key in this tab" : "key saved") : "not signed in";
+  if (getKey()) { $("authnote").textContent = ""; $("keyinput").value = ""; $("keyrow").style.display = "none"; }
   $("signin").style.display = ok ? "none" : "";
   $("pastebtn").style.display = ok ? "none" : "";
   $("signout").style.display = ok ? "" : "none";
@@ -487,56 +712,47 @@ function renderAuth(){
 }
 
 // browser OAuth (PKCE) — NanoGPT auth endpoints are CORS-open
-const REDIRECT_URI = location.origin + location.pathname;
 if (location.hostname === "127.0.0.1") location.hostname = "localhost";
-const b64url = (b)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const rand = (n)=>b64url(crypto.getRandomValues(new Uint8Array(n)));
-const sha256url = async (s)=>b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-async function clientId(){
-  const cached = JSON.parse(localStorage.getItem("ngpt_client")||"null");
-  if (cached && cached.redirect===REDIRECT_URI) return cached.id;
-  const r = await fetch(`${NANOGPT}/oauth/register`,{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({client_name:"Picture Me As",redirect_uris:[REDIRECT_URI],grant_types:["authorization_code"],response_types:["code"],token_endpoint_auth_method:"none"})});
-  if(!r.ok) throw new Error("register "+r.status);
-  const id=(await r.json()).client_id;
-  localStorage.setItem("ngpt_client",JSON.stringify({id,redirect:REDIRECT_URI}));
-  return id;
+async function signIn(returning = false) {
+  if (location.protocol === "file:") {
+    $("pastebtn").click();
+    $("authnote").textContent = "Use a key here. Browser sign-in needs localhost or HTTPS.";
+    return;
+  }
+  $("authnote").textContent = returning ? "Finishing sign-in…" : "Opening NanoGPT…";
+  try {
+    const auth = await import("./sign-in.mjs");
+    if (returning) setKey(await auth.complete());
+    else await auth.begin("Picture Me As", () => !!(photoDataUrl || customText() || $("addName").value || $("addPrompt").value));
+    $("authnote").textContent = "";
+  } catch (error) {
+    $("authnote").textContent = error.message.startsWith("Sign-in canceled") ? error.message : "Sign-in failed. " + error.message;
+  }
 }
-async function signIn(){
-  const id = await clientId();
-  const verifier=rand(32), state=rand(16);
-  sessionStorage.setItem("pkce",JSON.stringify({verifier,state,id}));
-  const u=new URL(`${NANOGPT}/oauth/authorize`);
-  u.search=new URLSearchParams({response_type:"code",client_id:id,redirect_uri:REDIRECT_URI,scope:"api.use models.read",state,code_challenge:await sha256url(verifier),code_challenge_method:"S256",invitation_code:"FXrrGWE4"}).toString();
-  location.assign(u.toString());
-}
-async function handleRedirect(){
-  const p=new URLSearchParams(location.search);
-  if(!p.has("code")&&!p.has("error")) return;
-  history.replaceState({},"",REDIRECT_URI);
-  const saved=JSON.parse(sessionStorage.getItem("pkce")||"null"); sessionStorage.removeItem("pkce");
-  if(p.get("error")) throw new Error(p.get("error"));
-  if(!saved||p.get("state")!==saved.state) throw new Error("state mismatch");
-  const r=await fetch(`${NANOGPT}/oauth/token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-    body:new URLSearchParams({grant_type:"authorization_code",client_id:saved.id,redirect_uri:REDIRECT_URI,code:p.get("code"),code_verifier:saved.verifier})});
-  if(!r.ok) throw new Error("token: "+(await r.text()));
-  setKey((await r.json()).access_token);
-}
-$("signin").onclick = ()=> signIn().catch(e=> $("status").textContent="sign-in error: "+e.message);
+
+$("signin").addEventListener("click", event => { event.preventDefault(); signIn(); });
 $("pastebtn").onclick = ()=>{ $("keyrow").style.display="flex"; $("keyinput").focus(); };
+$("keyinput").addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); $("keysave").click(); }
+  if (event.key === "Escape") { $("keyinput").value = ""; $("keyrow").style.display = "none"; $("pastebtn").focus(); }
+});
 $("keysave").onclick = ()=>{ const k=$("keyinput").value.trim(); if(k){ setKey(k); $("keyrow").style.display="none"; } };
 $("signout").onclick = ()=> setKey(null);
 addEventListener("storage", event => {
-  if (event.key === "ngpt_key" || event.key === null) renderAuth();
+  if (event.key === "ngpt_key" || event.key === null) accountChanged();
 });
 
 // ---------- photo handling ----------
 let photoDataUrl = null;                 // the uploaded photo (downscaled), kept at full aspect
-let photoRevision = 0, cancelCapture = null;
+let photoRevision = 0, cancelCapture = null, loadingPhoto = false;
 function beginPhoto(){
   photoRevision++;
   cancelCapture?.();
   cancelCapture = null;
+  loadingPhoto = false;
+  stopRun("Photo changed. ");
+  $("cameraStatus").textContent = "";
+  updateGo();
   return photoRevision;
 }
 
@@ -588,90 +804,140 @@ function cropToAspect(srcDataUrl, aspect, maxSide=1024){
       if(ir>aspect){ ch=ih; cw=ih*aspect; } else { cw=iw; ch=iw/aspect; }
       const sx=(iw-cw)/2, sy=(ih-ch)/2;
       const s=Math.min(1, maxSide/Math.max(cw,ch));
-      const ow=Math.round(cw*s), oh=Math.round(ch*s);
+      const ow=Math.max(1, Math.round(cw*s)), oh=Math.max(1, Math.round(ch*s));
       const c=document.createElement("canvas"); c.width=ow; c.height=oh;
       c.getContext("2d").drawImage(img, sx,sy,cw,ch, 0,0,ow,oh);
       res(c.toDataURL("image/jpeg",0.92));
     };
-    img.onerror=rej; img.src=srcDataUrl;
+    img.onerror=()=>rej(new Error("Choose another photo.")); img.src=srcDataUrl;
   });
 }
 // Build the per-run job: chosen model, a valid size, and the input cropped to match.
 async function prep(){
   const im = imgModel(), key = getKey(), photo = photoDataUrl, revision = photoRevision;
+  const signal = runRequest.signal;
   const { size, aspect } = pickSize(im, $("imgSize").value);
   const imageData = await cropToAspect(photo, aspect, 1024);
-  const current = () => key === getKey() && revision === photoRevision && photo === photoDataUrl;
-  return { im, size, imageData, current };
+  const current = () => !signal.aborted && key === getKey() && revision === photoRevision && photo === photoDataUrl;
+  return { im, size, imageData, current, key, signal };
 }
 function showPhoto(data){
+  startRun();
+  $("errmsg").textContent = "";
+  $("runStatus").textContent = "";
   photoDataUrl = data;
   $("preview").src = data || "";
   $("preview").style.display = data ? "block" : "none";
   $("dropEmpty").style.display = data ? "none" : "";
+  $("photoAction").textContent = data ? "Choose a different photo" : "Drop a photo here or click to choose";
+  $("photoHint").textContent = data ? "Crop preview. Transform and Fuse send this crop to NanoGPT." :
+    "Use a clear portrait. It stays on your device until you transform it.";
   if(data) $("drop").classList.add("has"); else $("drop").classList.remove("has");
   $("clearBtn").style.display = data ? "" : "none";
   updateGo();
 }
-async function setPhoto(file){
-  if(!file || !file.type.startsWith("image/")) return;
+async function setPhoto(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    $("cameraStatus").textContent = "Choose an image file.";
+    return;
+  }
   const revision = beginPhoto();
+  looksMsg("");
+  loadingPhoto = true;
+  $("cameraStatus").textContent = "Opening photo…";
+  updateGo();
   try {
     const data = await downscale(file);
-    if(revision === photoRevision) showPhoto(data);
-  } catch(e) {
-    if(revision === photoRevision) $("errmsg").textContent = "image error: " + e.message;
+    if (revision !== photoRevision) return;
+    showPhoto(data);
+    $("cameraStatus").textContent = "";
+  } catch (e) {
+    if (revision === photoRevision) $("cameraStatus").textContent = "Could not open the photo. " + e.message;
+  } finally {
+    if (revision === photoRevision) { loadingPhoto = false; updateGo(); }
   }
 }
 function clearPhoto(){
   beginPhoto();
   showPhoto(null);
+  $("drop").focus();
 }
 const drop=$("drop"), file=$("file");
-drop.onclick = (e)=>{ if(e.target.id!=="preview"||!photoDataUrl) file.click(); };
-drop.onkeydown = (e)=>{ if(e.key==="Enter"||e.key===" ") file.click(); };
-file.onchange = ()=> { const selected = file.files[0]; file.value = ""; return setPhoto(selected); };
+drop.onclick = () => file.click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } };
+file.onchange = () => { const selected = file.files[0]; file.value = ""; if (selected) return setPhoto(selected); };
 $("clearBtn").onclick = clearPhoto;
 ["dragenter","dragover"].forEach(ev=> drop.addEventListener(ev,(e)=>{e.preventDefault(); drop.classList.add("drag");}));
 ["dragleave","drop"].forEach(ev=> drop.addEventListener(ev,(e)=>{e.preventDefault(); drop.classList.remove("drag");}));
 drop.addEventListener("drop",(e)=>{ const f=e.dataTransfer.files[0]; if(f) setPhoto(f); });
 addEventListener("paste",(e)=>{ const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/")); if(it) setPhoto(it.getAsFile()); });
 
-// camera
-$("camBtn").onclick = async ()=>{
-  if(cancelCapture) return;
+// A permission grant opens a local preview. Only Take photo captures it.
+$("cancelCamera").onclick = () => { beginPhoto(); $("camBtn").focus(); };
+$("camBtn").onclick = async () => {
+  if (cancelCapture) return;
+  looksMsg("");
   const revision = beginPhoto();
   let stream, video;
-  function release(){
-    if(stream) {
-      stream.getTracks().forEach(track => track.stop());
-      stream = null;
-    }
-    if(video) video.srcObject = null;
+  function release() {
+    stream?.getTracks().forEach(track => track.stop());
+    stream = null;
+    if (video) video.srcObject = null;
+    if (cancelCapture !== release) return;
+    cancelCapture = null;
+    $("cameraPreview").replaceChildren();
+    $("capture").onclick = null;
+    $("capture").hidden = $("cancelCamera").hidden = $("cameraPreview").hidden = true;
+    $("camBtn").hidden = false;
+    updateGo();
   }
   cancelCapture = release;
+  $("camBtn").hidden = true;
+  $("cancelCamera").hidden = false;
+  $("cameraStatus").textContent = "Waiting for camera permission…";
+  updateGo();
   try {
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});
-    if(revision !== photoRevision) return;
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Use HTTPS or localhost, or choose an image.");
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}, audio:false});
+    if (revision !== photoRevision) { release(); return; }
     video = document.createElement("video");
     video.srcObject = stream;
     video.playsInline = true;
+    video.muted = true;
+    $("cameraPreview").replaceChildren(video);
+    $("cameraPreview").hidden = false;
     await video.play();
-    await new Promise(resolve => setTimeout(resolve, 400));
-    if(revision !== photoRevision) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-    showPhoto(canvas.toDataURL("image/jpeg", 0.92));
-  } catch(e) {
-    if(revision === photoRevision) $("errmsg").textContent = "camera unavailable: " + e.message;
-  } finally {
+    if (revision !== photoRevision) { release(); return; }
+    $("cameraStatus").textContent = "Local camera preview. Choose Take photo or cancel.";
+    $("capture").hidden = false;
+    $("capture").focus();
+    $("capture").onclick = () => {
+      if (revision !== photoRevision) return;
+      try {
+        if (!video.videoWidth || !video.videoHeight) throw new Error("No camera frame available.");
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+        showPhoto(canvas.toDataURL("image/jpeg", 0.92));
+        $("cameraStatus").textContent = "Photo ready. Camera off.";
+      } catch (e) { $("cameraStatus").textContent = "Could not take the photo. " + e.message; }
+      finally { release(); $("drop").focus(); }
+    };
+  } catch (e) {
+    if (revision === photoRevision) {
+      $("cameraStatus").textContent = e.name === "NotAllowedError"
+        ? "Camera permission denied. You can still choose an image."
+        : "Camera unavailable. " + e.message;
+    }
     release();
-    if(cancelCapture === release) cancelCapture = null;
   }
 };
 addEventListener("pagehide", beginPhoto);
+addEventListener("visibilitychange", () => {
+  if (document.hidden && cancelCapture) beginPhoto();
+});
 
 // ---------- run ----------
 const customText = () => $("custom").value.trim();
@@ -689,19 +955,62 @@ for(const b of document.querySelectorAll("#fuseCount button")){
   b.onclick = ()=>{ fuseCount = +b.dataset.n; document.querySelectorAll("#fuseCount button").forEach(x=>x.classList.toggle("on", x===b)); updateGo(); };
 }
 
+function describeModel(prefix){
+  const sel = $(prefix + "Model"), custom = $(prefix + "ModelCustom").value.trim();
+  if (!sel.options.length) return;
+  const display = $(prefix + "Choice");
+  if (custom) {
+    if (sel.value) sel.dataset.previous = sel.value;
+    if (!sel.querySelector("option[data-custom]")) {
+      const option = new Option("Custom ID below", "");
+      option.disabled = true;
+      option.dataset.custom = "";
+      sel.prepend(option);
+    }
+    sel.value = "";
+  } else {
+    const previous = listChoice(sel);
+    sel.querySelector("option[data-custom]")?.remove();
+    if (previous) sel.value = previous;
+    if (!sel.value) sel.selectedIndex = 0;
+  }
+  // Keep both the ID and rate readable even when a native control truncates its label.
+  const id = custom || sel.value, image = prefix === "img";
+  const listed = (image ? imgModels : fuseModels).find(m => m.id === id);
+  const loaded = image ? imageCatalogLoaded : writerCatalogLoaded;
+  let rate;
+  if (!listed && loaded) rate = "Unlisted ID · check before running";
+  else if (image) {
+    const per = imagePrice(id, pickSize(id, $("imgSize").value).size);
+    rate = per == null ? "Price unavailable" : "About " + fmtPrice(per) + " per image";
+  } else rate = listed?.rate || "Text pricing unavailable";
+  display.textContent = id + " · " + rate + (listed?.open ? " · unfiltered" : "");
+}
+
 function updateGo(){
-  const n = activeStyles().length, chips = chipStyles().length, ready = !!(getKey() && photoDataUrl);
-  const hasCustom = !!customText();
-  const per = priceById[imgModel()];
-  const estimate = count => Number.isFinite(per) ? `~$${(count * per).toFixed(2)}` : "price unavailable";
-  // Transform renders every active style (chips + your-own); Fuse blends the chips only, and is off when you have a custom prompt.
-  $("go").disabled = running || !(ready && n);
-  const fuseOk = ready && chips>=2 && !hasCustom;
-  $("fuse").disabled = running || !fuseOk;
-  $("fuse").textContent = (chips>=2 && !hasCustom)
-    ? `🧬 Fuse ${chips} → ${fuseCount} take${fuseCount===1?"":"s"} · ${estimate(fuseCount)} + writing`
+  describeModel("img");
+  describeModel("fuse");
+  const n = activeStyles().length, chips = chipStyles().length, hasCustom = !!customText();
+  const ready = !!(getKey() && photoDataUrl && !loadingPhoto && !cancelCapture);
+  const model = imgModel();
+  const {size, aspect} = pickSize(model, $("imgSize").value);
+  $("preview").style.setProperty("--aspect", String(aspect));
+  const per = imagePrice(model, size);
+  const estimate = count => per == null ? "price unavailable" : "~" + fmtPrice(count * per);
+  $("go").disabled = running || !ready || !n;
+  $("fuse").disabled = running || !ready || chips < 2 || hasCustom;
+  $("deselect").disabled = !chips;
+  $("stop").hidden = !running;
+  for (const b of document.querySelectorAll("#grid .regen")) b.disabled = running || !ready;
+  for (const b of document.querySelectorAll("#fuseCount button")) b.setAttribute("aria-pressed", String(+b.dataset.n === fuseCount));
+  const next = !photoDataUrl ? "Choose a photo to preview the crop." : !getKey() ? "Sign in or paste a key to render." :
+    !n ? "Select a look or describe your own." : hasCustom ? "Clear your description to enable Fuse." :
+    chips < 2 ? "Pick at least two looks to use Fuse." : "Fuse also makes a paid text request.";
+  $("priceNote").textContent = next + (model ? " Image model · " + model + (size !== "auto" ? " (" + size + ")" : "") : "");
+  $("fuse").textContent = (chips >= 2 && !hasCustom)
+    ? "🧬 Fuse " + chips + " → " + fuseCount + (fuseCount === 1 ? " take" : " takes") + " · " + estimate(fuseCount) + " + writing"
     : "🧬 Fuse selected";
-  $("go").textContent = ready && n ? `✨ Transform each · ${estimate(n)}` : "✨ Transform each";
+  $("go").textContent = n ? "✨ Transform each · " + n + (n === 1 ? " image" : " images") + " · " + estimate(n) : "✨ Transform each";
 }
 $("custom").oninput = updateGo;
 
@@ -713,24 +1022,40 @@ function paintMeter(){
   $("meter").innerHTML = `🖼 <b>${stats.count}</b> render${stats.count===1?"":"s"} · <b>${money}</b>${bal}`;
 }
 
-async function genEdit(prompt, model, size, imageDataUrl){
-  const body = { model, prompt, imageDataUrl, n:1, response_format:"b64_json" };
-  if(size && size!=="auto") body.size = size;   // "auto" / unknown → let the model decide
-  const r = await fetch(IMG_ENDPOINT,{method:"POST",headers:{Authorization:`Bearer ${getKey()}`,"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if(!r.ok) throw new Error(`${r.status}: ${(await r.text()).slice(0,200)}`);
-  const j = await r.json();
-  const d=(j.data||[])[0]||{};
-  const url = d.b64_json ? `data:image/png;base64,${d.b64_json}` : d.url;
-  if(!url) throw new Error("no image in response");
+async function genEdit(prompt, job) {
+  const {im:model, size, imageData:imageDataUrl, signal, key} = job;
+  const body = {model, prompt, imageDataUrl, n:1, response_format:"b64_json"};
+  if (size && size !== "auto") body.size = size;
+  const response = await fetch(IMG_ENDPOINT, {
+    method:"POST", signal, headers:{Authorization:"Bearer " + key, "Content-Type":"application/json"}, body:JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error([401,403].includes(response.status)
+    ? "Key rejected. Sign out and try another key." : "NanoGPT returned HTTP " + response.status + ".");
+  const j = await response.json();
+  const d = j?.data?.[0] || {};
+  let url = d.b64_json ? "data:image/png;base64," + d.b64_json : d.url;
+  if (!url) throw new Error("No image in the response.");
+  signal.throwIfAborted();
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = url;
+  try { await image.decode(); }
+  catch { throw new Error("Could not load the image. Check the model and try again."); }
+  if (!d.b64_json || !d.b64_json.startsWith("iVBOR")) {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    url = canvas.toDataURL("image/png");
+  }
   const usd = j.costUsd ?? (j.paymentSource === "USD" ? j.cost : null);
   const exact = Number.isFinite(usd) && usd >= 0;
   const balance = j.paymentSource === "USD" && Number.isFinite(j.remainingBalance) ? j.remainingBalance : null;
-  return { url, cost: exact ? usd : (priceById[model] ?? NaN), exact, balance };
+  return { url, cost: exact ? usd : (imagePrice(model, size) ?? NaN), exact, balance };
 }
 const esc = (s)=> String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function mkBtn(label, fn){ const b=document.createElement("button"); b.textContent=label; b.onclick=fn; return b; }
 function tile(style){
-  const el=document.createElement("div"); el.className="tile";
+  const el=document.createElement("div"); el.className="tile pending";
   el.innerHTML = `<div class="imgwrap"><div class="load"><span class="spin"></span><span>${esc(style.em)} ${esc(style.name)}…</span></div></div>
     <div class="meta"><div class="name">${esc(style.em)} ${esc(style.name)}</div></div>
     <div class="acts"></div>`;
@@ -741,50 +1066,94 @@ function tile(style){
 // job = { im, size, imageData } from prep() — the cropped input + a model-valid size.
 async function renderInto(el, style, job, fresh){
   const wrap=el.querySelector(".imgwrap"), acts=el.querySelector(".acts");
-  acts.innerHTML="";
+  acts.innerHTML = "";
+  const retry = () => regen(el, style);
   const fullPrompt = `Reimagine the person in this photo as ${style.prompt}. Keep their face, identity, hairstyle and pose clearly recognizable. Head-and-shoulders portrait. No text, no watermark, no caption.${fresh?" Give a fresh, different take.":""}`;
-  try{
-    const img = await genEdit(fullPrompt, job.im, job.size, job.imageData);
-    wrap.innerHTML = `<img alt="${esc(style.name)}" src="${esc(img.url)}">`;
-    wrap.querySelector("img").onclick = ()=> openZoom(img.url, style);
-    stats.count++; stats.cost+=img.cost; if(!img.exact) stats.exact=false; if(img.balance!=null) stats.balance=img.balance; paintMeter();
-    acts.append(
-      mkBtn("⬇ download", ()=> download(img.url, `pictureme-${style.key}.png`)),
-      mkBtn("↻ regenerate", ()=> regen(el, style)),
-    );
-  }catch(e){
+  try {
+    const img = await genEdit(fullPrompt, job);
+    if (!job.current()) return;
+    const zoom = mkBtn("", () => openZoom(img.url, style));
+    zoom.setAttribute("aria-label", "Zoom " + style.name);
+    const result = document.createElement("img");
+    result.src = img.url;
+    result.alt = style.name;
+    zoom.appendChild(result);
+    wrap.replaceChildren(zoom);
+    stats.count++;
+    stats.cost += img.cost;
+    if (!img.exact) stats.exact = false;
+    if (img.balance != null) stats.balance = img.balance;
+    paintMeter();
+    acts.append(mkBtn("⬇ download", () => download(img.url, "pictureme-" + style.key + ".png")));
+  } catch (e) {
+    if (!job.current()) return;
     el.classList.add("fail");
-    wrap.innerHTML = `<div class="load err">⚠ ${esc(e.message)}</div>`;
-    acts.append(mkBtn("↻ retry", ()=> regen(el, style)));
+    wrap.innerHTML = '<div class="load err">⚠ ' + esc(e.message) + '</div>';
   }
+  el.classList.remove("pending");
+  const button = mkBtn(el.classList.contains("fail") ? "↻ retry" : "↻ regenerate", retry);
+  button.className = "regen";
+  button.disabled = true;
+  acts.append(button);
 }
 let running = false;
+let runRequest = null;
+function stopRun(reason) {
+  if (!runRequest) return;
+  runRequest.abort();
+  runRequest = null;
+  running = false;
+  for (const tile of document.querySelectorAll("#grid .pending")) tile.remove();
+  $("runStatus").textContent = reason + "Stopped. Requests already sent may still be billed.";
+  updateGo();
+}
+$("stop").onclick = () => stopRun("");
 async function withPhoto(render) {
-  if (running || !getKey() || !photoDataUrl) return;
+  if (running || loadingPhoto || cancelCapture || !getKey() || !photoDataUrl) return;
   running = true;
+  const request = new AbortController();
+  runRequest = request;
   updateGo();
   $("errmsg").textContent = "";
+  $("runStatus").textContent = "Preparing the cropped photo…";
   try {
     const job = await prep();
-    if (job.current()) await render(job);
+    if (!job.current()) return;
+    $("runStatus").textContent = "Rendering with " + job.im + "…";
+    await render(job);
+    if (!job.current()) return;
+    const failures = document.querySelectorAll("#grid .fail").length;
+    $("runStatus").textContent = failures
+      ? failures + " failed. Check the message on each image and retry individually."
+      : "Ready. Choose an image to zoom. Download any you want to keep before starting another run.";
   } catch (error) {
-    $("errmsg").textContent = "Image error: " + error.message;
+    if (request === runRequest) {
+      $("runStatus").textContent = "";
+      $("errmsg").textContent = error.message || "Image error. Check the model and try again.";
+    }
   } finally {
-    running = false;
-    updateGo();
+    if (runRequest === request) {
+      runRequest = null;
+      running = false;
+      updateGo();
+    }
   }
 }
 function regen(oldEl, style) {
-  return withPhoto(job => {
+  return withPhoto(async job => {
     const fresh = tile(style);
-    oldEl.replaceWith(fresh);
-    return renderInto(fresh, style, job, true);
+    // Keep an existing result available until a replacement has succeeded.
+    oldEl.after(fresh);
+    await renderInto(fresh, style, job, true);
+    if (!job.current()) return;
+    if (!fresh.classList.contains("fail") || oldEl.classList.contains("fail")) oldEl.remove();
   });
 }
 function startRun() {
-  Object.assign(stats, { count: 0, cost: 0, exact: true, balance: null });
+  Object.assign(stats, {count:0, cost:0, exact:true, balance:null});
   paintMeter();
   $("grid").innerHTML = "";
+  if ($("zoom").open) closeZoom();
 }
 function run() {
   const styles = activeStyles();
@@ -800,37 +1169,36 @@ function run() {
 }
 
 // ---------- FUSE: blend every selected look into one hybrid ----------
-function naiveFusion(styles){
-  return {
-    key:"fusion", em:"🧬",
-    name: styles.map(s=>s.name).join(" × "),
-    prompt: styles.map(s=>`${s.name} (${s.prompt})`).join("; ") + " — blend ALL of these aesthetics into ONE seamless, cohesive look (a true hybrid, not separate regions or panels)",
-  };
-}
-async function synthFusion(styles, model){
+async function synthFusion(styles, model, signal) {
   const list = styles.map(s=>`- ${s.name}: ${s.prompt}`).join("\n");
   const sys = 'You are an art director. Merge the given visual styles into ONE cohesive, vivid image-generation art-direction prompt (2-3 sentences) that fuses them seamlessly into a single hybrid look — NOT separate panels or regions. Also invent a short catchy hybrid NAME (2-4 words). Reply ONLY as strict JSON: {"name":"...","prompt":"..."}';
-  const r = await fetch(CHAT_ENDPOINT,{method:"POST",headers:{Authorization:`Bearer ${getKey()}`,"Content-Type":"application/json"},
+  const r = await fetch(CHAT_ENDPOINT,{method:"POST",signal,headers:{Authorization:`Bearer ${getKey()}`,"Content-Type":"application/json"},
     body:JSON.stringify({model,messages:[{role:"system",content:sys},{role:"user",content:"Fuse these styles into one:\n"+list}],temperature:0.9})});
-  if(!r.ok) throw new Error("synth "+r.status);
-  let txt=((await r.json()).choices?.[0]?.message?.content||"").trim().replace(/^```(json)?/i,"").replace(/```$/,"").trim();
-  const o=JSON.parse(txt);
-  if(!o.prompt) throw new Error("no fusion prompt");
-  return { key:"fusion", em:"🧬", name:o.name||naiveFusion(styles).name, prompt:o.prompt };
+  const text = await completedText(r);
+  const result = JSON.parse(text.replace(/^```(json)?/i, "").replace(/```$/, "").trim());
+  if (typeof result?.prompt !== "string" || !result.prompt.trim()) throw new Error("Missing fusion prompt.");
+  const name = typeof result.name === "string" && result.name.trim() || styles.map(s => s.name).join(" × ");
+  return {key:"fusion", em:"🧬", name, prompt:result.prompt.trim()};
 }
 function runFuse() {
   const styles = chipStyles();
   if (styles.length < 2 || customText()) return;
   const model = fuseModel(), takes = fuseCount;
   return withPhoto(async job => {
+    $("runStatus").textContent = "Writing a blended look with " + model + "…";
     let fused;
-    try { fused = await synthFusion(styles, model); }
-    catch { fused = naiveFusion(styles); }
+    try { fused = await synthFusion(styles, model, job.signal); }
+    catch {
+      if (!job.current()) return;
+      throw new Error("Fusion writer failed. No photo sent. Check the key and writer model, then retry.");
+    }
     // The photo or signed-in account may have changed while the text model was writing.
     if (!job.current()) return;
     startRun();
+    $("runStatus").textContent = "Rendering " + takes + (takes === 1 ? " take" : " takes") + " with " + job.im + "…";
     await Promise.all(Array.from({ length: takes }, (_, i) => {
       const style = { ...fused, key: `fusion-${i+1}` };
+      if (takes > 1) style.name += " · " + (i + 1);
       const el = tile(style);
       $("grid").appendChild(el);
       return renderInto(el, style, job, true);
@@ -846,30 +1214,42 @@ function openZoom(url, style){
   zoomState={ url, key:style.key||"image" };
   $("zoomImg").src=url; $("zoomImg").alt=style.name||"";
   $("zoomCap").textContent = `${style.em||""} ${style.name||""}`.trim();
-  $("zoom").classList.add("open");
+  $("zoom").showModal();
+  $("zoomClose").focus();
 }
-function closeZoom(){ $("zoom").classList.remove("open"); $("zoomImg").src=""; zoomState=null; }
+function closeZoom(){ $("zoom").close(); }
+$("zoom").addEventListener("close", () => { $("zoomImg").removeAttribute("src"); zoomState = null; });
 $("zoomClose").onclick = closeZoom;
 $("zoomImg").onclick = closeZoom;
 $("zoomDl").onclick = ()=>{ if(zoomState) download(zoomState.url, `pictureme-${zoomState.key}.png`); };
 $("zoom").addEventListener("click", (e)=>{ if(e.target.id==="zoom") closeZoom(); });
-addEventListener("keydown", (e)=>{ if(e.key==="Escape" && $("zoom").classList.contains("open")) closeZoom(); });
+
 
 // ---------- export ----------
 function download(url, name){ const a=document.createElement("a"); a.href=url; a.download=name; a.click(); }
 
 // ---------- boot ----------
 (async ()=>{
-  const looksSrc = loadLooks();                     // URL hash > saved > defaults
+  if (/[?&](code|error)=/.test(location.search)) await signIn(true);
+  loadLooks();
   renderStyles();
-  populateImgSelect();                              // show the fallback lists immediately (applies shared/saved model picks)…
+  populateImgSelect();
   populateFuseSelect();
-  ["imgModel","imgModelCustom","fuseModel","fuseModelCustom"].forEach(id=> $(id).addEventListener("input", ()=>{ modelsTouched=true; persistLooks(); updateGo(); }));
-  if(looksSrc==="link"){ looksMsg(`loaded ${looks.length} looks from link`); persistLooks(); }   // now the model selects are populated
-  try{ await handleRedirect(); }catch(e){ $("status").textContent="sign-in error: "+e.message; }
+  for (const id of ["imgModel", "fuseModel"]) {
+    const custom = $(id + "Custom");
+    const change = event => {
+      if (event.target === $(id)) custom.value = "";
+      modelsTouched.add(id);
+      if (id === "fuseModel") cancelEnhance();
+      updateGo(); persistLooks();
+    };
+    $(id).addEventListener("input", change);
+    custom.addEventListener("input", change);
+  }
+  $("imgSize").addEventListener("input", () => { populateImgSelect(); updateGo(); });
+  readSharedLooks();
   renderAuth();
-  loadImageModels();                               // …then swap in the live catalogs (auto-expand as NanoGPT adds models)
-  loadChatModels();
+  refreshModels();
 })();
 </script>
 </body>

@@ -6,10 +6,26 @@ const preview = document.getElementById("preview");
 const printButton = document.getElementById("print");
 const applyButton = document.getElementById("apply");
 const undoButton = document.getElementById("undo");
+const stopButton = document.getElementById("stop");
+const goalInput = document.getElementById("goal");
+const keyInput = document.getElementById("key");
 const statusText = document.getElementById("status");
-let editRevision = 0;
 let undoSnapshot = null;
-let running = false;
+let request = null;
+let draftNotice = "";
+
+function updateControls() {
+  applyButton.disabled = !!request || !keyInput.value.trim() || !goalInput.value.trim();
+  stopButton.hidden = !request;
+  undoButton.disabled = !!request || !undoSnapshot;
+}
+keyInput.addEventListener("input", () => {
+  request?.abort("key");
+  updateControls();
+});
+goalInput.addEventListener("input", updateControls);
+stopButton.addEventListener("click", () => request?.abort("stop"));
+updateControls();
 
 // Only the host creates elements. Résumé text, including raw HTML, stays text.
 function appendInline(element, text) {
@@ -108,10 +124,11 @@ for (const button of document.querySelectorAll(".files button")) {
 
 for (const editor of [markdown, theme]) {
   editor.addEventListener("input", () => {
-    editRevision++;
+    request?.abort("edit");
+    if (undoSnapshot) draftNotice = "Manual edits cleared Undo goal.";
     undoSnapshot = null;
     undoButton.disabled = true;
-    statusText.textContent = "";
+    statusText.textContent = draftNotice;
     renderPreview();
   });
 }
@@ -123,7 +140,7 @@ function showFiles(files) {
 }
 
 undoButton.addEventListener("click", () => {
-  if (!undoSnapshot || running) return;
+  if (!undoSnapshot || request) return;
   showFiles(undoSnapshot);
   undoSnapshot = null;
   undoButton.disabled = true;
@@ -132,25 +149,28 @@ undoButton.addEventListener("click", () => {
 
 async function applyGoal(event) {
   event.preventDefault();
-  const goal = document.getElementById("goal").value.trim();
-  const apiKey = document.getElementById("key").value.trim();
-  if (running || !apiKey || !goal) return;
+  const goal = goalInput.value.trim();
+  const apiKey = keyInput.value.trim();
+  if (request || !apiKey || !goal) return;
 
   const before = { "resume.md": markdown.value, "theme.css": theme.value };
-  const startRevision = editRevision;
-  const options = { apiKey, model: "xiaomi/mimo-v2.6-flash" };
-  running = true;
-  applyButton.disabled = undoButton.disabled = true;
+  draftNotice = "";
+  request = new AbortController();
+  const { signal } = request;
+  const options = { apiKey, model: "xiaomi/mimo-v2.6-flash", signal };
+  updateControls();
   statusText.textContent = "Generating a diff…";
   try {
-    const engine = await import("https://esm.sh/patchling@0.3.2");
-    if (editRevision !== startRevision) return;
+    const engine = await import("https://esm.sh/patchling@0.3.3").catch(() => {
+      throw new Error("Patchling could not load. Keep editing locally or reconnect to esm.sh and reload.");
+    });
+    signal.throwIfAborted();
     const diff = await engine.generateDiff(engine.buildEnvironment(before), goal, {
       ...options,
       prepend: "Edit only resume.md and theme.css. Preserve the candidate's facts. " +
         "The renderer supports headings, paragraphs, lists, bold, italics, inline code, and links.\n"
     });
-    if (editRevision !== startRevision) return;
+    signal.throwIfAborted();
     const patches = engine.parseDiffPerFile(diff);
     if (!patches.length) {
       statusText.textContent = "No applicable changes. Try a more specific goal.";
@@ -161,7 +181,7 @@ async function applyGoal(event) {
     }
     statusText.textContent = "Applying the diff…";
     const after = await engine.smartapply(diff, before, options);
-    if (editRevision !== startRevision) return;
+    signal.throwIfAborted();
     const paths = Object.keys(before);
     if (paths.some(path => typeof after[path] !== "string") || Object.keys(after).length !== paths.length) {
       throw new Error("The goal must keep both files.");
@@ -175,14 +195,16 @@ async function applyGoal(event) {
     showFiles(after);
     statusText.textContent = "Updated " + changed.join(" and ") + ".";
   } catch (error) {
-    statusText.textContent = "Could not apply the goal. " + error.message;
-  } finally {
-    if (editRevision !== startRevision) {
-      statusText.textContent = "Kept your newer edits. Apply the goal again to use them.";
+    if (signal.reason === "edit") {
+      draftNotice = "Kept your newer edits. Apply the goal again to use them.";
+      statusText.textContent = draftNotice;
     }
-    running = false;
-    applyButton.disabled = false;
-    undoButton.disabled = !undoSnapshot;
+    else if (signal.aborted) statusText.textContent = (signal.reason === "key" ? "Key changed. " : "") +
+      "Stopped. No edit applied. A request already sent may still be billed.";
+    else statusText.textContent = "Could not apply the goal. " + error.message;
+  } finally {
+    request = null;
+    updateControls();
   }
 }
 

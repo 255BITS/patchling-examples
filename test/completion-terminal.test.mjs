@@ -14,9 +14,10 @@ function harness(page, chunks, error, stallCancel = false) {
   const state = { requests: 0, cancelled: 0, released: 0, signal: null };
   const prog = { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0, unpriced: 0 };
   let at = 0;
+  const fields = {};
   const context = {
     NANOGPT: 'https://example.test', TextDecoder, performance, abort: null, prog, getKey: () => 'test-key',
-    $: () => ({}), priceOf: () => ({ prompt: 1, completion: 1 }),
+    $: id => (fields[id] ??= {}), priceOf: () => ({ prompt: 1, completion: 1 }),
     words: (text) => String(text).split(/\s+/).length,
     paintUsage() {}, appendText() {},
     fetch: async (_url, init) => {
@@ -38,6 +39,19 @@ function harness(page, chunks, error, stallCancel = false) {
 const options = { apiKey: 'test-key', model: 'test-model', messages: [{ role: 'user', content: 'edit' }] };
 
 for (const page of pages) {
+  test(page + ': a failed stream clears only an unfinished proposal', async () => {
+    const tool = frame({ choices: [{ delta: { tool_calls: [{ index: 0 }] } }] });
+    for (const events of [[], [delta, tool], [delta, frame({ choices: [{ finish_reason: 'length' }] })]]) {
+      for (const phase of ['Generating diff', 'Applying diff']) {
+        const h = harness(page, [...events, 'data: [DONE]\n\n']);
+        const output = h.context.$('diff');
+        output.textContent = 'already generated';
+        await assert.rejects(h.api.streamingCallLlm(phase)(options), { name: 'IncompleteCompletionError' });
+        assert.equal(output.textContent, phase === 'Applying diff' ? 'already generated' : '');
+        assert.equal(h.state.requests, 1);
+      }
+    }
+  });
   test(`${page}: truncated SSE rejects without retry or committing live cost estimates`, async () => {
     const h = harness(page, [delta]);
     await assert.rejects(h.api.streamingCallLlm('Generating diff')(options), { name: 'IncompleteCompletionError' });
@@ -46,8 +60,8 @@ for (const page of pages) {
     assert.equal(h.prog.liveIn, 0); assert.equal(h.prog.liveOut, 0); assert.equal(h.prog.liveCost, 0);
     assert.equal(h.prog.inDone, 0); assert.equal(h.prog.outDone, 0);
   });
-  test(`${page}: length-limited response fails even with DONE`, async () => {
-    const h = harness(page, [delta, frame({ choices: [{ delta: {}, finish_reason: 'length' }] }) + 'data: [DONE]\n\n']);
+  for (const reason of ['length', 'error', 'tool_calls', 'cancelled']) test(`${page}: ${reason} fails even with DONE`, async () => {
+    const h = harness(page, [delta, frame({ choices: [{ delta: {}, finish_reason: reason }] }) + 'data: [DONE]\n\n']);
     await assert.rejects(h.api.streamingCallLlm('Generating diff')(options), { name: 'IncompleteCompletionError' });
     assert.equal(h.state.requests, 1); assert.equal(h.state.released, 1);
   });

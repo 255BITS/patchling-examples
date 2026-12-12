@@ -32,17 +32,19 @@ function renderOutput(prefix, result) {
   output.textContent = result.output === '' ? '(empty file)' : (result.output ?? '');
 }
 
-let busy = false;
+let request = null;
+$('stop').addEventListener('click', () => request?.abort());
 async function compare(apiKey) {
-  if (busy) return;
-  busy = true;
+  if (request) return;
+  request = new AbortController();
+  $('stop').hidden = !apiKey;
   const controls = ['case', 'original', 'patch', 'run', 'key'];
   for (const id of controls) $(id).disabled = true;
   const sample = cases.find(entry => entry.id === $('case').value);
   resetResult();
   try {
     const result = await comparePatch($('original').value, $('patch').value, {
-      apiKey,
+      apiKey, signal: request.signal,
       onApply(applied, path) {
         $('path').textContent = path;
         renderOutput('direct', applied);
@@ -53,6 +55,13 @@ async function compare(apiKey) {
         $('message').textContent = apiKey ? 'Model request in progress.' : '';
       },
     });
+    if (request.signal.aborted) {
+      renderOutput('smart', { status: 'Stopped' });
+      $('meter').textContent = result.meter.calls ? 'A request already sent may still be billed.' : describeCost(result.meter);
+      $('fallback').hidden = false;
+      $('message').textContent = 'Model request stopped. You can retry with a key.';
+      return;
+    }
     renderOutput('smart', result.smart);
     $('meter').textContent = describeCost(result.meter);
     let detail = result.smart.error ?? '';
@@ -69,7 +78,8 @@ async function compare(apiKey) {
     $('message').textContent = error.message;
   } finally {
     for (const id of controls) $(id).disabled = false;
-    busy = false;
+    $('stop').hidden = true;
+    request = null;
   }
 }
 

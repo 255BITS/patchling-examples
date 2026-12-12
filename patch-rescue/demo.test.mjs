@@ -10,7 +10,7 @@ import { comparePatch, describeCost, expectedDifference } from './demo.mjs';
 
 const samples = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url)));
 const sampleById = id => samples.find(sample => sample.id === id);
-const stale = sampleById('sloppy_wrong_context');
+const stale = sampleById('edge-empty-and-css-tricky-context-mismatch');
 
 for (const sample of samples) {
   test(sample.id + ' is rejected by Git on the supplied original', t => {
@@ -68,8 +68,7 @@ test('a provider response goes through smartapply and retains model-reported usa
       assert.equal(params.include_usage, true);
       assert.ok(params.messages.some(m => m.content.includes(stale.original)));
       return Response.json({
-        // The model copied stale context. smartapply must replay just the edit.
-        choices: [{ finish_reason: 'stop', message: { content: stale.expected.replace('TIMEOUT = 30', 'TIMEOUT=30') } }],
+        choices: [{ finish_reason: 'stop', message: { content: stale.expected } }],
         usage: { prompt_tokens: 101, completion_tokens: 21, cost: 0.000032 },
       });
     },
@@ -97,7 +96,7 @@ test('missing, zero and non-USD prices stay distinct', () => {
 });
 
 test('invalid and multi-file input cannot be reported as a successful comparison', async () => {
-  for (const patch of ['no headers', stale.patch + stale.patch.replaceAll('cfg.py', 'other.py'),
+  for (const patch of ['no headers', stale.patch + stale.patch.replaceAll(stale.path, 'other.css'),
     '*** Begin Patch\n*** Update File: one\n@@\n-a\n+b\n*** Update File: two\n@@\n-c\n+d\n*** End Patch']) {
     await assert.rejects(comparePatch(stale.original, patch), /single-file/);
   }
@@ -112,7 +111,7 @@ test('no-op and deletion have distinct outcomes', async () => {
   assert.equal(deleted.smart.status, 'Deleted file');
 });
 
-test('G04 pointer drift surfaces the first wrong identifier returned by 0.3.2', async () => {
+test('G04 pointer drift surfaces the first wrong identifier returned by 0.3.3', async () => {
   const sample = sampleById('llm-patch-225d7d56-qwen2-5-coder-7b');
   const result = await comparePatch(sample.original, sample.patch);
   assert.equal(result.applied.status, 'Could not apply');
@@ -121,12 +120,33 @@ test('G04 pointer drift surfaces the first wrong identifier returned by 0.3.2', 
     'Line 72 expected "    const char **input_ptr = &expression;" and got "    const char **input = &expression;".');
 });
 
-test('G04 token pointer needs a model and keeps the local comparison free', async () => {
-  const sample = sampleById('llm-patch-2bab967b-qwen2-5-coder-7b');
-  const result = await comparePatch(sample.original, sample.patch);
-  assert.equal(result.applied.status, 'Could not apply');
-  assert.equal(result.smart.needsModel, true);
-  assert.equal(result.meter.calls, 0);
+test('token pointer and stale config now recover locally without using a supplied key', async () => {
+  for (const id of ['llm-patch-2bab967b-qwen2-5-coder-7b', 'sloppy_wrong_context']) {
+    const sample = sampleById(id);
+    const result = await comparePatch(sample.original, sample.patch, { apiKey: 'fixture', fetchImpl: assert.fail });
+    assert.equal(result.applied.status, 'Could not apply');
+    assert.equal(result.smart.output, sample.expected);
+    assert.equal(result.meter.calls, 0);
+  }
+});
+
+test('a repair cannot silently change the padding or incur a second charge', async () => {
+  for (const [patch, content, error] of [
+    [stale.patch, stale.expected.replace('12px', '16px'), /refusing/],
+    [stale.patch + stale.patch.replace('2px solid', '3px solid'), stale.expected, /one edit/],
+  ]) {
+    let calls = 0;
+    const result = await comparePatch(stale.original, patch, {
+      apiKey: 'fixture', fetchImpl: async () => {
+        calls++;
+        return Response.json({ choices: [{ finish_reason: 'stop', message: { content } }] });
+      },
+    });
+    assert.equal(calls, 1);
+    assert.equal(result.smart.status, 'Failed');
+    assert.match(result.smart.error, error);
+    assert.equal(result.meter.calls, 1);
+  }
 });
 
 for (const id of ['llm-patch-459ad31c-qwen2-5-coder-7b', 'llm-patch-af5c7f29-qwen2-5-coder-7b']) {

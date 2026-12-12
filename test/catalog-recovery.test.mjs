@@ -10,14 +10,17 @@ function picker(page, fetch) {
   const html = readFileSync(new URL(`../${page}.html`, import.meta.url), 'utf8');
   const block = html.slice(html.indexOf('let allModels ='), html.indexOf('function modelButton'));
   const setter = html.match(/const setKey = \(k\) => \{[^\n]+\};/)[0];
+  const change = html.match(/function accountChanged\(\) \{[^]*?\n\}/)?.[0] || '';
   const storage = new Map(), elements = new Map();
   const $ = (id) => {
     if (!elements.has(id)) elements.set(id, { style: {}, replaceChildren() {} });
     return elements.get(id);
   };
-  return runInNewContext(`${block}\n${setter}\n({ loadModels, setKey, setModel, $ })`, {
+  return runInNewContext(`${block}\n${setter}\n${change}\n({ loadModels, setKey, setModel, $ })`, {
+    applyController: null, chatRunning: false, faceToken: 0, renderToken: 0,
+    cancelRender() {}, cancelFace() {},
     DEFAULT_MODEL: 'fallback', MODEL: 'fallback', APPLY: 'fallback', NANOGPT: 'https://nano-gpt.com',
-    localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) },
+    pageSettings: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) },
     getKey: () => storage.get('ngpt_key'),
     $, document: { createElement: () => ({}) }, fetch,
   });

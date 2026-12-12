@@ -6,7 +6,7 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color-scheme: normal; }
   #app { position: absolute; inset: 0; }
-  #app canvas { display: block; }
+  #app canvas { display: block; width: 100%; height: 100%; }
 </style>
 <!-- include-config: scene.json -->
 <!-- include-texture: texture.svg -->
@@ -31,82 +31,85 @@
     import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
     import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
 
-    const cfg = window.SCENE_CONFIG || {};
-    const G = window.GPTDIFF3D || {};
-    const host = document.getElementById("app");
+    try {
+      const cfg = window.SCENE_CONFIG || {};
+      const G = window.GPTDIFF3D || {};
+      const host = document.getElementById("app");
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(host.clientWidth, host.clientHeight);
-    host.appendChild(renderer.domElement);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(host.clientWidth, host.clientHeight);
+      host.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
-    if (cfg.background) scene.background = new THREE.Color(cfg.background);
+      const scene = new THREE.Scene();
+      if (cfg.background) scene.background = new THREE.Color(cfg.background);
 
-    const camera = new THREE.PerspectiveCamera(45, host.clientWidth / host.clientHeight, 0.1, 100);
-    camera.position.set(0, 0.4, 4);
+      const camera = new THREE.PerspectiveCamera(45, host.clientWidth / host.clientHeight, 0.1, 100);
+      camera.position.set(0, 0.4, 4);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
 
-    // Texture built from texture.svg (data URL injected by the bundler).
-    let texture = null;
-    if (window.SCENE_TEXTURE_SVG) {
-      texture = new THREE.TextureLoader().load(window.SCENE_TEXTURE_SVG, () => renderer.render(scene, camera));
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    }
-
-    const geometry = G.geometry ? G.geometry(THREE, cfg) : new THREE.TorusKnotGeometry(0.85, 0.28, 200, 32);
-    const material = G.material ? G.material(THREE, cfg, texture) : new THREE.MeshStandardMaterial({ color: 0x7c5cff });
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = cfg.name || "GptdiffObject";
-    scene.add(mesh);
-
-    const update = G.effects ? G.effects(THREE, scene, mesh, cfg) : null;
-
-    const clock = new THREE.Clock();
-    function tick() {
-      const t = clock.getElapsedTime();
-      if (typeof update === "function") update(t, mesh);
-      controls.update();
-      renderer.render(scene, camera);
-      requestAnimationFrame(tick);
-    }
-    tick();
-
-    function resize() {
-      const w = host.clientWidth, h = host.clientHeight;
-      camera.aspect = w / h; camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    }
-    window.addEventListener("resize", resize);
-
-    // ---- export to a real 3D-modelling file (handled by the parent page) ----
-    function exportModel(format) {
-      const r = mesh.rotation.clone();
-      mesh.rotation.set(0, 0, 0);           // bake a clean, un-spun pose
-      mesh.updateMatrixWorld(true);
-      const restore = () => { mesh.rotation.copy(r); };
-      if (format === "obj") {
-        const text = new OBJExporter().parse(mesh);
-        restore();
-        parent.postMessage({ type: "gptdiff3d:exported", format: "obj", text, filename: "model.obj" }, "*");
-      } else {
-        new GLTFExporter().parse(mesh, (buffer) => {
-          restore();
-          parent.postMessage({ type: "gptdiff3d:exported", format: "glb", buffer, filename: "model.glb" }, "*", [buffer]);
-        }, (err) => { restore(); parent.postMessage({ type: "gptdiff3d:error", message: String(err) }, "*"); },
-        { binary: true });
+      // Texture built from texture.svg (data URL injected by the bundler).
+      let texture = null;
+      if (cfg.useTexture && window.SCENE_TEXTURE_SVG) {
+        texture = await new THREE.TextureLoader().loadAsync(window.SCENE_TEXTURE_SVG);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
       }
+
+      const geometry = G.geometry ? G.geometry(THREE, cfg) : new THREE.TorusKnotGeometry(0.85, 0.28, 200, 32);
+      const material = G.material ? G.material(THREE, cfg, texture) : new THREE.MeshStandardMaterial({ color: 0x7c5cff });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = cfg.name || "PatchlingObject";
+      scene.add(mesh);
+
+      const update = G.effects ? G.effects(THREE, scene, mesh, cfg) : null;
+
+      const clock = new THREE.Clock();
+      function tick() {
+        const t = clock.getElapsedTime();
+        if (typeof update === "function") update(t, mesh);
+        controls.update();
+        renderer.render(scene, camera);
+        requestAnimationFrame(tick);
+      }
+      tick();
+
+      function resize() {
+        const w = host.clientWidth, h = host.clientHeight;
+        camera.aspect = w / h; camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      window.addEventListener("resize", resize);
+
+      // ---- export to a real 3D-modelling file (handled by the parent page) ----
+      function exportModel(format) {
+        const fail = error => parent.postMessage({ type: "gptdiff3d:error", message: String(error) }, "*");
+        try {
+          const copy = mesh.clone();
+          copy.rotation.set(0, 0, 0);
+          copy.updateMatrixWorld(true);
+          if (format === "obj") {
+            const text = new OBJExporter().parse(copy);
+            parent.postMessage({ type: "gptdiff3d:exported", format: "obj", text, filename: "model.obj" }, "*");
+            return;
+          }
+          new GLTFExporter().parse(copy, (buffer) => {
+            parent.postMessage({ type: "gptdiff3d:exported", format: "glb", buffer, filename: "model.glb" }, "*", [buffer]);
+          }, fail, { binary: true });
+        } catch (error) { fail(error); }
+      }
+      window.addEventListener("message", (e) => {
+        const d = e.data || {};
+        if (d.type === "gptdiff3d:export") exportModel(d.format);
+        else if (d.type === "gptdiff3d:reset") controls.reset();
+      });
+      parent.postMessage({ type: "gptdiff3d:ready" }, "*");
+    } catch (error) {
+      parent.postMessage({ type: "gptdiff3d:error", message: error.message || "Check the texture, scene and WebGL support." }, "*");
     }
-    window.addEventListener("message", (e) => {
-      const d = e.data || {};
-      if (d.type === "gptdiff3d:export") exportModel(d.format);
-      else if (d.type === "gptdiff3d:reset") controls.reset();
-    });
-    parent.postMessage({ type: "gptdiff3d:ready" }, "*");
   </script>
 </body>
 </html>
