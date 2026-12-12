@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": { "test": "node --test test.mjs" },
   "dependencies": {
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "patchling": "0.3.3"
   }
 }

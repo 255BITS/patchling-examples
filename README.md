@@ -70,7 +70,7 @@ when neither a USD charge nor usable rates are available.
 
 ## Run the checks
 
-With Node 24.22.1, Python 3.11+ and Git installed, the core checks need no API key or package downloads.
+With Node 24.24.0, Python 3.11+ and Git installed, the core checks need no API key or package downloads.
 
 ```bash
 node --test relevance/*.test.js test/*.test.mjs
