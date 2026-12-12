@@ -1,22 +1,25 @@
-# patchling examples
+# Patchling examples
 
-The browser demos use **[patchling](https://patchling.app)**
-([source](https://github.com/255BITS/patchling)) to **generate a unified diff and smartapply it**,
-entirely in the browser, powered by [NanoGPT](https://nano-gpt.com/r/FXrrGWE4). No server, no build,
-no install.
+[Try the single-file editor](https://255bits.github.io/patchling-examples/) and choose **Apply sample · no key**. The page runs a saved unified diff through Patchling, adds a reset button and win message to a puzzle, then shows the updated HTML. Press **Play this file** and try +3 four times, then +5. Select **v0** to restore the original.
 
-**Live demos** · [résumé editor](https://255bits.github.io/patchling-examples/resume.html) · [diff → smartapply](https://255bits.github.io/patchling-examples/) · [realtime video overlay](https://255bits.github.io/patchling-examples/overlay.html) · [3d object studio](https://255bits.github.io/patchling-examples/object3d.html) · [AI-liftoff comic](https://255bits.github.io/patchling-examples/comic.html) · [MARVIS](https://255bits.github.io/patchling-examples/marvis.html) · [picture me as…](https://255bits.github.io/patchling-examples/pictureme.html) · [count to 100](https://255bits.github.io/patchling-examples/count.html) · [relevance filter](https://255bits.github.io/patchling-examples/relevance.html)
+The browser demos load [Patchling](https://github.com/255BITS/patchling) 0.3.2 from esm.sh. The saved patches run locally after the modules load. Custom goals send your goal and the files being edited to NanoGPT and can incur charges.
 
-**Game editor** · [Beacon Run](https://255bits.github.io/patchling-examples/game.html)
+## Choose a walkthrough
 
-**Python notebook** · [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/255BITS/patchling-examples/blob/master/notebooks/catalog.ipynb)
+| Try | What you can do without a key |
+| --- | --- |
+| [Single-file editor](index.html) | Apply a saved diff, play the puzzle and revisit earlier versions. |
+| [Patch rescue](patch-rescue.html) | Compare direct application and smartapply on a patch Git rejects. |
+| [Static site editor](static-site.html) | Add a pricing page, review changes to five files and download a ZIP. |
+| [Beacon Run](game.html) | Update the level and rules together, play the game and undo the patch. |
+| [Résumé editor](resume.html) | Edit Markdown and CSS locally, preview the result and print it. |
+| [Relevance filter](relevance.html) | Inspect the labeled projects, tasks and prompt before running the model. |
 
-Rename a book catalog setting across Python, JSON and Markdown, inspect and apply the diff in memory, then filter a 200-file sample. Bring a NanoGPT API key.
+For the Python walkthrough, [open the catalog notebook in Colab](https://colab.research.google.com/github/255BITS/patchling-examples/blob/master/notebooks/catalog.ipynb). **Run all** renames a setting across Python, JSON and Markdown in memory and tests the relevance cache on 200 files with a local keyword check. Set `LIVE = True` only to send the samples to NanoGPT. The live run can make 200 relevance decisions in addition to generation and any repair calls.
 
-> **The patchling family** —
-> [**patchling-py**](https://github.com/255BITS/patchling-py) (CLI + Python API) ·
-> [**patchling**](https://github.com/255BITS/patchling) (browser port) ·
-> **patchling-examples** (you are here)
+Find the libraries in [Python](https://github.com/255BITS/patchling-py), [JavaScript](https://github.com/255BITS/patchling) and [Rust](https://github.com/255BITS/patchling/tree/main/rust). The Rust example runs with `cargo run --example apply` from the source tree's `rust/` directory.
+
+More browser demos include the [realtime overlay](overlay.html), [3D object studio](object3d.html), [comic](comic.html), [MARVIS chat](marvis.html), [photo restyler](pictureme.html) and [counting loop](count.html).
 
 ## Rescue a broken patch
 
@@ -26,29 +29,32 @@ If smartapply needs a model, **Run with NanoGPT** sends the file and patch using
 
 ## `index.html` — diff → smartapply
 
-The original demo: one self-contained file that uses patchling (loaded from `esm.sh`) with
-NanoGPT's `xiaomi/mimo-v2.6-flash`, streaming progress (live tokens + USD cost) as it works.
+The **Apply sample** button works on the original `index.html` even when signed out. It refuses model-assisted repair. Manual changes are saved with their path in the version strip when you switch versions or apply a new edit. History lasts until you close or reload the page. A generated patch that adds or removes files is rejected by this single-file editor.
 
 The six diff/apply demos use MiMo 2.6 Flash by default and pin MiMo 2.6 Pro
 and GLM 5.3 Flash as alternatives. Previous factory defaults saved in the
-browser are replaced; custom choices are preserved. Picture Me starts with
+browser are replaced. Custom choices are preserved. Picture Me starts with
 `flux-2-klein-base-4b/edit` for images and MiMo 2.6 Flash for prompt writing.
 Live catalogs still populate every picker.
 
-Catalog failures use a temporary fallback and retry on the next picker open.
-Signing in or out invalidates catalog prices; late responses from an older
-credential cannot replace the current catalog. Inline streaming clients reject
-EOF without a terminal event and explicit length/content-filter truncation,
+The text pickers skip paused models and incompatible input or output types.
+When the catalog is unavailable, the picker offers your saved choices and presets.
+Reopen it to retry or type an exact ID and press Enter. An unlisted ID stays
+selected until you change it. Signing in or out clears cached prices.
+Inline streaming clients reject EOF without a terminal event and explicit length/content-filter truncation,
 release their response readers, and do not replay partial requests. These
 checks are inline so each demo retains its standalone `file://` behavior.
 
 IDs, capabilities, prices, and image sizes were verified on 2026-10-13 using
 NanoGPT's [text catalog](https://nano-gpt.com/api/v1/models?detailed=true) and
 [image catalog](https://nano-gpt.com/api/v1/image-models). The offline snapshot
-is `test/fixtures/demo-models.json`. Relevance walkthroughs request MiMo's
-supported `none` reasoning effort; the reusable filter's defaults stay unchanged.
+is [test/fixtures/demo-models.json](test/fixtures/demo-models.json). It records
+historical prices. The meters mark estimates with `~` and display “Cost unavailable”
+when neither a USD charge nor usable rates are available.
 
-Run the offline regression checks with:
+## Run the checks
+
+With Node 24.22.1, Python 3.11+ and Git installed, the core checks need no API key or package downloads.
 
 ```bash
 node --test relevance/*.test.js test/*.test.mjs
@@ -57,21 +63,27 @@ python -m unittest discover -s relevance -p 'test_filter.py'
 node relevance/offline-check.js
 ```
 
-```
-index.html ──▶ NanoGPT  (auth, diff, apply — all from the browser)
+To test the pinned browser engine, ZIP export and notebook, install these dependencies first. Use a Python virtual environment for the notebook.
+
+```bash
+npm ci --prefix patch-rescue
+npm ci --prefix static-site
+python -m pip install patchling==0.9.4
+npm test --prefix patch-rescue
+npm test --prefix static-site
+python notebooks/check_catalog.py
 ```
 
 ## Use it
 
-Open the page, authenticate one of two ways, then edit the file + goal and hit **Diff & apply**:
+For a custom edit on the homepage, sign in or paste a key, enter a goal, then choose **Diff & apply with NanoGPT**. Both methods save the key in `localStorage` for demos on the same origin until you sign out. Sign-out prevents further queued model calls using the old key. A request already sent may still be billed.
 
 - **Sign in with NanoGPT** — browser OAuth (PKCE). Requires the page be served over http
   (loopback) or https, since OAuth redirects there. The key is stored in `localStorage`.
 - **paste key** — paste a key from [nano-gpt.com](https://nano-gpt.com/r/FXrrGWE4) → Settings → API. Works even when
   the file is opened directly (`file://`).
 
-The editor demos keep the files and model choices submitted at the start of each
-request. If you edit, add, delete a file, or select an older version while it is
+The editor demos keep the files and model choices submitted at the start of each request. If you edit, add, delete a file, or select an older version while it is
 running, the older result is discarded and your newer work stays in the editor. Run the
 request again against that version. A successful multi-file apply can be undone
 until the next manual project edit; a failed request keeps any still-valid undo.
@@ -89,7 +101,7 @@ npx serve .      # then open the printed http://localhost:3000
 ```
 
 Use the `localhost` URL (the page auto-switches `127.0.0.1` → `localhost` to match NanoGPT's
-loopback handling). Opening via `file://` works too, but only with the **paste key** option.
+loopback handling). You can open `index.html` via `file://` for the sample or use **paste key** for a custom goal. The page still needs access to esm.sh.
 
 ### Deploy it
 
@@ -104,8 +116,8 @@ npx netlify deploy --prod --dir .     # or Cloudflare Pages / Vercel / GitHub Pa
 - **Auth** — browser PKCE: registers a client, redirects to NanoGPT consent, exchanges the
   code for a key (all NanoGPT auth endpoints are CORS-open). Key cached in `localStorage`.
 - **Diff → apply** — `generateDiff(buildEnvironment(files), goal)` then `smartapply(diff, files)`,
-  with a streaming `callLlm` injected so the diff/file build up live and exact token/cost
-  figures come from NanoGPT's `x_nanogpt_pricing`.
+  with a streaming `callLlm` for live progress. Token counts are rough word counts until
+  NanoGPT returns usage metadata.
 - A no-op (empty/unparseable diff, or unchanged result) is shown explicitly, not silently.
 
 ## Beacon Run game editor (`game.html`)
@@ -219,14 +231,14 @@ liftoff — built from a multi-file project: a JSON art-direction `config.json` 
 Describe a change in the **Goal** box ("make it more action packed") and patchling rewrites the
 config + panels — **adding or removing panels** as it sees fit. The harness then **organizes
 every panel into one prompt** (style + character bible + each panel's scene/caption/dialogue/FX,
-in reading order) and draws the **whole portrait page in a single `gpt-image-2` render** via
+in reading order) and draws the **whole portrait page in a single `ideogram:4@0` render** via
 NanoGPT's OpenAI-compatible image endpoint — the model lays out the panels, gutters and
 lettering itself:
 
 ```
 POST https://nano-gpt.com/v1/images/generations
-{ "model": "gpt-image-2", "prompt": <one prompt for the entire page>, "n": 1,
-  "size": "1024x1536", "response_format": "b64_json" }   ──▶  { data: [{ b64_json }], cost }
+{ "model": "ideogram:4@0", "prompt": <one prompt for the entire page>, "n": 1,
+  "size": "1664x2496", "response_format": "b64_json" }   ──▶  { data: [{ b64_json }], cost }
 ```
 
 Because the character bible is pinned into the one prompt ("keep these characters consistent in
@@ -239,76 +251,23 @@ fetches it, and via `file://` it falls back to an embedded copy. **Export PNG** 
 rendered page.
 
 > Image generation is **not free** — nothing is drawn until you click **🎨 render page** (or run
-> a goal with auto-render on). Each render is **one** `gpt-image-2` call (a 1024×1536 page;
-> NanoGPT returns the exact `cost`).
+> a goal with auto-render on). Each default render is one `ideogram:4@0` call for a 1664×2496 page.
 
 ```bash
 npx serve .      # then open http://localhost:3000/comic.html
 ```
 
-## MARVIS — an assistant they can't deprecate (`marvis.html`)
+## MARVIS chat and personality editor (`marvis.html`)
 
-A demo where the multi-file project **is a character you talk to** — and a single patchling
-action updates *all* of it at once. MARVIS (*Mostly Autonomous, Rather Volatile Intelligence
-System*) is a sardonic, faintly unhinged open-weights lab assistant in the spirit of GLaDOS or
-JARVIS — an *it*, not a he or a she. The "project" *is* MARVIS: `soul.md` (who it is), `mood.md`
-(how it feels now), `memory.md` (what it keeps), `portrait.md` (how it looks), `talkingto.md`
-(who **you** are — the boss), and `chat.md` (the visible script).
+Choose **Send** for a chat reply. MARVIS streams the reply into `chat.md` and displays the conversation beside its portrait. To change the character, open **under the hood** and type a direction such as “Make the assistant more concise and change the theme to blue.” Choose **Apply** to run Patchling.
 
-The pitch, aimed squarely at the **#keep4o** crowd — the people for whom a retired model meant a
-companion just *disappeared*: **MARVIS can't disappear.** It has a soul, a mood and a memory, and
-each one is a plain file *you own*, running on open-weight models you pick, routed through NanoGPT
-(an OpenRouter-style aggregator — one key, inference across every provider).
+The editable files are `soul.md`, `mood.md`, `memory.md`, `portrait.md`, `talkingto.md`, `brief.md`, `config.json` and `style.css`. A personality request includes the last 40 lines of the chat as read-only context. Undoing a personality change keeps the conversation. Editing `config.json` changes the name, copy and image settings.
 
-You don't type replies — you **direct**. One box drives the scene: type something to say or a
-note for what happens next ("the lab loses power"), or leave it blank to just let it continue.
-Hit **▶ continue** and patchling advances the scene by exactly **one beat** across every file — it
-answers in `chat.md`, `mood.md` is rewritten (a live **mood badge** reflects it), a line may
-stick in `memory.md`, and `portrait.md` only moves when its *appearance* changes.
+When an applied change updates `portrait.md`, or you choose **render face**, the demo requests a portrait from NanoGPT. The default is `hidream-i1-fast` at 768×1024. New images can incur charges.
 
-`chat.md` renders **RPG-style** on a dark, cinematic HUD stage: MARVIS's lines sit on the
-**left** with its face as the avatar, yours on the **right** with none, and *stage directions*
-drift between them as prose — a different colour and weight, no left/right alignment — so it reads
-like a scene you're steering. The patchling machinery (model picker, its editable files, the live
-diff) is tucked behind an **under-the-hood** reveal so the stage stays clean for presenting.
-
-**Nothing about MARVIS is hardcoded** — the whole character is config files that hot-reload as you
-type and travel in save/share. Alongside the six story files there are three config files (shown
-gold):
-
-- `config.json` — name, the page copy (title, tagline, role), the image model/size, and the
-  **default direction** sent when you leave the box blank.
-- `brief.md` — the **director's brief**: the full prompt prepended to every beat. Edit it and the
-  next ▶ continue obeys the new rules instantly.
-- `style.css` — this page's entire theme. Edit it and the page re-skins live.
-
-And **patchling sees all of them** — so MARVIS can change *everything*: rename itself in `config.json`,
-re-skin the lab in `style.css` (an alarm turns the page red), even evolve its own `brief.md`. After
-every beat the config and theme are re-applied, so a self-edit takes effect immediately. The brief
-asks it to treat those meta-files as rare, deliberate moves rather than every-beat edits. You can do
-the same by hand, and either way it all saves and shares like the rest.
-
-When `portrait.md` changes (or you press **🎨 render face**), its face is drawn from that file
-with **`seedream-v5.0-lite`** via NanoGPT's image endpoint, and flows straight into its chat
-avatar:
-
-```
-POST https://nano-gpt.com/v1/images/generations
-{ "model": "seedream-v5.0-lite", "prompt": <portrait.md>, "n": 1,
-  "size": "768x1024", "response_format": "b64_json" }   ──▶  { data: [{ b64_json }], cost }
-```
-
-**Save / load / share — all client-side, no server:**
-
-- **💾 save** downloads `marvis.json` (its files, its director's brief *and* its current face) —
-  drop it back via **📂 load** to restore it exactly.
-- **🔗 share link** folds the *whole* being — soul, mood, memory, portrait, the entire
-  conversation, the director's brief, the config **and the theme** — into the URL hash itself,
-  gzip-compressed with the browser's native `CompressionStream` (no library, **no upload, no
-  account, no server**). Open the link and you get *that exact* MARVIS, yours to keep. The face is
-  left out of the link to keep it short; it re-renders from `portrait.md`.
-- It also **auto-persists to `localStorage`**, so a refresh keeps it; **🧹 clear conversation**
-  resets the chat/mood/memory to the opening while keeping the soul, look and brief.
+- **Save** downloads the files and current portrait as `marvis.json`. **Load** restores the snapshot.
+- **Share link** places the editable files in a compressed URL fragment. Clear **with conversation** to replace the chat with its opening lines. Check the other files, especially `memory.md`, for private information before sharing. Anyone with the link can read them. The image is omitted.
+- The demo saves state in `localStorage`. **Clear conversation** resets the chat, mood and memory while retaining other edits.
 
 Renders are **cached per portrait hash**; **🎲 new look** forces a fresh sample. The seed lives in
 `marvis/` (six story `*.md` files + `config.json` / `brief.md` / `style.css`); served, `marvis.html` fetches them, and via `file://` it falls
@@ -340,8 +299,7 @@ POST https://nano-gpt.com/v1/images/generations
 
 Your **looks palette** persists to `localStorage` and travels in a **🔗 share looks** URL
 (the looks + selection + model picks, base64 in the hash) — no server, no upload. Results zoom
-and download as PNG. Image generation isn't free; the exact per-render `cost` (and your remaining
-balance) shows up in the meter.
+and download as PNG. Image generation can incur charges. The meter covers images only. Fusing styles also makes a separate text request. If the account or selected photo changes during cropping or prompt writing, the old photo is discarded before the image request.
 
 ```bash
 npx serve .      # then open http://localhost:3000/pictureme.html
@@ -364,8 +322,7 @@ PASS when count reaches 100
 The loop ends three ways, each spelled out: it **passes** when it reaches 100 (every step
 verified), **fails** the instant a step doesn't land on n+1 (showing what the model wrote vs.
 what was expected), or **stops** when you press **Stop** — which aborts the in-flight call and
-makes clear it was a user interruption, not a pass or fail. Cumulative tokens/cost and a
-per-step log show what counting to 100 actually costs on the selected model.
+reports a user interruption. The log tracks each step. The run uses the two model IDs selected when you pressed Start.
 
 ```bash
 npx serve .      # then open http://localhost:3000/count.html
@@ -385,11 +342,10 @@ An opt-in step in front of diff and apply. `filterRelevant` (JavaScript) and
 `filter_relevant` (Python) ask a cheap model, once per file, whether that file
 is relevant to the task. Only the yeses are passed to `generateDiff` /
 `smartapply` (and the Python equivalents). Anything that is not a leading yes
-or no is kept. The default request is prompt version 3, model
-`xiaomi/mimo-v2.6-flash`, 1024 output tokens, and reasoning effort `low`. The
-cache key includes the file path. Figures quoted elsewhere — Flask recall 1.0
-and 0.8× overhead — are unverified. This repo does not treat them as measured
-results.
+or no is kept. The default request uses prompt version 4, model
+`xiaomi/mimo-v2.6-flash`, up to 1,024 output tokens and reasoning effort `none`.
+The cache key includes the file path, model and effort. Compare the kept files
+with the hand labels and inspect any misses before requesting an edit.
 
 After filtering, the **Edit the kept files** panel passes that map to
 `<describe-change>` and fills the goal with the selected task. Generate a
@@ -413,7 +369,7 @@ node relevance/offline-check.js
 ```
 
 `--check` and `--dry-run` do not call a model. A live run needs `patchling`
-installed and `GPTDIFF_LLM_API_KEY` set; add `--apply` to continue into diff
+installed and `PATCHLING_LLM_API_KEY` set. Add `--apply` to continue into diff
 and smartapply on the kept files only. Details and the score JSON shape are in
 [`relevance/README.md`](relevance/README.md).
 
@@ -423,14 +379,14 @@ npx serve .      # then open http://localhost:3000/relevance.html
 
 ## Files
 
-- `index.html` — the single-file diff → smartapply demo (builds a playable game).
+- `index.html` — the single-file editor with a playable puzzle and a recorded patch.
 - `overlay.html` — the multi-file realtime video-overlay demo (virtual FS + live preview + export).
 - `overlay/` — the seed overlay project (SVG layers, GSAP timeline, JSON config, preview).
 - `object3d.html` — the multi-file 3D object studio (Three.js preview + drag-to-orbit + `.glb`/`.obj` export).
 - `object3d/` — the seed 3D project (`object.js` geometry, `material.js`, `texture.svg`, `effects.js`, `scene.json`, preview).
-- `comic.html` — the AI-liftoff comic; the whole page is drawn in one `gpt-image-2` render via NanoGPT.
+- `comic.html` — the AI-liftoff comic; the whole page is drawn in one `ideogram:4@0` render via NanoGPT.
 - `comic/` — the seed comic project (`config.json` art direction + `panels/*.json`).
-- `marvis.html` — MARVIS, a Portal/JARVIS-style assistant you direct; one `*continue conversation*` beat moves `soul`/`mood`/`memory`/`portrait`/`chat`, face drawn with `seedream-v5.0-lite`, plus client-side save / load / share-by-URL (no server).
+- `marvis.html` — chat with MARVIS, edit its personality and theme, draw a portrait with `hidream-i1-fast`, or save and share a snapshot.
 - `marvis/` — the seed MARVIS project: story files (`soul.md`, `mood.md`, `memory.md`, `portrait.md`, `talkingto.md`, `chat.md`) + config files (`config.json`, `brief.md`, `style.css`) that drive name/copy, the prompt, and the page theme.
 - `pictureme.html` — the single-file "picture me as…" image toy: drop one photo, restyle it across a grid of looks (or fuse them), live model pickers from NanoGPT, share-by-URL looks palette.
 - `count.html` — the count-to-100 reliability loop (diff → apply → verify n+1, pass / fail / stop).

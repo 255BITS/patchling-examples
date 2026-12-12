@@ -62,7 +62,7 @@
   <button id="signout" class="link" style="display:none">sign out</button>
 </header>
 <div id="key">
-  <input id="keyinput" placeholder="sk-nano-…" />
+  <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
   <button id="keysave" class="link">save</button>
   <span class="muted">— from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
@@ -74,9 +74,9 @@
   An answer that is not a leading yes or no is kept, so a confused reply cannot drop a file the edit needs.
 </p>
 <p class="muted">
-  Defaults: model <code>xiaomi/mimo-v2.6-flash</code>, prompt version 3, 1024 output tokens, reasoning effort <code>low</code>.
+  The default model is <code>xiaomi/mimo-v2.6-flash</code>. The filter uses prompt version 4 and up to 1,024 output tokens. MiMo 2.6 Flash and Pro use <code>none</code> reasoning effort. Other models use <code>low</code>.
   The cache key includes the file path, so two files with the same text are judged separately.
-  Figures quoted elsewhere — Flask recall 1.0 and 0.8× overhead — are unverified. This page does not treat them as measured results.
+  Check the missed files against the labels before editing the filtered subset.
 </p>
 <div class="steps">
   <div class="step"><b>1 · files</b><span>The whole project, as a path → text map.</span></div>
@@ -143,7 +143,7 @@
 
 <h2>JavaScript</h2>
 <pre>import { filterRelevant, postChat } from "./relevance/filterRelevant.js";
-import "patchling/element";
+import "https://cdn.jsdelivr.net/gh/255BITS/patchling@65d2e6a9295b5573532247cad4654d1c1d5c3770/src/element.js";
 
 const filtered = await filterRelevant(files, task, {
   model: "xiaomi/mimo-v2.6-flash",
@@ -155,7 +155,7 @@ const filtered = await filterRelevant(files, task, {
 const editor = document.querySelector("describe-change");
 editor.files = filtered.relevant;
 editor.goal = task;
-editor.options = { apiKey };
+editor.options = { apiKey, model: "xiaomi/mimo-v2.6-flash" };
 editor.addEventListener("patchling-change", ({ detail }) =&gt; {
   filtered.relevant = detail.files; // approved map, or the previous map after Undo
 });</pre>
@@ -175,8 +175,9 @@ filtered = filter_relevant(
     max_output_tokens=1024,
     reasoning_effort="none",
 )
-diff = generate_diff(build_environment(filtered["relevant"]), task, api_key=api_key)
-updated = smartapply(diff, filtered["relevant"], api_key=api_key)</pre>
+options = dict(api_key=api_key, base_url=base_url, model="xiaomi/mimo-v2.6-flash")
+diff = generate_diff(build_environment(filtered["relevant"]), task, **options)
+updated = smartapply(diff, filtered["relevant"], **options)</pre>
 <p class="muted"><code>python relevance/example.py --check</code> is the same check. <code>--score run.json</code> reports precision and recall against the hand labels. The decisions JSON is what <code>--out</code> writes.</p>
 
 <h2>What “relevant” means in the labels</h2>
@@ -204,12 +205,22 @@ if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
 const getKey = () => localStorage.getItem("ngpt_key");
 const setKey = (k) => {
+  $("keyinput").value = "";
   k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key");
   if (state.task) showTask();
 };
+addEventListener("storage", (event) => {
+  if (event.key === "ngpt_key" || event.key === null) {
+    if (state.task) showTask();
+    renderAuth();
+  }
+});
 $("filtermodel").value = localStorage.getItem(FILTER_KEY) || CHEAP_MODEL;
 $("diffmodel").value = localStorage.getItem(DIFF_KEY) || CHEAP_MODEL;
-$("filtermodel").addEventListener("change", () => localStorage.setItem(FILTER_KEY, $("filtermodel").value.trim()));
+$("filtermodel").addEventListener("change", () => {
+  localStorage.setItem(FILTER_KEY, $("filtermodel").value.trim());
+  if (state.files) showFile();
+});
 $("diffmodel").addEventListener("change", () => {
   localStorage.setItem(DIFF_KEY, $("diffmodel").value.trim());
   const editor = $("editor").querySelector("describe-change");
@@ -358,7 +369,7 @@ function showFile() {
   const path = state.selected;
   $("filelabel").textContent = path;
   $("filebody").textContent = state.files[path];
-  $("prompt").textContent = buildPrompt(path, state.files[path], state.task.task);
+  $("prompt").textContent = buildPrompt(path, state.files[path], state.task.task, { model: $("filtermodel").value.trim() || CHEAP_MODEL });
 }
 
 function showTask() {
@@ -430,6 +441,7 @@ async function patchling() {
 async function runFilter() {
   const key = getKey();
   if (!key || !state.files) return;
+  const model = $("filtermodel").value.trim() || CHEAP_MODEL;
   const run = session.beginFilter();
   $("editor").textContent = "Filtering files…";
   $("run").disabled = true;
@@ -446,11 +458,10 @@ async function runFilter() {
   try {
     const lib = await patchling();
     if (!session.isCurrent(run)) return;
-    const model = $("filtermodel").value.trim() || CHEAP_MODEL;
     const result = await filterRelevant(state.files, state.task.task, {
       model,
-      reasoningEffort: model === CHEAP_MODEL ? "none" : undefined,
       callLlm: async (req) => {
+        if (!session.isCurrent(run) || getKey() !== key) throw new Error("Filter canceled.");
         const response = await postChat(req, { apiKey: key, baseUrl: lib.resolveBaseUrl() });
         if (session.isCurrent(run)) addUsage(response.usage);
         return response;

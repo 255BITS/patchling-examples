@@ -1,5 +1,6 @@
-"""Check walkthrough provider options without importing a paid inference client."""
+"""Check walkthrough provider options with no network and no inference client."""
 import importlib.util
+import os
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -12,22 +13,26 @@ spec.loader.exec_module(example)
 
 
 class DemoModelOptions(unittest.TestCase):
-    def test_walkthrough_disables_mimo_thinking_but_preserves_custom_model_options(self):
+    def test_walkthrough_preserves_custom_models_and_primary_patchling_settings(self):
+        # The published package also accepts older GPTDIFF_* variables.
         provider = SimpleNamespace(
-            resolve_api_key=lambda: "test-key",
-            resolve_base_url=lambda: "https://nano-gpt.com/api/v1/",
+            resolve_api_key=lambda value: value or "legacy-key",
+            resolve_base_url=lambda value: value or "https://legacy.test",
         )
-        for model in [example.CHEAP_MODEL, "my/custom-model"]:
-            with self.subTest(model=model), patch.dict("sys.modules", {"patchling": provider}), patch.object(
-                example, "filter_relevant", return_value={"relevant": {}, "decisions": []}
-            ) as classifier:
-                example.live_filter({"a.py": "a = 1"}, "edit a", model)
-                options = classifier.call_args.kwargs
+        env = {"PATCHLING_LLM_API_KEY": "test-key", "PATCHLING_LLM_BASE_URL": "https://example.test/v1/"}
+        reply = {"choices": [{"message": {"content": "yes"}}]}
+        for model, effort in [(example.CHEAP_MODEL, "none"), ("xiaomi/mimo-v2.6-pro", "none"), ("my/custom-model", "low")]:
+            with self.subTest(model=model), patch.dict("sys.modules", {"patchling": provider}), patch.dict(
+                os.environ, env, clear=True
+            ), patch.object(example, "post_chat", return_value=reply) as chat:
+                _, key, url, result = example.live_filter({"a.py": "a = 1"}, "edit a", model)
+                options = chat.call_args.kwargs
                 self.assertEqual(options["model"], model)
-                if model == example.CHEAP_MODEL:
-                    self.assertEqual(options["reasoning_effort"], "none")
-                else:
-                    self.assertNotIn("reasoning_effort", options)
+                self.assertEqual(options["reasoning_effort"], effort)
+                self.assertEqual((key, url), ("test-key", "https://example.test/v1/"))
+                self.assertEqual(options["api_key"], key)
+                self.assertEqual(options["base_url"], url)
+                self.assertEqual(result["relevant"], {"a.py": "a = 1"})
 
 
 if __name__ == "__main__":

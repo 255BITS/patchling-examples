@@ -1,7 +1,7 @@
 /**
  * Opt-in relevance filter for patchling (JavaScript).
  *
- * Prompt version 3. One decision per file path. The cache key is a sha256 of
+ * Prompt version 4. One decision per file path. The cache key is a sha256 of
  * length-prefixed fields: prompt version, model, output-token limit, the
  * effort actually sent, task, file path, mode, preview note, and the exact
  * body sent. Two paths are never collapsed into one call. A full body and the
@@ -18,7 +18,7 @@
  * postChat, which puts max_tokens and reasoning_effort on the chat body.
  */
 
-export const FILTER_PROMPT_VERSION = 3;
+export const FILTER_PROMPT_VERSION = 4;
 
 /** Cheap default for the yes/no call. */
 export const DEFAULT_FILTER_MODEL = "xiaomi/mimo-v2.6-flash";
@@ -30,7 +30,7 @@ export const DEFAULT_FILTER_CONCURRENCY = 8;
 export const DEFAULT_FILTER_MAX_BYTES = 200_000;
 export const DEFAULT_FILTER_MAX_TOKENS = 12_000;
 export const DEFAULT_FILTER_MAX_OUTPUT_TOKENS = 1024;
-export const DEFAULT_FILTER_REASONING_EFFORT = "low";
+export const DEFAULT_FILTER_REASONING_EFFORT = "none";
 export const DEFAULT_FILTER_RETRIES = 2;
 export const DEFAULT_FILTER_RETRY_BASE_MS = 200;
 export const BINARY_PROBE_BYTES = 8192;
@@ -78,7 +78,16 @@ export const PROMPT_INSTRUCTIONS = [
   'Reply with a single line that starts with exactly "yes" or exactly "no", followed by a short reason.',
   'Answer "yes" when the file is likely to need changes or is required context.',
   'Answer "no" when it is unrelated. Do not write a diff.',
-].join("\n");
+].join(" ");
+
+function resolveEffort(model, effort) {
+  if (effort === undefined) {
+    return model === DEFAULT_FILTER_MODEL || model === "xiaomi/mimo-v2.6-pro"
+      ? DEFAULT_FILTER_REASONING_EFFORT : "low";
+  }
+  if (effort !== null && typeof effort !== "string") throw new TypeError("reasoningEffort must be a string or null");
+  return effort || "";
+}
 
 const ANSWER_PREFIX = /^(?:answer|decision)\s*[:\-]\s*/i;
 const FENCE_LINE = /^```[a-zA-Z0-9_-]*\s*$/;
@@ -310,14 +319,12 @@ async function sha256Hex(data) {
 
 /**
  * Classification inputs, in contract order. `content` is the exact body sent.
- * `reasoningEffort` is the effort actually sent: "low", or "" when omitted.
+ * `reasoningEffort` is the effort actually sent. Use null to omit the parameter.
  * @param {object} fields
  * @returns {string[]}
  */
 export function cacheKeyFields(fields) {
-  const effort = fields.reasoningEffort == null || fields.reasoningEffort === ""
-    ? ""
-    : String(fields.reasoningEffort);
+  const effort = resolveEffort(fields.model, fields.reasoningEffort);
   return [
     String(fields.promptVersion ?? FILTER_PROMPT_VERSION),
     String(fields.model ?? ""),
@@ -438,8 +445,25 @@ function previewBody(content, limits = {}) {
   );
 }
 
+function previewNote(text, body) {
+  if (text === body) return "";
+  return "Note: this file was truncated to fit the relevance check " +
+    `(${new TextEncoder().encode(text).length} bytes, ${countTokens(text)} tokens). Judge from the portion shown.`;
+}
+
+function messagesFor(model, path, body, task, note) {
+  const parts = [`Task:\n${task}`, `File path:\n${path}`];
+  if (note) parts.push(note);
+  parts.push(`File contents:\n${body}`, "Is this file relevant to the task? yes/no");
+  const repeat = /^(?:google\/|models\/)?gemini(?:-|$)/.test(model);
+  return [
+    { role: "system", content: PROMPT_INSTRUCTIONS },
+    { role: "user", content: (repeat ? PROMPT_INSTRUCTIONS + "\n" : "") + parts.join("\n\n") },
+  ];
+}
+
 /**
- * Prompt the model sees. Identical text in filter_relevant.py.
+ * Display both messages in the order sent. Identical text in filter_relevant.py.
  * @param {string} path
  * @param {string} content
  * @param {string} task
@@ -447,8 +471,9 @@ function previewBody(content, limits = {}) {
  * @returns {string}
  */
 export function buildPrompt(path, content, task, limits) {
-  const body = previewBody(content, limits || {});
-  return `${PROMPT_INSTRUCTIONS}\n\nTask:\n${task}\n\nFile path:\n${path}\n\nFile contents:\n${body}`;
+  const text = String(content ?? "");
+  const body = previewBody(text, limits || {});
+  return messagesFor(limits?.model, path, body, task, previewNote(text, body)).map(m => m.content).join("\n\n");
 }
 
 /**
@@ -669,7 +694,7 @@ export async function filterRelevant(files, task, opts = {}) {
   const model = opts.model || DEFAULT_FILTER_MODEL;
   const temperature = opts.temperature ?? 0;
   const maxOutputTokens = opts.maxOutputTokens === undefined ? DEFAULT_FILTER_MAX_OUTPUT_TOKENS : opts.maxOutputTokens;
-  const reasoningEffort = opts.reasoningEffort === undefined ? DEFAULT_FILTER_REASONING_EFFORT : opts.reasoningEffort;
+  const reasoningEffort = resolveEffort(model, opts.reasoningEffort);
   const concurrency = opts.concurrency ?? DEFAULT_FILTER_CONCURRENCY;
   const retries = opts.retries === undefined ? DEFAULT_FILTER_RETRIES : opts.retries;
   const retryBaseMs = opts.retryBaseMs === undefined ? DEFAULT_FILTER_RETRY_BASE_MS : opts.retryBaseMs;
@@ -754,7 +779,7 @@ export async function filterRelevant(files, task, opts = {}) {
       return finish(decisionRow(path, { decision: "yes", answer: "", skippedReason: "oversize" }));
     }
     const mode = truncated ? "truncated" : "full";
-    const note = "";
+    const note = previewNote(text, body);
     const requestedEffort = reasoningEffort ? String(reasoningEffort) : "";
     const keyFor = (effort) => makeCacheKey({
       promptVersion: FILTER_PROMPT_VERSION,
@@ -773,13 +798,12 @@ export async function filterRelevant(files, task, opts = {}) {
     if (hit) {
       return finish(decisionRow(path, { decision: hit.decision, answer: hit.answer || "", cached: true }));
     }
-    const prompt = buildPrompt(path, body, task, { maxBytes: null, maxTokens: null });
     const request = {
       model,
       temperature,
       maxTokens: maxOutputTokens,
       reasoningEffort: requestedEffort || null,
-      messages: [{ role: "user", content: prompt }],
+      messages: messagesFor(model, path, body, task, note),
     };
     let answer = "";
     let effortSent = requestedEffort;

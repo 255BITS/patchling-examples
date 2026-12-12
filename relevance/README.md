@@ -13,9 +13,9 @@ Defaults, identical in both languages:
 | | |
 | --- | --- |
 | model | `xiaomi/mimo-v2.6-flash` |
-| prompt | version 3 (path, task, and content) |
+| prompt | version 4 (system instructions and a user message with path, task and content) |
 | output tokens | 1024 |
-| reasoning effort | `low` (if a 4xx names the parameter, one retry without it) |
+| reasoning effort | `none` for MiMo 2.6 Flash and Pro, `low` for other IDs |
 | concurrency | 8 |
 | max bytes | 200000, cut on a code-point boundary |
 | input tokens | 12000, counted as ceil(Unicode code points / 4) |
@@ -23,13 +23,13 @@ Defaults, identical in both languages:
 
 The cache key is a sha256 of length-prefixed UTF-8 fields, in order: prompt
 version, model, output-token limit, the reasoning effort actually sent
-(`low`, or empty when that parameter was omitted), task, **file path**, mode
+(`none`, `low`, another explicit value, or empty when that parameter was omitted), task, **file path**, mode
 (`full`, `truncated`, or `binary`), the preview note, and the exact body sent.
 Each field is `<utf-8 byte length>:<bytes>` and a newline. A full file whose
 text is `abc` does not share a key with a longer file truncated to `abc`.
 Two paths never share a decision, even when the bytes match and the cache is
 off. A rejected `reasoning_effort` is stored under the empty-effort key;
-later lookups try `low` first, then empty. A cache read failure is a miss.
+later lookups try the requested effort first, then empty. A cache read failure is a miss.
 A cache write failure is logged. Neither aborts the run. A missing or
 non-JSON model envelope fails open and is not cached. Valid UTF-8 bytes are
 decoded to text before the call, and that text is what the result maps
@@ -39,18 +39,21 @@ Any other invalid UTF-8, including a non-empty buffer that decodes to
 nothing, is binary: the model is not called, and an include policy forwards
 the original bytes. An ignored path is excluded before that decode.
 
-Figures quoted elsewhere — Flask recall 1.0 and 0.8× overhead — are
-**unverified**. This repo does not re-run that pass and does not treat those
-numbers as measured results.
+The examples use the same [v4 parity cases](fixtures/parity/relevance.json) as the Python and JavaScript source trees. Explicit effort values take precedence. Use `null` in JavaScript or `None` in Python to omit the parameter. If a model rejects the parameter with a 4xx error naming it, the filter retries once without it.
 
-The other demos in this repo do not use the filter. It is a separate call
-you make yourself:
+## Use the filter
+
+Run the snippets from `relevance/` with `files`, `task` and credentials supplied by your application.
 
 ```javascript
+import { buildEnvironment, generateDiff, smartapply } from "patchling";
+import { filterRelevant, postChat } from "./filterRelevant.js";
+
+const opts = { apiKey, baseUrl, model: "xiaomi/mimo-v2.6-flash" };
 const filtered = await filterRelevant(files, task, {
   model: "xiaomi/mimo-v2.6-flash",
   maxOutputTokens: 1024,
-  reasoningEffort: "low",
+  reasoningEffort: "none",
   callLlm: (req) => postChat(req, { apiKey, baseUrl }),
 });
 const diff = await generateDiff(buildEnvironment(filtered.relevant), task, opts);
@@ -58,6 +61,10 @@ const updated = await smartapply(diff, filtered.relevant, opts);
 ```
 
 ```python
+from patchling import build_environment, generate_diff, smartapply
+from filter_relevant import filter_relevant, post_chat
+
+options = dict(api_key=api_key, base_url=base_url, model="xiaomi/mimo-v2.6-flash")
 filtered = filter_relevant(
     files,
     task,
@@ -66,15 +73,15 @@ filtered = filter_relevant(
     base_url=base_url,
     model="xiaomi/mimo-v2.6-flash",
     max_output_tokens=1024,
-    reasoning_effort="low",
+    reasoning_effort="none",
 )
-diff = generate_diff(build_environment(filtered["relevant"]), task, api_key=api_key)
-updated = smartapply(diff, filtered["relevant"], api_key=api_key)
+diff = generate_diff(build_environment(filtered["relevant"]), task, **options)
+updated = smartapply(diff, filtered["relevant"], **options)
 ```
 
 `filterRelevant` lives in `filterRelevant.js`. `filter_relevant` lives in
 `filter_relevant.py`. Both take the LLM client as an argument
-(`patchling`'s `callLlm` / `call_llm`) so the yes/no loop can be tested
+(`postChat` / `post_chat` here) so the yes/no loop can be tested
 without a network call.
 
 ## Sample projects
@@ -114,7 +121,7 @@ is relevant.
 ## Run
 
 From the repo root. `--check` and `--dry-run` need no key and no `patchling`
-install. A live run needs `patchling` and `GPTDIFF_LLM_API_KEY`.
+install. A live run needs `patchling` and `PATCHLING_LLM_API_KEY`. Set `PATCHLING_LLM_BASE_URL` to use a different OpenAI-compatible endpoint. The scripts also support the legacy `GPTDIFF_` names through the installed package. The same credentials are used for filtering, generation and repair.
 
 ```bash
 node relevance/example.js --check
