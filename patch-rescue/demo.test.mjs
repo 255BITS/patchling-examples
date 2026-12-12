@@ -111,12 +111,20 @@ test('no-op and deletion have distinct outcomes', async () => {
   assert.equal(deleted.smart.status, 'Deleted file');
 });
 
-test('G04 pointer drift surfaces the first wrong identifier returned by 0.3.3', async () => {
+test('G04 preserves the explicit pointer rename locally and leaves context lines alone', async () => {
   const sample = sampleById('llm-patch-225d7d56-qwen2-5-coder-7b');
-  const result = await comparePatch(sample.original, sample.patch);
+  const result = await comparePatch(sample.original, sample.patch, { apiKey: 'fixture', fetchImpl: assert.fail });
   assert.equal(result.applied.status, 'Could not apply');
   assert.equal(result.smart.status, 'Applied');
-  assert.equal(expectedDifference(result.smart.output, sample.expected),
+  assert.equal(result.smart.output, sample.expected);
+  assert.equal(result.meter.calls, 0);
+  assert.equal(expectedDifference(result.smart.output, sample.expected), '');
+});
+
+test('the comparison reports the first differing line for a wrong identifier', () => {
+  const sample = sampleById('llm-patch-225d7d56-qwen2-5-coder-7b');
+  const wrong = sample.expected.replace('**input_ptr = &expression;', '**input = &expression;');
+  assert.equal(expectedDifference(wrong, sample.expected),
     'Line 72 expected "    const char **input_ptr = &expression;" and got "    const char **input = &expression;".');
 });
 
