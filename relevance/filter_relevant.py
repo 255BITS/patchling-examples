@@ -588,11 +588,13 @@ def _message_text(response: Any) -> str:
     if not choices or not isinstance(choices, (list, tuple)):
         raise ValueError("missing choices")
     reason = field(choices[0], "finish_reason")
-    if reason in ("length", "content_filter"):
+    if reason in ("length", "max_tokens", "content_filter", "refusal", "error", "cancelled", "canceled", "tool_calls", "function_call"):
         raise ValueError(f"Incomplete completion: {reason}")
     message = field(choices[0], "message")
     if message is None:
         raise ValueError("missing message")
+    if field(message, "tool_calls") or field(message, "function_call") or field(message, "refusal"):
+        raise ValueError("Tool call or refusal in a text response.")
     content = field(message, "content")
     if not isinstance(content, str):
         raise ValueError("missing content")

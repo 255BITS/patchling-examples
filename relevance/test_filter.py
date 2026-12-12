@@ -685,7 +685,29 @@ class FilterTests(unittest.TestCase):
 
 class CorpusTests(unittest.TestCase):
     def test_corpus_matches_projects(self):
-        self.assertEqual(validate_corpus(load_corpus()), [])
+        corpus = load_corpus()
+        self.assertEqual(validate_corpus(corpus), [])
+        errors = validate_corpus(corpus, lambda _: [*corpus["projects"][0]["files"], "notes.json"])
+        self.assertRegex(errors[0], r"notes\.json.*scratch copy")
+
+    def test_protect_manifest_and_links_before_providers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "original").write_text("keep")
+            (root / "link").hardlink_to(root / "original")
+            paths = [HERE / "corpus.json", root / "link", root / "original/nested"]
+            if sys.platform != "win32":
+                (root / "broken").symlink_to(root / "absent")
+                paths.append(root / "broken")
+            for path in paths:
+                result = subprocess.run(
+                    [sys.executable, str(HERE / "example.py"), "--project", "shelf",
+                     "--task", "paginate-books", "--out", str(path)],
+                    capture_output=True, text=True, env={},
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--out", result.stderr)
+                self.assertEqual(result.stdout, "")
 
     def test_twin_files_share_bytes_and_one_label(self):
         corpus = load_corpus()
@@ -696,6 +718,13 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(left, right)
         self.assertEqual(task["relevant"], ["src/notes/note.js"])
         self.assertNotIn("src/lib/note.js", task["relevant"])
+        result = subprocess.run(
+            [sys.executable, str(HERE / "example.py"), "--project", "shelf", "--task", task["id"], "--apply"],
+            cwd=REPO, text=True, capture_output=True, env={},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertRegex(result.stderr, "Filter only.*Remove --apply")
+        self.assertNotRegex(result.stderr, "pip install|PATCHLING_LLM_API_KEY")
 
     def test_score_run(self):
         grades = score_run(
@@ -712,6 +741,24 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(grades[0]["tp"], 1)
         self.assertEqual(grades[0]["fp"], 1)
         self.assertEqual(grades[0]["fn"], 0)
+
+    def test_reject_invalid_scores(self):
+        decision = {"path": "src/routes/books.js", "relevant": True}
+        for rows in [[decision, decision], [dict(decision, relevant="no")], [dict(decision, path="missing")]]:
+            with self.assertRaises(ValueError):
+                score_run({"project": "shelf", "task": "paginate-books", "decisions": rows})
+        with self.assertRaises(ValueError):
+            score_run([])
+
+    def test_reject_conflicting_modes_before_any_call(self):
+        for flags in [["--check"], ["--dry-run", "--apply"], ["--out", str(HERE / "projects/shelf/test.json")]]:
+            result = subprocess.run(
+                [sys.executable, str(HERE / "example.py"), "--project", "shelf", "--task", "paginate-books", *flags],
+                capture_output=True, text=True, env={},
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertNotIn("PATCHLING_LLM_API_KEY", result.stderr)
+            self.assertEqual(result.stdout, "")
 
     def test_example_check_and_dry_run(self):
         check = subprocess.run([sys.executable, str(HERE / "example.py"), "--check"], capture_output=True, text=True)
