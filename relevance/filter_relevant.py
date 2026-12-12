@@ -1,6 +1,6 @@
 """Opt-in relevance filter for patchling (Python).
 
-Prompt version 3. One decision per file path. The cache key is a sha256 of
+Prompt version 4. One decision per file path. The cache key is a sha256 of
 length-prefixed fields: prompt version, model, output-token limit, the effort
 actually sent, task, file path, mode, preview note, and the exact body sent.
 Each field is ``<utf-8 byte length>:<bytes>`` and a newline. Two paths are
@@ -33,7 +33,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
-FILTER_PROMPT_VERSION = 3
+FILTER_PROMPT_VERSION = 4
 PROMPT_VERSION = FILTER_PROMPT_VERSION
 
 DEFAULT_FILTER_MODEL = "xiaomi/mimo-v2.6-flash"
@@ -43,7 +43,8 @@ DEFAULT_FILTER_CONCURRENCY = 8
 DEFAULT_FILTER_MAX_BYTES = 200_000
 DEFAULT_FILTER_MAX_TOKENS = 12_000
 DEFAULT_FILTER_MAX_OUTPUT_TOKENS = 1024
-DEFAULT_FILTER_REASONING_EFFORT = "low"
+DEFAULT_FILTER_REASONING_EFFORT = "none"
+_AUTO_EFFORT = object()
 DEFAULT_FILTER_RETRIES = 2
 DEFAULT_FILTER_RETRY_BASE_MS = 200
 BINARY_PROBE_BYTES = 8192
@@ -82,7 +83,7 @@ DEFAULT_IGNORE_PATTERNS = (
     "**/*.generated.*",
 )
 
-PROMPT_INSTRUCTIONS = "\n".join([
+PROMPT_INSTRUCTIONS = " ".join([
     "You are a relevance filter for a code-editing task.",
     "Decide whether the given file must be read or edited to accomplish the task, or is necessary context for that edit.",
     'Reply with a single line that starts with exactly "yes" or exactly "no", followed by a short reason.',
@@ -276,6 +277,16 @@ def _resolve_ignore(ignore: Any) -> list[str]:
     raise TypeError("ignore must be true, false, None, or a list of patterns")
 
 
+def _resolve_effort(model: str, effort: object) -> str | None:
+    if effort is _AUTO_EFFORT:
+        if model in (DEFAULT_FILTER_MODEL, "xiaomi/mimo-v2.6-pro"):
+            return DEFAULT_FILTER_REASONING_EFFORT
+        return "low"
+    if effort is not None and not isinstance(effort, str):
+        raise TypeError("reasoning_effort must be a string or None")
+    return effort or None
+
+
 def cache_key_fields(
     *,
     model: str,
@@ -283,13 +294,13 @@ def cache_key_fields(
     path: str,
     content: str,
     max_output_tokens: int = DEFAULT_FILTER_MAX_OUTPUT_TOKENS,
-    reasoning_effort: str | None = DEFAULT_FILTER_REASONING_EFFORT,
+    reasoning_effort=_AUTO_EFFORT,
     prompt_version: int = FILTER_PROMPT_VERSION,
     mode: str = "full",
     note: str | None = "",
 ) -> list[str]:
     """Classification inputs, in contract order. ``content`` is the exact body sent."""
-    effort = "" if reasoning_effort is None or reasoning_effort == "" else str(reasoning_effort)
+    effort = _resolve_effort(model, reasoning_effort) or ""
     return [
         str(prompt_version),
         str(model),
@@ -321,7 +332,7 @@ def make_cache_key(
     path: str,
     content: str,
     max_output_tokens: int = DEFAULT_FILTER_MAX_OUTPUT_TOKENS,
-    reasoning_effort: str | None = DEFAULT_FILTER_REASONING_EFFORT,
+    reasoning_effort=_AUTO_EFFORT,
     prompt_version: int = FILTER_PROMPT_VERSION,
     mode: str = "full",
     note: str | None = "",
@@ -388,6 +399,27 @@ def _preview_body(content: str, max_bytes: int | None, max_tokens: int | None) -
     return truncate_text(content, max_bytes, max_tokens)
 
 
+def _preview_note(text: str, body: str) -> str:
+    if text == body:
+        return ""
+    return (
+        "Note: this file was truncated to fit the relevance check "
+        f"({len(text.encode('utf-8'))} bytes, {count_tokens(text)} tokens). Judge from the portion shown."
+    )
+
+
+def _messages_for(model: str, path: str, body: str, task: str, note: str) -> list[dict[str, str]]:
+    parts = [f"Task:\n{task}", f"File path:\n{path}"]
+    if note:
+        parts.append(note)
+    parts.extend([f"File contents:\n{body}", "Is this file relevant to the task? yes/no"])
+    repeat = re.match(r"^(?:google/|models/)?gemini(?:-|$)", model)
+    return [
+        {"role": "system", "content": PROMPT_INSTRUCTIONS},
+        {"role": "user", "content": (PROMPT_INSTRUCTIONS + "\n" if repeat else "") + "\n\n".join(parts)},
+    ]
+
+
 def build_prompt(
     path: str,
     content: str,
@@ -395,10 +427,13 @@ def build_prompt(
     *,
     max_bytes: int | None = DEFAULT_FILTER_MAX_BYTES,
     max_tokens: int | None = DEFAULT_FILTER_MAX_TOKENS,
+    model: str = DEFAULT_FILTER_MODEL,
 ) -> str:
-    """Prompt the model sees. Identical text in filterRelevant.js."""
-    body = _preview_body("" if content is None else str(content), max_bytes, max_tokens)
-    return f"{PROMPT_INSTRUCTIONS}\n\nTask:\n{task}\n\nFile path:\n{path}\n\nFile contents:\n{body}"
+    """Display both messages in the order sent. Identical text in filterRelevant.js."""
+    text = "" if content is None else str(content)
+    body = _preview_body(text, max_bytes, max_tokens)
+    messages = _messages_for(model, path, body, task, _preview_note(text, body))
+    return "\n\n".join(m["content"] for m in messages)
 
 
 def _strip_think(text: str) -> str:
@@ -602,7 +637,7 @@ def filter_relevant(
     base_url: str | None = None,
     temperature: float = 0,
     max_output_tokens: int | None = DEFAULT_FILTER_MAX_OUTPUT_TOKENS,
-    reasoning_effort: str | None = DEFAULT_FILTER_REASONING_EFFORT,
+    reasoning_effort=_AUTO_EFFORT,
     concurrency: int = DEFAULT_FILTER_CONCURRENCY,
     max_bytes: int | None = DEFAULT_FILTER_MAX_BYTES,
     max_tokens: int | None = DEFAULT_FILTER_MAX_TOKENS,
@@ -627,6 +662,7 @@ def filter_relevant(
     if not task or not str(task).strip():
         raise ValueError("filter_relevant requires a task string")
 
+    reasoning_effort = _resolve_effort(model, reasoning_effort)
     store = _resolve_cache(cache)
     patterns = _resolve_ignore(ignore)
     pause = sleep or _default_sleep
@@ -711,7 +747,7 @@ def filter_relevant(
         if truncated and on_oversize == "include":
             return finish(_decision_row(path, decision="yes", skipped_reason="oversize"))
         mode = "truncated" if truncated else "full"
-        note = ""
+        note = _preview_note(text, body)
         requested_effort = str(reasoning_effort) if reasoning_effort else ""
 
         def key_for(effort: str) -> str:
@@ -733,8 +769,7 @@ def filter_relevant(
             hit = cache_get(key_for(""))
         if hit:
             return finish(_decision_row(path, decision=hit["decision"], answer=hit.get("answer") or "", cached=True))
-        prompt = build_prompt(path, body, task, max_bytes=None, max_tokens=None)
-        messages = [{"role": "user", "content": prompt}]
+        messages = _messages_for(model, path, body, task, note)
         try:
             response, effort_sent = ask(messages)
             answer = _message_text(response).strip()

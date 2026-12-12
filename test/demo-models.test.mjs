@@ -45,10 +45,10 @@ for (const page of pages) {
     let body;
     const parser = html.match(/async function readCompletionStream\([^]*?\n\}/)[0];
     const api = runInNewContext(`${parser}\n${client}\nstreamingCallLlm`, {
-      NANOGPT: 'https://nano-gpt.com', TextDecoder, performance, abort: null,
+      NANOGPT: 'https://nano-gpt.com', TextDecoder, performance, abort: null, getKey: () => 'test-key',
       $: () => ({}), words: (s) => String(s).split(/\s+/).length,
       priceOf: () => ({}), paintUsage() {}, appendText() {},
-      prog: { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0 },
+      prog: { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0, unpriced: 0 },
       fetch: async (url, init) => {
         assert.equal(url, 'https://nano-gpt.com/api/v1/chat/completions');
         body = JSON.parse(init.body);
@@ -81,11 +81,15 @@ test('MARVIS embedded and on-disk image defaults agree and use a supported resol
   const config = runInNewContext(`${declaration(html, 'IMG_MODEL_DEFAULT')}\n${declaration(html, 'IMG_SIZE_DEFAULT')}\n({ model: IMG_MODEL_DEFAULT, size: IMG_SIZE_DEFAULT })`);
   const disk = JSON.parse(read('marvis/config.json')).image;
   assert.deepEqual({ ...config }, disk);
+  assert.equal(runInNewContext(declaration(html, 'IMG_PRICE_EST') + ' IMG_PRICE_EST'), catalog.images[config.model].pricing.per_image[config.size]);
   assert.ok(catalog.images[config.model].resolutions.includes(config.size));
 });
 
 test('comic keeps its current typography model and a supported portrait size', () => {
   const html = read('comic.html');
   const config = runInNewContext(`${declaration(html, 'DEFAULT_MODEL_IMG')}\n${declaration(html, 'DEFAULT_SIZE')}\n({ model: DEFAULT_MODEL_IMG, size: DEFAULT_SIZE })`);
+  const disk = JSON.parse(read('comic/config.json'));
+  assert.deepEqual({ ...config }, { model: disk.model, size: disk.size });
+  assert.equal(runInNewContext(declaration(html, 'IMG_PRICE_EST') + ' IMG_PRICE_EST'), catalog.images[config.model].pricing.per_image[config.size]);
   assert.ok(catalog.images[config.model].resolutions.includes(config.size));
 });

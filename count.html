@@ -99,7 +99,7 @@
 </p>
 
 <div id="key">
-  <input id="keyinput" placeholder="sk-nano-…" />
+  <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
   <button id="keysave" class="link">save</button>
   <span class="dim" style="font-size:.78rem">— from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
@@ -107,9 +107,9 @@
 <div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span> <button class="link modelchange" data-target="diff">change</button></div>
 <div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span> <button class="link modelchange" data-target="apply">change</button></div>
 <div id="modelpicker">
-  <input id="modelsearch" placeholder="filter 600+ models, or type an exact id…" autocomplete="off" />
+  <input id="modelsearch" placeholder="Filter text models or type an exact ID…" autocomplete="off" />
   <div id="modellist"></div>
-  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · top = each frontier lab's latest flagship · price = $ in / $ out per 1M · Enter to use exact text</div>
+  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · presets first · price = $ in / $ out per 1M · Enter to use exact text</div>
 </div>
 
 <section class="stage">
@@ -143,14 +143,14 @@
 </footer>
 
 <script type="module">
-import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply, setEnv }
+import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply }
   from "https://esm.sh/patchling@0.3.2";
 
 const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL; // smartapply default (fast, mechanical)
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
-  const saved = localStorage.getItem(key);
+  const saved = localStorage.getItem(key)?.trim();
   return saved && saved !== "xiaomi/mimo-v2.5-pro-ultraspeed" ? saved : fallback;
 };
 const NANOGPT = "https://nano-gpt.com";
@@ -169,8 +169,10 @@ if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
 // ---------- key storage ----------
 const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); if (k) setEnv("GPTDIFF_LLM_API_KEY", k); invalidateModels(); };
-if (getKey()) setEnv("GPTDIFF_LLM_API_KEY", getKey());
+const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); $("keyinput").value = ""; invalidateModels(); };
+addEventListener("storage", (event) => {
+  if (event.key === "ngpt_key" || event.key === null) { invalidateModels(); renderAuth(); }
+});
 
 // ---------- browser OAuth PKCE (token + register are CORS-open) ----------
 const REDIRECT_URI = location.origin + location.pathname;
@@ -233,7 +235,7 @@ function renderAuth() {
 $("signin").addEventListener("click", (e) => { e.preventDefault(); signIn().catch((err) => $("status").textContent = "sign-in error: " + err.message); });
 $("pastebtn").addEventListener("click", () => { $("key").style.display = "block"; $("keyinput").focus(); });
 $("keysave").addEventListener("click", () => { const k = $("keyinput").value.trim(); if (k) { setKey(k); $("key").style.display = "none"; renderAuth(); } });
-$("signout").addEventListener("click", () => { setKey(null); renderAuth(); });
+$("signout").addEventListener("click", () => { $("stop").click(); setKey(null); renderAuth(); });
 
 // ---------- model selection ----------
 let allModels = null;     // [{ id, prompt, completion, owned_by, created }]  prices = USD per 1M
@@ -282,9 +284,11 @@ function setModel(id, target) {
 
 function renderModelRow(target) {
   const id = selectedFor(target);
-  const m = priceOf(id) || { id };
+  const listed = priceOf(id);
+  const m = listed || { id };
   $(`modelname-${target}`).textContent = id;
-  $(`modelprice-${target}`).textContent = m.prompt != null ? `(${px(m.prompt)} / ${px(m.completion)} per 1M)` : "";
+  $(`modelprice-${target}`).textContent = modelsLoaded && !listed ? "Unlisted ID · check before running"
+    : m.prompt != null ? `(${px(m.prompt)} / ${px(m.completion)} per 1M)` : "";
   $(`modeltags-${target}`).replaceChildren(...tagEls(m));
 }
 
@@ -302,12 +306,29 @@ async function loadModels() {
       if (!response.ok) throw new Error("Model catalog request failed");
       const data = (await response.json()).data;
       if (!Array.isArray(data)) throw new Error("Invalid model catalog");
-      next = data.filter((m) => m && typeof m.id === "string" && m.id.trim()).map((m) => ({
-        id: m.id, owned_by: m.owned_by, prompt: m.pricing?.prompt, completion: m.pricing?.completion, created: m.created,
-      }));
+      const seen = new Set();
+      next = [];
+      for (const model of data) {
+        const id = typeof model?.id === "string" && model.id.trim();
+        if (!id || seen.has(id) || model.available === false) continue;
+        const { input_modalities, output_modalities } = model.architecture || {};
+        if ([input_modalities, output_modalities].some(list => list != null && (!Array.isArray(list) || !list.includes("text")))) continue;
+        seen.add(id);
+        const row = { id, owned_by: typeof model.owned_by === "string" ? model.owned_by : "", created: model.created };
+        const price = model.pricing;
+        if (price?.currency === "USD" && price.unit === "per_million_tokens" &&
+            [price.prompt, price.completion].every(n => Number.isFinite(n) && n >= 0)) {
+          row.prompt = price.prompt;
+          row.completion = price.completion;
+        }
+        next.push(row);
+      }
       if (!next.length) throw new Error("Empty model catalog");
       loaded = true;
-    } catch { next = [{ id: DEFAULT_MODEL }]; } // exact-id entry remains available; the next open retries
+    } catch {
+      // Preserve both exact choices. Never substitute a different model for a paid request.
+      next = [...new Set([...PINNED, MODEL, APPLY])].map(id => ({ id }));
+    }
     try {
       // A sign-in/out or newer request must not inherit an older account's catalog/prices.
       if (modelsRequest !== request || (getKey() || "") !== key) return allModels || [{ id: DEFAULT_MODEL }];
@@ -374,7 +395,8 @@ function renderModelList() {
     }
     $("modellist").appendChild(modelButton(m));
   }
-  $("modelcount").textContent = `${matches.length} match${matches.length === 1 ? "" : "es"}`;
+  const notice = modelsLoaded ? "" : "Catalog unavailable · saved choices and presets only · reopen to retry · ";
+  $("modelcount").textContent = notice + `${matches.length} match${matches.length === 1 ? "" : "es"}`;
 }
 
 for (const btn of document.querySelectorAll(".modelchange")) {
@@ -396,13 +418,15 @@ const fmtCost = (c) => "$" + (c || 0).toFixed(5);
 const n = (x) => (x || 0).toLocaleString();
 const words = (s) => (String(s).match(/\S+/g) || []).length; // ~tokens, counted as words
 // inDone/outDone = exact tokens from finished calls; liveIn/liveOut = in-flight word estimates.
-const prog = { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0 };
+const prog = { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0, estimated: false, unpriced: 0 };
 let abort = null; // AbortController for the in-flight LLM call (Stop aborts it)
 
 function paintUsage() {
   $("inTok").textContent = n(prog.inDone + prog.liveIn);
   $("outTok").textContent = n(prog.outDone + prog.liveOut);
-  $("cost").textContent = fmtCost(prog.cost + prog.liveCost); // committed + in-flight estimate
+  const total = prog.cost + prog.liveCost;
+  $("cost").textContent = !Number.isFinite(total) || prog.unpriced ? "Cost unavailable"
+    : (prog.estimated || prog.liveIn ? "~" : "") + fmtCost(total);
 }
 
 // Inline so each example remains a standalone file, including file:// use.
@@ -464,6 +488,7 @@ async function readCompletionStream(response, onChunk) {
 
 function streamingCallLlm(phase) {
   return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0 }) => {
+    if (!apiKey || apiKey !== getKey()) throw new Error("The signed-in account changed. Start a new request.");
     $("phase").textContent = phase;
     // Input estimate from the prompt (words ≈ tokens) — shown immediately, fixed for the call.
     const inEst = messages.reduce((s, m) => s + words(typeof m.content === "string" ? m.content : JSON.stringify(m.content)), 0);
@@ -473,7 +498,13 @@ function streamingCallLlm(phase) {
     const inPer = (Number(price.prompt) || 0) / 1e6, outPer = (Number(price.completion) || 0) / 1e6;
     let prevOut = 0, myCost = 0;
     const recost = () => { const c = inEst * inPer + prevOut * outPer; prog.liveCost += c - myCost; myCost = c; };
+    const unpriced = price.prompt == null || price.completion == null ? 1 : 0;
+    prog.unpriced += unpriced;
     prog.liveIn += inEst; recost(); paintUsage();
+    const finishEstimate = () => {
+      prog.unpriced -= unpriced;
+      prog.liveIn -= inEst; prog.liveOut -= prevOut; prog.liveCost -= myCost;
+    };
 
     const endpoint = (baseUrl || `${NANOGPT}/api/v1/`).replace(/\/+$/, "") + "/chat/completions";
     let r;
@@ -485,8 +516,8 @@ function streamingCallLlm(phase) {
         body: JSON.stringify({ model, messages, ...(maxTokens ? { max_tokens: maxTokens } : {}), temperature, stream: true }),
         signal: abort?.signal,
       });
-    } catch (e) { prog.liveIn -= inEst; prog.liveCost -= myCost; throw e; }
-    if (!r.ok) { prog.liveIn -= inEst; prog.liveCost -= myCost; throw new Error(`LLM ${r.status}: ${await r.text()}`); }
+    } catch (e) { finishEstimate(); paintUsage(); throw e; }
+    if (!r.ok) { finishEstimate(); paintUsage(); throw new Error(`LLM ${r.status}: ${await r.text()}`); }
 
     let content = "", reasoning = "", pricing = null, lastTick = 0;
     try {
@@ -503,13 +534,21 @@ function streamingCallLlm(phase) {
         }
       }));
     } catch (error) {
-      prog.liveIn -= inEst; prog.liveOut -= prevOut; prog.liveCost -= myCost; paintUsage();
+      finishEstimate(); paintUsage();
       throw error;
     }
-    prog.liveIn -= inEst; prog.liveOut -= prevOut; prog.liveCost -= myCost;
-    prog.inDone += pricing?.inputTokens ?? inEst;
-    prog.outDone += pricing?.outputTokens ?? prevOut;
-    prog.cost += pricing?.costUsd ?? pricing?.cost ?? myCost; // exact, else keep the estimate
+    finishEstimate();
+    const amount = value => {
+      if (typeof value === "string" && value.trim()) value = Number(value);
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    };
+    const input = amount(pricing?.inputTokens) ?? inEst;
+    const output = amount(pricing?.outputTokens) ?? prevOut;
+    const billed = amount(pricing?.costUsd) ?? (pricing?.paymentSource === "USD" ? amount(pricing.cost) : null);
+    prog.inDone += input;
+    prog.outDone += output;
+    if (billed == null) prog.estimated = true;
+    prog.cost += billed ?? (unpriced ? NaN : input * inPer + output * outPer);
     paintUsage(); $("live").textContent = "";
     return { choices: [{ message: { content } }] };
   };
@@ -559,20 +598,20 @@ function setVerdict(text, cls) { $("verdict").textContent = text; $("verdict").c
 
 // One step: ask patchling to add 1, apply, and verify the result is exactly prev+1.
 // Returns { ok, next, raw }. Throws only on network/abort/LLM errors.
-async function step(key) {
+async function step(key, diffModel, applyModel) {
   const before = count;
   const files = { count: String(before) };
   curPhase = ""; $("diff").textContent = "";
 
   const diff = await generateDiff(buildEnvironment(files), GOAL,
-    { apiKey: key, model: MODEL, callLlm: streamingCallLlm("Generating diff") });
+    { apiKey: key, model: diffModel, callLlm: streamingCallLlm("Generating diff") });
   renderDiff(diff);
   const parsed = parseDiffPerFile(diff);
   if (!diff.trim() || !parsed.length) return { ok: false, raw: "(model returned no diff)" };
 
   const applyLlm = streamingCallLlm("Applying diff");
   const updated = await smartapply(diff, files, {
-    apiKey: key, model: APPLY,
+    apiKey: key, model: applyModel,
     callLlmForApply: (p, o, d, m, o2) => callLlmForApply(p, o, d, m, { ...o2, callLlm: applyLlm }),
   });
 
@@ -585,9 +624,11 @@ async function step(key) {
 async function runLoop() {
   const key = getKey();
   if (!key || running) return;
+  const diffModel = MODEL, applyModel = APPLY;
   running = true; stopRequested = false; abort = new AbortController();
   count = START;
-  prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = 0; paintUsage();
+  prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
+  prog.estimated = false; paintUsage();
   $("log").innerHTML = ""; $("diff").textContent = "";
   paintCount("");
   setVerdict(`Counting… verifying each step lands on n+1.`, "");
@@ -603,7 +644,7 @@ async function runLoop() {
       if (stopRequested) break;
       $("step").textContent = i + 1;
       const before = count;
-      const r = await step(key);
+      const r = await step(key, diffModel, applyModel);
       if (stopRequested) break; // a result that arrived after Stop doesn't count
       if (!r.ok) {
         count = before; paintCount("bad");

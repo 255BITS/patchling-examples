@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { smartapply } from 'patchling';
 import { comparePatch, describeCost, expectedDifference } from './demo.mjs';
 
 const samples = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url)));
@@ -136,3 +138,21 @@ for (const id of ['llm-patch-459ad31c-qwen2-5-coder-7b', 'llm-patch-af5c7f29-qwe
     assert.equal(result.meter.calls, 0);
   });
 }
+
+test('the homepage sample uses the pinned engine locally and adds a working reset and win message', async () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const source = html.match(/<textarea id="content"[^>]*>([^]*?)<\/textarea>/)[1]
+    .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const diff = html.match(/const SAMPLE_DIFF = `([^`]+)`;/)[1];
+  const result = await smartapply(diff, { 'index.html': source }, { callLlmForApply: assert.fail });
+  assert.match(result['index.html'], /<button onclick="jump\(0\)">Reset/);
+  const script = result['index.html'].match(/<script>([^]*?)<\/script>/)[1];
+  const nodes = { '#score': {}, '#hint': {} };
+  const jump = runInNewContext(script + '\njump', { document: { querySelector: id => nodes[id] } });
+  for (const step of [3, 3, 3, 3, 5]) jump(step);
+  assert.equal(nodes['#score'].value, '17');
+  assert.equal(nodes['#hint'].textContent, 'You did it!');
+  jump(0);
+  assert.equal(nodes['#score'].value, '0');
+  assert.equal(nodes['#hint'].textContent, '');
+});

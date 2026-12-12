@@ -15,10 +15,10 @@ function picker(page, fetch) {
     if (!elements.has(id)) elements.set(id, { style: {}, replaceChildren() {} });
     return elements.get(id);
   };
-  return runInNewContext(`${block}\n${setter}\n({ loadModels, setKey, $ })`, {
+  return runInNewContext(`${block}\n${setter}\n({ loadModels, setKey, setModel, $ })`, {
     DEFAULT_MODEL: 'fallback', MODEL: 'fallback', APPLY: 'fallback', NANOGPT: 'https://nano-gpt.com',
     localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) },
-    getKey: () => storage.get('ngpt_key'), setEnv() {},
+    getKey: () => storage.get('ngpt_key'),
     $, document: { createElement: () => ({}) }, fetch,
   });
 }
@@ -55,5 +55,44 @@ for (const page of pages) {
     assert.equal((await api.loadModels())[0].id, 'new-account');
     assert.equal(requests, 2);
     api.setKey(null); await api.loadModels(); assert.equal(requests, 3);
+  });
+}
+
+for (const page of pages) {
+  test(`${page}: only available text models survive, and incompatible price units never appear as USD`, async () => {
+    const pricing = { prompt: 0.1, completion: 0.2, currency: 'USD', unit: 'per_million_tokens' };
+    const data = [
+      null, { id: '  ' }, { id: 'not-available', available: false },
+      { id: 'voice', architecture: { input_modalities: ['audio'] } },
+      { id: 'vision', architecture: { output_modalities: ['image'] } },
+      { id: 'invalid', architecture: { output_modalities: 'text' } },
+      { id: ' fallback ', owned_by: {}, pricing },
+      { id: 'fallback', pricing: { ...pricing, prompt: 882 } },
+      { id: 'uk', pricing: { ...pricing, currency: 'GBP' } },
+      { id: 'per-token', pricing: { ...pricing, unit: 'per_token' } },
+      { id: 'partial', pricing: { ...pricing, completion: null } },
+    ];
+    const api = picker(page, async () => ({ ok: true, json: async () => ({ data }) }));
+    api.setModel('my/saved-model', 'apply');
+    const models = await api.loadModels();
+    assert.deepEqual(Array.from(models, m => m.id), ['fallback', 'partial', 'per-token', 'uk']);
+    assert.equal(models[0].prompt, 0.1);
+    assert.ok(models.slice(1).every(m => m.prompt == null));
+    assert.match(api.$('modelprice-apply').textContent, /Unlisted/);
+    assert.equal(api.$('modelname-apply').textContent, 'my/saved-model');
+  });
+
+  test(`${page}: a failed catalog retains all presets and both saved choices without prices`, async () => {
+    const api = picker(page, async () => ({ ok: false }));
+    api.setModel('custom/diff', 'diff');
+    api.setModel('custom/apply', 'apply');
+    const models = await api.loadModels();
+    assert.equal(models.length, 5);
+    assert.ok(models.every(m => m.prompt == null));
+    assert.ok(models.some(m => m.id === 'custom/diff'));
+    assert.ok(models.some(m => m.id === 'custom/apply'));
+    api.$('keyinput').value = 'dummy';
+    api.setKey('dummy');
+    assert.equal(api.$('keyinput').value, '');
   });
 }

@@ -12,10 +12,10 @@ function harness(page, chunks, error, stallCancel = false) {
   const client = html.match(/function streamingCallLlm\(phase\) \{[^]*?\n\}/)[0];
   const chat = page === 'marvis' ? html.match(/async function streamCompletion\([^]*?\n\}/)[0] : '';
   const state = { requests: 0, cancelled: 0, released: 0, signal: null };
-  const prog = { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0 };
+  const prog = { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0, unpriced: 0 };
   let at = 0;
   const context = {
-    NANOGPT: 'https://example.test', TextDecoder, performance, abort: null, prog,
+    NANOGPT: 'https://example.test', TextDecoder, performance, abort: null, prog, getKey: () => 'test-key',
     $: () => ({}), priceOf: () => ({ prompt: 1, completion: 1 }),
     words: (text) => String(text).split(/\s+/).length,
     paintUsage() {}, appendText() {},
@@ -33,7 +33,7 @@ function harness(page, chunks, error, stallCancel = false) {
     },
   };
   const api = runInNewContext(`${parser}\n${client}\n${chat}\n({ streamingCallLlm${chat ? ', streamCompletion' : ''} })`, context);
-  return { api, state, prog };
+  return { api, state, prog, context };
 }
 const options = { apiKey: 'test-key', model: 'test-model', messages: [{ role: 'user', content: 'edit' }] };
 
@@ -108,5 +108,29 @@ for (const page of pages) {
       delta + 'data: [DONE]\n\n']);
     await assert.rejects(h.api.streamingCallLlm('Generating diff')(options), { name: 'IncompleteCompletionError' });
     assert.equal(h.prog.outDone, 0);
+  });
+}
+
+for (const page of pages) {
+  test(`${page}: changing or clearing a key prevents queued calls with stale credentials`, async () => {
+    const h = harness(page, []);
+    const request = h.api.streamingCallLlm('Applying diff');
+    for (const newKey of [null, 'different']) {
+      h.context.getKey = () => newKey;
+      await assert.rejects(request(options), /account changed/);
+    }
+    assert.equal(h.state.requests, 0);
+  });
+
+  test(`${page}: string token counts stay numeric and unknown costs are distinct from zero USD`, async () => {
+    for (const pricing of [{ costUsd: '0' }, { paymentSource: 'USD', cost: '0.2' }, { paymentSource: 'XNO', cost: 1 }]) {
+      const h = harness(page, [delta, frame({ x_nanogpt_pricing: { inputTokens: '5', outputTokens: '9', ...pricing } }), 'data: [DONE]\n\n']);
+      h.context.priceOf = () => undefined;
+      await h.api.streamingCallLlm('Generating diff')(options);
+      assert.equal(h.prog.inDone, 5);
+      assert.equal(h.prog.outDone, 9);
+      assert.equal(h.prog.unpriced, 0);
+      assert.equal(h.prog.cost, pricing.paymentSource === 'XNO' ? NaN : Number(pricing.costUsd ?? pricing.cost));
+    }
   });
 }

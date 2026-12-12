@@ -4,7 +4,7 @@
     python relevance/example.py --check
     python relevance/example.py --list
     python relevance/example.py --project ink --task search-tag --dry-run
-    GPTDIFF_LLM_API_KEY=sk-nano-... python relevance/example.py --project ink --task search-tag
+    PATCHLING_LLM_API_KEY=sk-nano-... python relevance/example.py --project ink --task search-tag
     python relevance/example.py --project ink --task search-tag --apply --out /tmp/ink-filter.json
 
 --check and --dry-run do not call a model. A live run asks the cheap model
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -35,7 +36,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--task", help="task id inside that project")
     parser.add_argument("--dry-run", action="store_true", help="print the yes/no prompt for the first file and exit")
     parser.add_argument("--apply", action="store_true", help="after filtering, generate_diff + smartapply on the kept files")
-    parser.add_argument("--model", default=CHEAP_MODEL, help="cheap filter model (prompt v3, 1024 output tokens, reasoning effort low)")
+    parser.add_argument("--model", default=CHEAP_MODEL, help="cheap filter model (prompt v4, 1024 output tokens, MiMo 2.6 effort none)")
     parser.add_argument("--diff-model", default=None, help="model for generate_diff / smartapply")
     parser.add_argument("--out", help="write {project, task, decisions} JSON a benchmark can score")
     return parser.parse_args(argv)
@@ -66,11 +67,11 @@ def live_filter(files: dict[str, str], task: str, model: str):
     except ImportError:
         print("error: pip install patchling  (needed for a live filter; --check and --dry-run do not need it)", file=sys.stderr)
         return None
-    api_key = patchling.resolve_api_key()
+    api_key = patchling.resolve_api_key(os.getenv("PATCHLING_LLM_API_KEY"))
     if not api_key:
-        print("error: set GPTDIFF_LLM_API_KEY, or pass --dry-run to preview the prompt", file=sys.stderr)
+        print("error: set PATCHLING_LLM_API_KEY, or pass --dry-run to preview the prompt", file=sys.stderr)
         return None
-    base_url = patchling.resolve_base_url()
+    base_url = patchling.resolve_base_url(os.getenv("PATCHLING_LLM_BASE_URL"))
 
     def on_decision(decision: dict) -> None:
         if decision["uncertain"]:
@@ -81,14 +82,11 @@ def live_filter(files: dict[str, str], task: str, model: str):
             mark = "no"
         print(f"{mark:<6} {decision['path']}")
 
-    # MiMo advertises none/high. Keep custom models on the filter's default effort.
-    effort = {"reasoning_effort": "none"} if model == CHEAP_MODEL else {}
     result = filter_relevant(
         files,
         task,
         call_llm=post_chat,
         model=model,
-        **effort,
         api_key=api_key,
         base_url=base_url,
         on_decision=on_decision,
@@ -165,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         first = paths[0]
         print(f"\n--- prompt for {first} ---\n")
-        print(build_prompt(first, files[first], task["task"]))
+        print(build_prompt(first, files[first], task["task"], model=args.model))
         print(f"\n(dry run: {len(paths)} prompts would be sent, one per file)")
         return 0
 

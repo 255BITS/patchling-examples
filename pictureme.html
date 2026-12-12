@@ -125,7 +125,7 @@
   <p class="tagline">Drop in one photo and see yourself reimagined — a Renaissance oil painting, a cyberpunk hero, a claymation toy. Runs entirely in your browser; pick any model you like.</p>
 
   <div id="keyrow">
-    <input id="keyinput" type="text" placeholder="paste NanoGPT API key (sk-nano-… or a UUID)" />
+    <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="paste NanoGPT API key (sk-nano-… or a UUID)" />
     <button id="keysave" class="btn">save</button>
     <span class="muted" style="font-size:.78rem">from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
   </div>
@@ -381,11 +381,12 @@ const FALLBACK_IMG = [
 // utilities that aren't a "restyle me" edit — kept out of the picker even though they accept an image
 const NON_RESTYLE = /upscal|cropper|remove-text|seedvr|background-removal/i;
 let imgModels = FALLBACK_IMG.slice();
-const priceById = {}, resById = {};   // id -> price ; id -> supported output resolutions
+const priceById = Object.create(null), resById = Object.create(null);   // id -> price ; id -> supported output resolutions
 FALLBACK_IMG.forEach(m=>{ priceById[m.id]=m.price; resById[m.id]=m.res; });
 
 function imgPrice(m){
-  const p = m?.pricing?.per_image;
+  if (m.pricing?.currency !== "USD") return null;
+  const p = m.pricing.per_image;
   if(typeof p==="number") return p;
   if(p && typeof p==="object"){
     if(typeof p.auto==="number") return p.auto;
@@ -395,9 +396,10 @@ function imgPrice(m){
   return null;
 }
 function isRestyleEdit(m){
+  if (!m || m.available === false || typeof m.id !== "string" || !m.id.trim()) return false;
   const c = m.capabilities || {};
   if(!c.image_to_image) return false;                               // must accept a photo
-  if((m.category||"").toLowerCase()==="tools") return false;        // skip Cropper/etc.
+  if(String(m.category||"").toLowerCase()==="tools") return false;        // skip Cropper/etc.
   if(NON_RESTYLE.test(m.id)) return false;                          // skip upscalers/removers
   return true;
 }
@@ -415,8 +417,9 @@ function populateImgSelect(){
 }
 async function loadImageModels(){
   try{
-    const headers = {}; const k = getKey(); if(k) headers.Authorization = `Bearer ${k}`;
-    const data = ((await (await fetch(IMG_ENDPOINT_MODELS, { headers })).json()).data) || [];
+    const response = await fetch(IMG_ENDPOINT_MODELS);
+    if (!response.ok) return;
+    const { data } = await response.json();
     const supportedRes = (m)=>{ const r=m.supported_parameters?.resolutions; return (Array.isArray(r)&&r.length) ? r : Object.keys(m.pricing?.per_image||{}); };
     const edit = data.filter(isRestyleEdit).map(m=>({ id:m.id, price:imgPrice(m), name:(m.name||m.id).trim(), created:m.created||0, open:!!m.capabilities?.nsfw, res:supportedRes(m) }));
     if(!edit.length) return; // keep fallback
@@ -438,8 +441,9 @@ const FALLBACK_FUSE = [
 let fuseModels = FALLBACK_FUSE.slice();
 const tokPrice = (n)=> n==null ? "" : "$"+(+n).toFixed(2);
 function isTextModel(m){
-  const out = m.architecture?.output_modalities;
-  return Array.isArray(out) ? out.includes("text") : true; // assume text unless told otherwise
+  if (!m || m.available === false || typeof m.id !== "string" || !m.id.trim()) return false;
+  const { input_modalities, output_modalities } = m.architecture || {};
+  return [input_modalities, output_modalities].every(list => list == null || (Array.isArray(list) && list.includes("text")));
 }
 function populateFuseSelect(){
   const sel = $("fuseModel"); const cur = sel.value;
@@ -453,11 +457,12 @@ function populateFuseSelect(){
 }
 async function loadChatModels(){
   try{
-    const headers = {}; const k = getKey(); if(k) headers.Authorization = `Bearer ${k}`;
-    const data = ((await (await fetch(CHAT_ENDPOINT_MODELS, { headers })).json()).data) || [];
+    const response = await fetch(CHAT_ENDPOINT_MODELS);
+    if (!response.ok) return;
+    const { data } = await response.json();
     const list = data.filter(isTextModel).map(m=>{
       const name = (m.name||m.id).trim(), p = m.pricing||{};
-      const price = p.prompt!=null ? ` · ${tokPrice(p.prompt)}/${tokPrice(p.completion)} 1M` : "";
+      const price = p.currency === "USD" && p.unit === "per_million_tokens" && [p.prompt,p.completion].every(n=>Number.isFinite(n) && n>=0) ? ` · ${tokPrice(p.prompt)}/${tokPrice(p.completion)} 1M` : "";
       return { id:m.id, created:m.created||0, label:`${name}${price}` };
     });
     if(!list.length) return; // keep fallback
@@ -471,7 +476,7 @@ const fuseModel = () => $("fuseModelCustom").value.trim() || $("fuseModel").valu
 
 // ---------- key + auth ----------
 const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { k ? localStorage.setItem("ngpt_key",k) : localStorage.removeItem("ngpt_key"); renderAuth(); };
+const setKey = (k) => { $("keyinput").value = ""; k ? localStorage.setItem("ngpt_key",k) : localStorage.removeItem("ngpt_key"); renderAuth(); };
 function renderAuth(){
   const ok = !!getKey();
   $("status").textContent = ok ? "ready ✓" : "not signed in";
@@ -521,6 +526,9 @@ $("signin").onclick = ()=> signIn().catch(e=> $("status").textContent="sign-in e
 $("pastebtn").onclick = ()=>{ $("keyrow").style.display="flex"; $("keyinput").focus(); };
 $("keysave").onclick = ()=>{ const k=$("keyinput").value.trim(); if(k){ setKey(k); $("keyrow").style.display="none"; } };
 $("signout").onclick = ()=> setKey(null);
+addEventListener("storage", event => {
+  if (event.key === "ngpt_key" || event.key === null) renderAuth();
+});
 
 // ---------- photo handling ----------
 let photoDataUrl = null;                 // the uploaded photo (downscaled), kept at full aspect
@@ -590,10 +598,11 @@ function cropToAspect(srcDataUrl, aspect, maxSide=1024){
 }
 // Build the per-run job: chosen model, a valid size, and the input cropped to match.
 async function prep(){
-  const im = imgModel();
+  const im = imgModel(), key = getKey(), photo = photoDataUrl, revision = photoRevision;
   const { size, aspect } = pickSize(im, $("imgSize").value);
-  const imageData = await cropToAspect(photoDataUrl, aspect, 1024);
-  return { im, size, imageData };
+  const imageData = await cropToAspect(photo, aspect, 1024);
+  const current = () => key === getKey() && revision === photoRevision && photo === photoDataUrl;
+  return { im, size, imageData, current };
 }
 function showPhoto(data){
   photoDataUrl = data;
@@ -683,22 +692,23 @@ for(const b of document.querySelectorAll("#fuseCount button")){
 function updateGo(){
   const n = activeStyles().length, chips = chipStyles().length, ready = !!(getKey() && photoDataUrl);
   const hasCustom = !!customText();
-  const per = priceById[imgModel()] ?? 0.03; // live price from the catalog; ~0.03 guess for a typed-in id
+  const per = priceById[imgModel()];
+  const estimate = count => Number.isFinite(per) ? `~$${(count * per).toFixed(2)}` : "price unavailable";
   // Transform renders every active style (chips + your-own); Fuse blends the chips only, and is off when you have a custom prompt.
-  $("go").disabled = !(ready && n);
+  $("go").disabled = running || !(ready && n);
   const fuseOk = ready && chips>=2 && !hasCustom;
-  $("fuse").disabled = !fuseOk;
+  $("fuse").disabled = running || !fuseOk;
   $("fuse").textContent = (chips>=2 && !hasCustom)
-    ? `🧬 Fuse ${chips} → ${fuseCount} take${fuseCount===1?"":"s"} · ~$${(fuseCount*per).toFixed(2)}`
+    ? `🧬 Fuse ${chips} → ${fuseCount} take${fuseCount===1?"":"s"} · ${estimate(fuseCount)} + writing`
     : "🧬 Fuse selected";
-  $("go").textContent = ready && n ? `✨ Transform each · ~$${(n*per).toFixed(2)}` : "✨ Transform each";
+  $("go").textContent = ready && n ? `✨ Transform each · ${estimate(n)}` : "✨ Transform each";
 }
 $("custom").oninput = updateGo;
 
 const stats = { count:0, cost:0, exact:true, balance:null };
 function paintMeter(){
   if(!stats.count){ $("meter").textContent=""; return; }
-  const money = `${stats.exact?"":"~"}$${stats.cost.toFixed(4)}`;
+  const money = Number.isFinite(stats.cost) ? `${stats.exact?"":"~"}$${stats.cost.toFixed(4)}` : "Cost unavailable";
   const bal = stats.balance!=null ? ` · balance $${stats.balance.toFixed(2)}` : "";
   $("meter").innerHTML = `🖼 <b>${stats.count}</b> render${stats.count===1?"":"s"} · <b>${money}</b>${bal}`;
 }
@@ -712,15 +722,17 @@ async function genEdit(prompt, model, size, imageDataUrl){
   const d=(j.data||[])[0]||{};
   const url = d.b64_json ? `data:image/png;base64,${d.b64_json}` : d.url;
   if(!url) throw new Error("no image in response");
-  const exact = typeof j.cost==="number" && j.cost>0;
-  return { url, cost: exact? j.cost : 0.02, exact, balance: typeof j.remainingBalance==="number"? j.remainingBalance : null };
+  const usd = j.costUsd ?? (j.paymentSource === "USD" ? j.cost : null);
+  const exact = Number.isFinite(usd) && usd >= 0;
+  const balance = j.paymentSource === "USD" && Number.isFinite(j.remainingBalance) ? j.remainingBalance : null;
+  return { url, cost: exact ? usd : (priceById[model] ?? NaN), exact, balance };
 }
 const esc = (s)=> String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function mkBtn(label, fn){ const b=document.createElement("button"); b.textContent=label; b.onclick=fn; return b; }
 function tile(style){
   const el=document.createElement("div"); el.className="tile";
-  el.innerHTML = `<div class="imgwrap"><div class="load"><span class="spin"></span><span>${style.em} ${esc(style.name)}…</span></div></div>
-    <div class="meta"><div class="name">${style.em} ${esc(style.name)}</div></div>
+  el.innerHTML = `<div class="imgwrap"><div class="load"><span class="spin"></span><span>${esc(style.em)} ${esc(style.name)}…</span></div></div>
+    <div class="meta"><div class="name">${esc(style.em)} ${esc(style.name)}</div></div>
     <div class="acts"></div>`;
   return el;
 }
@@ -746,24 +758,45 @@ async function renderInto(el, style, job, fresh){
     acts.append(mkBtn("↻ retry", ()=> regen(el, style)));
   }
 }
-async function regen(oldEl, style){
-  let job; try{ job=await prep(); }catch(e){ $("errmsg").textContent="image error: "+e.message; return; }
-  const fresh=tile(style); oldEl.replaceWith(fresh);
-  renderInto(fresh, style, job, true);
+let running = false;
+async function withPhoto(render) {
+  if (running || !getKey() || !photoDataUrl) return;
+  running = true;
+  updateGo();
+  $("errmsg").textContent = "";
+  try {
+    const job = await prep();
+    if (job.current()) await render(job);
+  } catch (error) {
+    $("errmsg").textContent = "Image error: " + error.message;
+  } finally {
+    running = false;
+    updateGo();
+  }
 }
-
-let running=false;
-function startRun(){ running=true; $("go").disabled=true; $("fuse").disabled=true; $("errmsg").textContent=""; stats.count=0; stats.cost=0; stats.exact=true; paintMeter(); $("grid").innerHTML=""; }
-function endRun(){ running=false; updateGo(); }
-
-async function run(){
-  if(running) return;
-  if(!getKey()||!photoDataUrl) return;
-  const styles=activeStyles(); if(!styles.length) return;
-  let job; try{ job=await prep(); }catch(e){ $("errmsg").textContent="image error: "+e.message; return; }
-  startRun();
-  await Promise.all(styles.map((style)=>{ const el=tile(style); $("grid").appendChild(el); return renderInto(el, style, job); }));
-  endRun();
+function regen(oldEl, style) {
+  return withPhoto(job => {
+    const fresh = tile(style);
+    oldEl.replaceWith(fresh);
+    return renderInto(fresh, style, job, true);
+  });
+}
+function startRun() {
+  Object.assign(stats, { count: 0, cost: 0, exact: true, balance: null });
+  paintMeter();
+  $("grid").innerHTML = "";
+}
+function run() {
+  const styles = activeStyles();
+  if (!styles.length) return;
+  return withPhoto(job => {
+    startRun();
+    return Promise.all(styles.map(style => {
+      const el = tile(style);
+      $("grid").appendChild(el);
+      return renderInto(el, style, job);
+    }));
+  });
 }
 
 // ---------- FUSE: blend every selected look into one hybrid ----------
@@ -785,21 +818,24 @@ async function synthFusion(styles, model){
   if(!o.prompt) throw new Error("no fusion prompt");
   return { key:"fusion", em:"🧬", name:o.name||naiveFusion(styles).name, prompt:o.prompt };
 }
-async function runFuse(){
-  if(running) return;
-  if(!getKey()||!photoDataUrl) return;
-  const styles=chipStyles(); if(styles.length<2 || customText()) return;  // fuse blends the chips; off when there's a custom prompt
-  let job; try{ job=await prep(); }catch(e){ $("errmsg").textContent="image error: "+e.message; return; }
-  startRun();
-  // one placeholder tile per requested take
-  const tiles = Array.from({length:fuseCount}, ()=>{ const el=tile({em:"🧬", name:`Fusing ${styles.length} looks`}); $("grid").appendChild(el); return el; });
-  let fused;
-  try{ fused = await synthFusion(styles, fuseModel()); }
-  catch{ fused = naiveFusion(styles); }
-  tiles.forEach(el=> el.querySelector(".name").textContent = `${fused.em} ${fused.name}`);
-  // render every take as a fresh, different variation of the same hybrid
-  await Promise.all(tiles.map((el,i)=> renderInto(el, {...fused, key:`fusion-${i+1}`}, job, true)));
-  endRun();
+function runFuse() {
+  const styles = chipStyles();
+  if (styles.length < 2 || customText()) return;
+  const model = fuseModel(), takes = fuseCount;
+  return withPhoto(async job => {
+    let fused;
+    try { fused = await synthFusion(styles, model); }
+    catch { fused = naiveFusion(styles); }
+    // The photo or signed-in account may have changed while the text model was writing.
+    if (!job.current()) return;
+    startRun();
+    await Promise.all(Array.from({ length: takes }, (_, i) => {
+      const style = { ...fused, key: `fusion-${i+1}` };
+      const el = tile(style);
+      $("grid").appendChild(el);
+      return renderInto(el, style, job, true);
+    }));
+  });
 }
 $("go").onclick = run;
 $("fuse").onclick = runFuse;

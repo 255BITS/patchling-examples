@@ -89,7 +89,7 @@ class ParseTests(unittest.TestCase):
             max_output_tokens=1024, reasoning_effort="low", prompt_version=3, mode="truncated", note="",
         )
         self.assertNotEqual(full, cut)
-        self.assertEqual(FILTER_PROMPT_VERSION, 3)
+        self.assertEqual(FILTER_PROMPT_VERSION, 4)
         prompt = build_prompt("ink/cli.py", "def main():\n", "Remember the notebook path.")
         self.assertTrue(prompt.startswith(PROMPT_INSTRUCTIONS))
         self.assertIn('starts with exactly "yes" or exactly "no"', prompt)
@@ -122,7 +122,7 @@ class ParseTests(unittest.TestCase):
             DEFAULT_FILTER_REASONING_EFFORT,
         )
         self.assertEqual(body["max_tokens"], 1024)
-        self.assertEqual(body["reasoning_effort"], "low")
+        self.assertEqual(body["reasoning_effort"], "none")
 
 
 class FilterTests(unittest.TestCase):
@@ -141,7 +141,7 @@ class FilterTests(unittest.TestCase):
 
         def call_llm(api_key, base_url, model, messages, max_tokens, temperature, budget_tokens=None):
             seen.append({"model": model, "temperature": temperature, "max_tokens": max_tokens})
-            text = messages[0]["content"]
+            text = messages[-1]["content"]
             path = next(item for item in answers if f"File path:\n{item}\n" in text)
             return {"choices": [{"message": {"content": answers[path]}}]}
 
@@ -183,7 +183,7 @@ class FilterTests(unittest.TestCase):
         cache = MemoryCache()
 
         def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
-            text = messages[0]["content"]
+            text = messages[-1]["content"]
             calls.append(text)
             if "File path:\nunrelated.py\n" in text:
                 return {"choices": [{"message": {"content": "no"}}]}
@@ -251,6 +251,21 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(first["relevant"]["a.py"], "x")
         self.assertFalse(first["decisions"][0]["cached"])
 
+    def test_effort_overrides_and_omission_use_separate_cache_entries_and_wire_values(self):
+        cache = MemoryCache()
+        sent = []
+
+        def call_llm(model, messages, max_tokens, temperature, reasoning_effort=None, **kwargs):
+            body = chat_request_body(model, messages, max_tokens, temperature, reasoning_effort)
+            sent.append(body.get("reasoning_effort"))
+            return {"choices": [{"message": {"content": "yes"}}]}
+
+        for cached in (False, True):
+            for options in ({}, {"reasoning_effort": "high"}, {"reasoning_effort": None}):
+                result = filter_relevant({"a.py": "x"}, "edit", cache=cache, call_llm=call_llm, **options)
+                self.assertEqual(result["decisions"][0]["cached"], cached)
+        self.assertEqual(sent, ["none", "high", None])
+
     def test_reasoning_effort_rejection_retries_once(self):
         seen = []
 
@@ -270,7 +285,7 @@ class FilterTests(unittest.TestCase):
             retry_base_ms=0,
             sleep=lambda _ms: None,
         )
-        self.assertEqual(seen, ["low", None])
+        self.assertEqual(seen, ["none", None])
         self.assertEqual(result["dropped"]["a.py"], "x")
         self.assertEqual(result["failed_open"], 0)
 
@@ -328,7 +343,7 @@ class FilterTests(unittest.TestCase):
         cache = MemoryCache()
 
         def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
-            calls.append(messages[0]["content"])
+            calls.append(messages[-1]["content"])
             return {"choices": [{"message": {"content": "yes"}}]}
 
         task = "Edit the target module only."
@@ -471,7 +486,7 @@ class FilterTests(unittest.TestCase):
         seen = {}
 
         def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
-            seen["body"] = messages[0]["content"]
+            seen["body"] = messages[-1]["content"]
             return {"choices": [{"message": {"content": "yes"}}]}
 
         result = filter_relevant(
@@ -484,7 +499,7 @@ class FilterTests(unittest.TestCase):
         self.assertIsNone(result["decisions"][0]["skipped_reason"])
         self.assertEqual(result["files"]["a.py"], "a")
         self.assertEqual(result["relevant"]["a.py"], "a")
-        self.assertTrue(seen["body"].endswith("File contents:\na"))
+        self.assertTrue(seen["body"].endswith("File contents:\na\n\nIs this file relevant to the task? yes/no"))
         self.assertNotIn("\ufffd", seen["body"])
 
     def test_ignored_binary_is_excluded_before_any_decode(self):
@@ -505,7 +520,7 @@ class FilterTests(unittest.TestCase):
 
             def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
                 calls["n"] += 1
-                self.assertIn("src/keep.py", messages[0]["content"])
+                self.assertIn("src/keep.py", messages[-1]["content"])
                 return {"choices": [{"message": {"content": "yes"}}]}
 
             result = filter_relevant(
@@ -603,7 +618,7 @@ class FilterTests(unittest.TestCase):
         seen = {}
 
         def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
-            seen["body"] = messages[0]["content"]
+            seen["body"] = messages[-1]["content"]
             return {"choices": [{"message": {"content": "yes"}}]}
 
         result = filter_relevant(
@@ -651,7 +666,7 @@ class FilterTests(unittest.TestCase):
 
         def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
             calls["n"] += 1
-            self.assertIn("File path:\nsrc/app.js\n", messages[0]["content"])
+            self.assertIn("File path:\nsrc/app.js\n", messages[-1]["content"])
             return {"choices": [{"message": {"content": "yes"}}]}
 
         result = filter_relevant(
@@ -713,7 +728,7 @@ class CorpusTests(unittest.TestCase):
 
 
 class ParityFixtureTests(unittest.TestCase):
-    FIXTURE_SHA256 = "dbe5c7033b279be2a0b923d82dffb1349039b051e18a3650b224570374b8914b"
+    FIXTURE_SHA256 = "8dc03a2e48d702c3a86591bd743965db0c6ca30557af232ad2fa64ee246e8d37"
 
     @classmethod
     def setUpClass(cls):
@@ -722,6 +737,24 @@ class ParityFixtureTests(unittest.TestCase):
 
     def test_sha256(self):
         self.assertEqual(hashlib.sha256(self.raw).hexdigest(), self.FIXTURE_SHA256)
+
+    def test_model_efforts_and_messages(self):
+        for model, effort in self.fixture["reasoningEffortByModel"].items():
+            with self.subTest(model=model):
+                seen = []
+
+                def complete(**request):
+                    seen.append(request)
+                    return {"choices": [{"message": {"content": "yes"}}]}
+
+                filter_relevant({"a.py": "text"}, "edit", model=model, call_llm=complete)
+                self.assertEqual(seen[0]["reasoning_effort"], effort)
+                self.assertEqual(seen[0]["messages"], [
+                    {"role": "system", "content": self.fixture["systemPrompt"]},
+                    {"role": "user", "content": self.fixture["userPrompt"]["withoutNote"].format(
+                        task="edit", path="a.py", content="text"
+                    )},
+                ])
 
     def test_tokens_parser_ignore_and_keys(self):
         from filter_relevant import DEFAULT_IGNORE_PATTERNS
@@ -812,7 +845,7 @@ class ParityFixtureTests(unittest.TestCase):
             seen = {}
 
             def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None, seen=seen):
-                seen["body"] = messages[0]["content"].split("File contents:\n", 1)[1]
+                seen["body"] = messages[-1]["content"].split("File contents:\n", 1)[1].split("\n\nIs this file", 1)[0]
                 return {"choices": [{"message": {"content": "no"}}]}
 
             filter_relevant(
@@ -829,7 +862,7 @@ class ParityFixtureTests(unittest.TestCase):
             seen = {}
 
             def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None, seen=seen):
-                seen["body"] = messages[0]["content"].split("File contents:\n", 1)[1]
+                seen["body"] = messages[-1]["content"].split("File contents:\n", 1)[1].split("\n\nIs this file", 1)[0]
                 return {"choices": [{"message": {"content": "no"}}]}
 
             filter_relevant(
@@ -849,7 +882,7 @@ class ParityFixtureTests(unittest.TestCase):
 
         def call_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
             calls["n"] += 1
-            seen.append(messages[0]["content"])
+            seen.append(messages[-1]["content"])
             return {"choices": [{"message": {"content": "yes"}}]}
 
         opts = {"call_llm": call_llm, "cache": cache, "log": lambda _message: None, "max_bytes": None, "max_tokens": None}
@@ -872,7 +905,7 @@ class ParityFixtureTests(unittest.TestCase):
         bom_seen = {}
 
         def bom_llm(api_key, base_url, model, messages, max_tokens, temperature, reasoning_effort=None):
-            bom_seen["body"] = messages[0]["content"]
+            bom_seen["body"] = messages[-1]["content"]
             return {"choices": [{"message": {"content": "yes"}}]}
 
         bom_file = filter_relevant(

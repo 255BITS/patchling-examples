@@ -336,15 +336,15 @@ function single(options = {}) {
   const context = {
     ...elements, performance, getKey: () => 'test-key', MODEL: 'diff-model', APPLY: 'apply-model',
     setInterval: () => 1, clearInterval() {}, paintUsage() {}, updatePlayState() {}, renderVersions() {},
-    prog: {}, buildEnvironment: (map) => map, parseDiffPerFile: () => [['file.txt', 'diff']],
+    prog: {}, buildEnvironment: (map) => map, parseDiffPerFile: () => options.patches || [['file.txt', 'diff']],
     streamingCallLlm: () => async () => {}, callLlmForApply() {}, renderDiff() {},
     generateDiff: async (_env, goal, opts) => { requests.generate.push({ goal, opts }); generated.resolve(); return options.generate ? options.generate() : 'diff'; },
     smartapply: async (_diff, map, opts) => { requests.apply.push({ opts }); applyStarted.resolve(); return options.apply ? options.apply(map) : { ...map, 'file.txt': 'new content' }; },
   };
   elements.$('path').value = 'file.txt'; elements.$('content').value = 'original'; elements.$('goal').value = 'original goal';
   const code = [stateSource(html, 'SINGLE'),
-    'let curPhase = "", versions = [{ content: "original" }, { content: "older version" }], curVer = 0;',
-    ...['run', 'selectVersion', 'pushVersion'].map((name) => functionSource(html, name)),
+    'let curPhase = "", versions = [{ path: "file.txt", content: "original" }, { path: "file.txt", content: "older version" }], curVer = 0;',
+    ...['run', 'selectVersion', 'pushVersion', 'saveDraft'].map((name) => functionSource(html, name)),
     listenerSource(html, 'content', 'input'), listenerSource(html, 'path', 'input'),
     '({ run, selectVersion, state: () => ({ versions, applying }) })',
   ].join('\n');
@@ -414,7 +414,7 @@ function imageRenderer(page, hash, generate) {
   const setLoading = on => { loading = on; };
   const show = url => images.push(url);
   const context = {
-    ...dom, getKey: () => 'test-key', clearTimeout() {}, commitEditor() {},
+    ...dom, getKey: () => 'test-key', esc: String, clearTimeout() {}, commitEditor() {},
     parseCfg: () => ({}), currentPanels: () => [{}], composePagePrompt: () => ({ prompt: 'page' }),
     portraitPrompt: () => 'face', refreshPromptPreview() {}, persist() {},
     IMG_MODEL: 'model', IMG_SIZE: 'size', DEFAULT_MODEL_IMG: 'model', DEFAULT_SIZE: 'size',
@@ -455,4 +455,45 @@ test('comic: an older hash completing last cannot start a superseded render', as
   old.resolve('miss'); await first;
   assert.deepEqual(h.images, ['saved image']);
   assert.equal(requests, 0);
+});
+
+test('single-file demo: the selected path and unsaved changes survive navigation and building from a draft', async () => {
+  const h = single({ apply: () => ({ 'work.txt': 'built' }), patches: [['work.txt', 'diff']] });
+  h.$('path').value = 'work.txt';
+  h.$('path').emit('input');
+  h.$('content').value = 'edited';
+  h.$('content').emit('input');
+  await h.api.run();
+  assert.deepEqual(Array.from(h.api.state().versions, v => v.content), ['original', 'older version', 'edited', 'built']);
+  h.api.selectVersion(2);
+  assert.equal(h.$('content').value, 'edited');
+  assert.equal(h.$('path').value, 'work.txt');
+  h.$('content').value = 'second edit';
+  h.api.selectVersion(0);
+  assert.equal(h.$('path').value, 'file.txt');
+  h.api.selectVersion(4);
+  assert.equal(h.$('content').value, 'second edit');
+});
+
+test('single-file demo: a multi-file result never partially updates the editor', async () => {
+  const h = single({ patches: [['file.txt', 'diff'], ['surprise.txt', 'other']] });
+  await h.api.run();
+  assert.equal(h.requests.apply.length, 0);
+  assert.equal(h.$('content').value, 'original');
+  assert.match(h.$('result').textContent, /only change file.txt/);
+  for (const result of [{}, { 'file.txt': 'new', 'surprise.txt': 'extra' }]) {
+    const editor = single({ apply: () => result });
+    await editor.api.run();
+    assert.equal(editor.$('content').value, 'original');
+    assert.match(editor.$('result').textContent, /original file was kept/);
+  }
+});
+
+test('single-file demo: literal content never doubles as a deletion signal', async () => {
+  for (const content of ['(file was deleted)', '']) {
+    const h = single({ apply: () => ({ 'file.txt': content }) });
+    await h.api.run();
+    assert.equal(h.$('content').value, content);
+    assert.equal(h.api.state().versions.at(-1).content, content);
+  }
 });

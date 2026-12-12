@@ -4,7 +4,7 @@
  *   node relevance/example.js --check
  *   node relevance/example.js --list
  *   node relevance/example.js --project shelf --task paginate-books --dry-run
- *   GPTDIFF_LLM_API_KEY=sk-nano-... node relevance/example.js --project shelf --task paginate-books
+ *   PATCHLING_LLM_API_KEY=sk-nano-... node relevance/example.js --project shelf --task paginate-books
  *   node relevance/example.js --project shelf --task paginate-books --apply --out /tmp/shelf-filter.json
  *
  * --check and --dry-run do not call a model. A live run asks the cheap model
@@ -38,7 +38,7 @@ Options:
   --dry-run          print the yes/no prompt for the first file and exit
   --apply            after filtering, generateDiff + smartapply on the kept files
   --model ID         cheap filter model (default ${CHEAP_MODEL})
-                     prompt v3, 1024 output tokens, reasoning effort low
+                     prompt v4, 1024 output tokens, MiMo 2.6 effort none
   --diff-model ID    model for generateDiff / smartapply
   --out FILE         write { project, task, decisions } JSON a benchmark can score
   --help             show this help
@@ -63,21 +63,21 @@ async function liveFilter(files, task, model) {
     console.error("error: npm install patchling  (needed for a live filter; --check and --dry-run do not need it)");
     process.exit(1);
   }
-  const apiKey = patchling.resolveApiKey();
+  const apiKey = patchling.resolveApiKey(process.env.PATCHLING_LLM_API_KEY);
   if (!apiKey) {
-    console.error("error: set GPTDIFF_LLM_API_KEY, or pass --dry-run to preview the prompt");
+    console.error("error: set PATCHLING_LLM_API_KEY, or pass --dry-run to preview the prompt");
     process.exit(2);
   }
-  const baseUrl = patchling.resolveBaseUrl();
-  return filterRelevant(files, task, {
+  const baseUrl = patchling.resolveBaseUrl(process.env.PATCHLING_LLM_BASE_URL);
+  const result = await filterRelevant(files, task, {
     model,
-    reasoningEffort: model === CHEAP_MODEL ? "none" : undefined,
     callLlm: (req) => postChat(req, { apiKey, baseUrl }),
     onDecision: (decision) => {
       const mark = decision.uncertain ? "keep?" : decision.relevant ? "yes" : "no";
       console.log(`${mark.padEnd(6)} ${decision.path}`);
     },
   });
+  return { patchling, apiKey, baseUrl, ...result };
 }
 
 async function applyDiff(patchling, task, relevant, diffModel, apiKey, baseUrl) {
@@ -141,6 +141,7 @@ async function main() {
     process.exit(1);
   }
 
+  const model = argValue(args, "--model") || CHEAP_MODEL;
   const paths = Object.keys(files);
   console.log(`${project.name} / ${task.id}`);
   console.log(`${paths.length} files. Hand-labeled relevant: ${task.relevant.join(", ")}`);
@@ -148,14 +149,13 @@ async function main() {
   if (has(args, "--dry-run")) {
     const [first] = paths;
     console.log(`\n--- prompt for ${first} ---\n`);
-    console.log(buildPrompt(first, files[first], task.task));
+    console.log(buildPrompt(first, files[first], task.task, { model }));
     console.log(`\n(dry run: ${paths.length} prompts would be sent, one per file)`);
     return;
   }
 
-  const model = argValue(args, "--model") || CHEAP_MODEL;
   const diffModel = argValue(args, "--diff-model") || model;
-  const { relevant, decisions } = await liveFilter(files, task.task, model);
+  const { patchling, apiKey, baseUrl, relevant, decisions } = await liveFilter(files, task.task, model);
   const kept = Object.keys(relevant);
   console.log(`\nkept ${kept.length} / ${paths.length}`);
 
@@ -167,15 +167,7 @@ async function main() {
   }
 
   if (has(args, "--apply")) {
-    const patchling = await import("patchling");
-    await applyDiff(
-      patchling,
-      task.task,
-      relevant,
-      diffModel,
-      patchling.resolveApiKey(),
-      patchling.resolveBaseUrl(),
-    );
+    await applyDiff(patchling, task.task, relevant, diffModel, apiKey, baseUrl);
   }
 }
 

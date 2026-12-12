@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>patchling · NanoGPT (single file)</title>
+<title>Patchling · Try a patch in your browser</title>
 <style>
   :root { color-scheme: light dark; }
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; }
@@ -15,6 +15,9 @@
   input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; border-radius: .5rem; border: 1px solid #8888; }
   textarea { font-family: ui-monospace, monospace; font-size: 13px; }
   button.go { font: inherit; padding: .55rem 1rem; border-radius: .5rem; border: 1px solid #8888; cursor: pointer; background: #8881; margin-top: .8rem; }
+  #sample { background: #12694d; color: #fff; border-color: transparent; font-weight: 600; }
+  #sampletip, #customtip { font-size: .85rem; margin: .35rem 0; }
+  .modelrow b, .mname { overflow-wrap: anywhere; }
   button:disabled { opacity: .5; cursor: default; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   @media (max-width: 680px) { .cols { grid-template-columns: 1fr; } }
@@ -74,7 +77,7 @@
   <a href="https://github.com/255BITS/patchling-examples" target="_blank" rel="noopener">more examples</a>
 </div>
 <header>
-  <h1>patchling · diff → smartapply</h1>
+  <h1>Patchling · Try a patch</h1>
   <span id="status">checking…</span>
   <a id="signin" href="#" style="display:none">Sign in with NanoGPT</a>
   <button id="pastebtn" class="link" style="display:none">paste key</button>
@@ -82,62 +85,58 @@
 </header>
 
 <div id="key">
-  <input id="keyinput" placeholder="sk-nano-…" />
+  <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
   <button id="keysave" class="link">save</button>
   <span class="dim" style="font-size:.78rem">— from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
+<button id="sample" class="go" disabled>Apply sample · no key</button>
+<button id="play" class="go" disabled>▶ Play this file</button>
+<p id="sampletip">Add a reset button and win message to Reach 17. Inspect the patch below, then press Play.</p>
+<div id="versions" aria-label="Version history"></div>
+<p id="customtip">For custom edits, sign in and enter a goal below. NanoGPT receives the file and goal. Your key stays in this browser until you sign out.</p>
 <div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span> <button class="link modelchange" data-target="diff">change</button></div>
 <div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span> <button class="link modelchange" data-target="apply">change</button></div>
 <div id="modelpicker">
-  <input id="modelsearch" placeholder="filter 600+ models, or type an exact id…" autocomplete="off" />
+  <input id="modelsearch" placeholder="Filter text models or type an exact ID…" autocomplete="off" />
   <div id="modellist"></div>
-  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · top = each frontier lab's latest flagship · price = $ in / $ out per 1M · Enter to use exact text</div>
+  <div class="dim" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · presets first · price = $ in / $ out per 1M · Enter to use exact text</div>
 </div>
 
 <label for="path">File path</label>
 <input id="path" value="index.html" />
 
-<label for="content">Existing file — just notes &amp; pseudocode (let the AI build it)</label>
-<textarea id="content" rows="16">GAME PLAN — a small browser arcade game in one self-contained index.html.
-
-A canvas-based Space Invaders: dark background, centered, no libraries.
-
-LAYOUT
-  - a title and a score readout
-  - a game canvas, about 480 x 600
-  - a one-line hint for the controls
-
-STATE
-  - player: x, y, width, height, speed — sits near the bottom
-  - bullets: player shots that move up
-  - enemies: a grid of aliens near the top
-  - enemyDir: +1, march right then flip and step down
-  - score = 0, gameOver = false
-
-INPUT
-  - ArrowLeft / ArrowRight move the player
-  - Space fires a bullet (rate-limited)
-
-EACH FRAME (requestAnimationFrame)
-  - move the player from input, clamped to the canvas
-  - move bullets up, drop the ones off-screen
-  - move the enemy block; at an edge, flip direction and step down
-  - bullet hits an enemy: remove both, score += 10
-  - lose if any enemy reaches the player's row
-  - draw everything; show GAME OVER when done
-
-TODO: turn this plan into a real, playable game.</textarea>
-<button id="play" class="go" style="margin-top:.4rem" disabled>▶ Play (build it first)</button>
-
-<div id="versions" title="Each build adds a version — click one to view & Play it"></div>
+<label for="content">Existing file</label>
+<textarea id="content" rows="12" spellcheck="false">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Reach 17&lt;/title&gt;
+&lt;style&gt;
+  body { background: #112330; color: #faf6e8; text-align: center; font: 1.1rem system-ui; margin: 15vh auto; }
+  output { display: block; color: #99f6d4; font: bold 6rem monospace; margin: .4em auto; }
+  button { font: inherit; color: #112330; background: #99f6d4; border: 0; border-radius: .6em; padding: .8em 1.2em; }
+&lt;/style&gt;
+&lt;h1&gt;Reach 17&lt;/h1&gt;
+&lt;p&gt;Land on exactly 17 using the two jumps.&lt;/p&gt;
+&lt;output id="score"&gt;0&lt;/output&gt;
+&lt;button onclick="jump(3)"&gt;+3&lt;/button&gt;
+&lt;button onclick="jump(5)"&gt;+5&lt;/button&gt;
+&lt;script&gt;
+  let total = 0;
+  function jump(step) {
+    total += step;
+    document.querySelector("#score").value = String(total);
+  }
+&lt;/script&gt;
+&lt;/html&gt;
+</textarea>
 
 <label for="goal">Goal (what to change)</label>
-<input id="goal" value="Make the game more fun, juicy, and polished" />
+<input id="goal" value="Add an undo button that reverses the last jump." />
 
-<button id="run" class="go">Diff &amp; apply</button>
+<button id="run" class="go" disabled>Diff &amp; apply with NanoGPT</button>
 
-<div id="progress">
+<div id="progress" role="status">
   <span class="spin">◐</span> <b id="phase">starting…</b> · ⏱ <span id="elapsed">0.0</span>s
   <div class="metrics">
     ↓ <span id="inTok">0</span> in · ↑ <span id="outTok">0</span> out · <span id="cost">$0.00000</span>
@@ -146,8 +145,8 @@ TODO: turn this plan into a real, playable game.</textarea>
 </div>
 
 <div class="cols" style="margin-top:1rem">
-  <div><label>Generated diff</label><pre id="diff" class="diff"></pre></div>
-  <div><label>New file — applied to the editor automatically</label><pre id="result"></pre></div>
+  <div><label>Unified diff</label><pre id="diff" class="diff"></pre></div>
+  <div><label>Result</label><pre id="result"></pre></div>
 </div>
 
 <footer style="margin-top:2rem;padding-top:1rem;border-top:1px solid #8883;font-size:.85rem">
@@ -163,14 +162,14 @@ TODO: turn this plan into a real, playable game.</textarea>
 </div>
 
 <script type="module">
-import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply, setEnv }
+import { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply }
   from "https://esm.sh/patchling@0.3.2";
 
 const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL; // smartapply default (fast, mechanical)
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
-  const saved = localStorage.getItem(key);
+  const saved = localStorage.getItem(key)?.trim();
   return saved && saved !== "xiaomi/mimo-v2.5-pro-ultraspeed" ? saved : fallback;
 };
 const NANOGPT = "https://nano-gpt.com";
@@ -186,8 +185,10 @@ if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
 // ---------- key storage ----------
 const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); if (k) setEnv("GPTDIFF_LLM_API_KEY", k); invalidateModels(); };
-if (getKey()) setEnv("GPTDIFF_LLM_API_KEY", getKey());
+const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); $("keyinput").value = ""; invalidateModels(); };
+addEventListener("storage", (event) => {
+  if (event.key === "ngpt_key" || event.key === null) { invalidateModels(); renderAuth(); }
+});
 
 // ---------- browser OAuth PKCE (token + register are CORS-open) ----------
 const REDIRECT_URI = location.origin + location.pathname;
@@ -300,9 +301,11 @@ function setModel(id, target) {
 
 function renderModelRow(target) {
   const id = selectedFor(target);
-  const m = priceOf(id) || { id };
+  const listed = priceOf(id);
+  const m = listed || { id };
   $(`modelname-${target}`).textContent = id;
-  $(`modelprice-${target}`).textContent = m.prompt != null ? `(${px(m.prompt)} / ${px(m.completion)} per 1M)` : "";
+  $(`modelprice-${target}`).textContent = modelsLoaded && !listed ? "Unlisted ID · check before running"
+    : m.prompt != null ? `(${px(m.prompt)} / ${px(m.completion)} per 1M)` : "";
   $(`modeltags-${target}`).replaceChildren(...tagEls(m));
 }
 
@@ -320,12 +323,29 @@ async function loadModels() {
       if (!response.ok) throw new Error("Model catalog request failed");
       const data = (await response.json()).data;
       if (!Array.isArray(data)) throw new Error("Invalid model catalog");
-      next = data.filter((m) => m && typeof m.id === "string" && m.id.trim()).map((m) => ({
-        id: m.id, owned_by: m.owned_by, prompt: m.pricing?.prompt, completion: m.pricing?.completion, created: m.created,
-      }));
+      const seen = new Set();
+      next = [];
+      for (const model of data) {
+        const id = typeof model?.id === "string" && model.id.trim();
+        if (!id || seen.has(id) || model.available === false) continue;
+        const { input_modalities, output_modalities } = model.architecture || {};
+        if ([input_modalities, output_modalities].some(list => list != null && (!Array.isArray(list) || !list.includes("text")))) continue;
+        seen.add(id);
+        const row = { id, owned_by: typeof model.owned_by === "string" ? model.owned_by : "", created: model.created };
+        const price = model.pricing;
+        if (price?.currency === "USD" && price.unit === "per_million_tokens" &&
+            [price.prompt, price.completion].every(n => Number.isFinite(n) && n >= 0)) {
+          row.prompt = price.prompt;
+          row.completion = price.completion;
+        }
+        next.push(row);
+      }
       if (!next.length) throw new Error("Empty model catalog");
       loaded = true;
-    } catch { next = [{ id: DEFAULT_MODEL }]; } // exact-id entry remains available; the next open retries
+    } catch {
+      // Preserve both exact choices. Never substitute a different model for a paid request.
+      next = [...new Set([...PINNED, MODEL, APPLY])].map(id => ({ id }));
+    }
     try {
       // A sign-in/out or newer request must not inherit an older account's catalog/prices.
       if (modelsRequest !== request || (getKey() || "") !== key) return allModels || [{ id: DEFAULT_MODEL }];
@@ -392,7 +412,8 @@ function renderModelList() {
     }
     $("modellist").appendChild(modelButton(m));
   }
-  $("modelcount").textContent = `${matches.length} match${matches.length === 1 ? "" : "es"}`;
+  const notice = modelsLoaded ? "" : "Catalog unavailable · saved choices and presets only · reopen to retry · ";
+  $("modelcount").textContent = notice + `${matches.length} match${matches.length === 1 ? "" : "es"}`;
 }
 
 for (const btn of document.querySelectorAll(".modelchange")) {
@@ -414,12 +435,14 @@ const fmtCost = (c) => "$" + (c || 0).toFixed(5);
 const n = (x) => (x || 0).toLocaleString();
 const words = (s) => (String(s).match(/\S+/g) || []).length; // ~tokens, counted as words
 // inDone/outDone = exact tokens from finished calls; liveIn/liveOut = in-flight word estimates.
-const prog = { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0 };
+const prog = { inDone: 0, outDone: 0, cost: 0, liveIn: 0, liveOut: 0, liveCost: 0, estimated: false, unpriced: 0 };
 
 function paintUsage() {
   $("inTok").textContent = n(prog.inDone + prog.liveIn);
   $("outTok").textContent = n(prog.outDone + prog.liveOut);
-  $("cost").textContent = fmtCost(prog.cost + prog.liveCost); // committed + in-flight estimate
+  const total = prog.cost + prog.liveCost;
+  $("cost").textContent = !Number.isFinite(total) || prog.unpriced ? "Cost unavailable"
+    : (prog.estimated || prog.liveIn ? "~" : "") + fmtCost(total);
 }
 
 // Inline so each example remains a standalone file, including file:// use.
@@ -481,6 +504,7 @@ async function readCompletionStream(response, onChunk) {
 
 function streamingCallLlm(phase) {
   return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0 }) => {
+    if (!apiKey || apiKey !== getKey()) throw new Error("The signed-in account changed. Start a new request.");
     $("phase").textContent = phase;
     // Input estimate from the prompt (words ≈ tokens) — shown immediately, fixed for the call.
     const inEst = messages.reduce((s, m) => s + words(typeof m.content === "string" ? m.content : JSON.stringify(m.content)), 0);
@@ -490,7 +514,13 @@ function streamingCallLlm(phase) {
     const inPer = (Number(price.prompt) || 0) / 1e6, outPer = (Number(price.completion) || 0) / 1e6;
     let prevOut = 0, myCost = 0;
     const recost = () => { const c = inEst * inPer + prevOut * outPer; prog.liveCost += c - myCost; myCost = c; };
+    const unpriced = price.prompt == null || price.completion == null ? 1 : 0;
+    prog.unpriced += unpriced;
     prog.liveIn += inEst; recost(); paintUsage();
+    const finishEstimate = () => {
+      prog.unpriced -= unpriced;
+      prog.liveIn -= inEst; prog.liveOut -= prevOut; prog.liveCost -= myCost;
+    };
 
     const endpoint = (baseUrl || `${NANOGPT}/api/v1/`).replace(/\/+$/, "") + "/chat/completions";
     let r;
@@ -501,8 +531,8 @@ function streamingCallLlm(phase) {
         // truncation that produces an unparseable diff). Callers may still pass a cap.
         body: JSON.stringify({ model, messages, ...(maxTokens ? { max_tokens: maxTokens } : {}), temperature, stream: true }),
       });
-    } catch (e) { prog.liveIn -= inEst; prog.liveCost -= myCost; throw e; }
-    if (!r.ok) { prog.liveIn -= inEst; prog.liveCost -= myCost; throw new Error(`LLM ${r.status}: ${await r.text()}`); }
+    } catch (e) { finishEstimate(); paintUsage(); throw e; }
+    if (!r.ok) { finishEstimate(); paintUsage(); throw new Error(`LLM ${r.status}: ${await r.text()}`); }
 
     let content = "", reasoning = "", pricing = null, lastTick = 0;
     try {
@@ -519,13 +549,21 @@ function streamingCallLlm(phase) {
         }
       }));
     } catch (error) {
-      prog.liveIn -= inEst; prog.liveOut -= prevOut; prog.liveCost -= myCost; paintUsage();
+      finishEstimate(); paintUsage();
       throw error;
     }
-    prog.liveIn -= inEst; prog.liveOut -= prevOut; prog.liveCost -= myCost;
-    prog.inDone += pricing?.inputTokens ?? inEst;
-    prog.outDone += pricing?.outputTokens ?? prevOut;
-    prog.cost += pricing?.costUsd ?? pricing?.cost ?? myCost; // exact, else keep the estimate
+    finishEstimate();
+    const amount = value => {
+      if (typeof value === "string" && value.trim()) value = Number(value);
+      return Number.isFinite(value) && value >= 0 ? value : null;
+    };
+    const input = amount(pricing?.inputTokens) ?? inEst;
+    const output = amount(pricing?.outputTokens) ?? prevOut;
+    const billed = amount(pricing?.costUsd) ?? (pricing?.paymentSource === "USD" ? amount(pricing.cost) : null);
+    prog.inDone += input;
+    prog.outDone += output;
+    if (billed == null) prog.estimated = true;
+    prog.cost += billed ?? (unpriced ? NaN : input * inPer + output * outPer);
     paintUsage(); $("live").textContent = "";
     return { choices: [{ message: { content } }] };
   };
@@ -552,9 +590,28 @@ function renderDiff(diff) {
   }
 }
 
+// A recorded unified diff runs through the same smartapply path as a live edit.
+const SAMPLE_DIFF = `--- a/index.html
++++ b/index.html
+@@ -14,2 +14,4 @@
+ <button onclick="jump(5)">+5</button>
++<button onclick="jump(0)">Reset</button>
++<p id="hint" role="status"></p>
+ <script>
+@@ -17,3 +19,5 @@
+   function jump(step) {
+-    total += step;
++    total = step ? total + step : 0;
++    document.querySelector("#hint").textContent =
++      total === 17 ? "You did it!" : total > 17 ? "Overshot. Reset to try again." : "";
+     document.querySelector("#score").value = String(total);
+`;
+const SAMPLE_GOAL = "Add a reset button and a win message.";
+// Restore the saved sample even if the browser filled in a draft before the module loaded.
+const starter = { path: $("path").defaultValue, content: $("content").defaultValue };
 /* SINGLE_RUN_STATE:START */
 let editorRevision = 0, applyGeneration = 0, applying = false;
-function editorEdited() { editorRevision += 1; }
+function editorEdited() { editorRevision += 1; if (versions.length === 1) renderVersions(); }
 function currentEditorRun(id, revision) {
   return id === applyGeneration && revision === editorRevision;
 }
@@ -566,53 +623,60 @@ function discardEditorRun(id) {
 }
 /* SINGLE_RUN_STATE:END */
 
-async function run() {
-  const key = getKey();
-  if (!key || applying) return;
+async function run(sample = false) {
+  const key = sample ? null : getKey();
+  if (applying || (sample ? !atStarter() : !key)) return;
   const path = $("path").value.trim() || "file.txt";
   const content = $("content").value;
   const files = { [path]: content };
   const runId = ++applyGeneration, runRevision = editorRevision;
-  const goal = $("goal").value, diffModel = MODEL, applyModel = APPLY;
+  const goal = sample ? SAMPLE_GOAL : $("goal").value, diffModel = MODEL, applyModel = APPLY;
   applying = true;
-  $("run").disabled = true; curPhase = "";
+  $("sample").disabled = $("run").disabled = true; curPhase = "";
   $("diff").textContent = ""; $("result").textContent = "";
-  prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = 0; paintUsage();
+  prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
+  prog.estimated = false; paintUsage();
   $("progress").style.display = "block";
   document.querySelector("#progress .spin").style.display = "";
   $("live").textContent = ""; $("phase").textContent = "starting…";
+  $("elapsed").textContent = "0.0";
   const t0 = performance.now();
   const timer = setInterval(() => { $("elapsed").textContent = ((performance.now() - t0) / 1000).toFixed(1); }, 100);
 
   try {
     // Diff uses the selected model; smartapply uses its separately selected model.
-    const diff = await generateDiff(buildEnvironment(files), goal, { apiKey: key, model: diffModel, callLlm: streamingCallLlm("Generating diff") });
+    const diff = sample ? SAMPLE_DIFF : await generateDiff(buildEnvironment(files), goal, { apiKey: key, model: diffModel, callLlm: streamingCallLlm("Generating diff") });
     if (!currentEditorRun(runId, runRevision)) { discardEditorRun(runId); return; }
     const parsed = parseDiffPerFile(diff);
     if (!diff.trim() || !parsed.length) {
       renderDiff(diff || "");
       $("result").textContent = "⚠ The model returned no applicable diff. Try rephrasing the goal.";
+    } else if (parsed.some(([name]) => name !== path)) {
+      renderDiff(diff);
+      $("result").textContent = "This editor can only change " + path + ". The original file was kept.";
     } else {
       const applyLlm = streamingCallLlm("Applying diff");
-      const updated = await smartapply(diff, files, {
+      const updated = await smartapply(diff, files, sample ? {
+        callLlmForApply() { throw new Error("The sample could not be applied locally."); },
+      } : {
         apiKey: key, model: applyModel,
         callLlmForApply: (p, o, d, m, o2) => callLlmForApply(p, o, d, m, { ...o2, callLlm: applyLlm }),
       });
       if (!currentEditorRun(runId, runRevision)) { discardEditorRun(runId); return; }
       renderDiff(diff);
-      const result = updated[path] ?? "(file was deleted)";
-      if (result === content) {
+      const result = updated[path];
+      if (!Object.hasOwn(updated, path) || typeof result !== "string" || Object.keys(updated).length !== 1) {
+        $("result").textContent = "This editor cannot add or delete files. The original file was kept.";
+      } else if (result === content) {
         $("result").textContent = "⚠ smartapply produced no change.";
-      } else if (result === "(file was deleted)") {
-        $("result").textContent = "⚠ smartapply deleted the file.";
       } else {
-        $("content").value = result;   // apply to the editor automatically — no button needed
-        $("result").textContent = result;
-        pushVersion(result, goal);   // snapshot as a new, revisitable version
+        pushVersion(result, goal);
+        $("content").value = result;
+        $("result").textContent = result || "(empty file)";
         updatePlayState();
       }
     }
-    $("phase").textContent = "done";
+    $("phase").textContent = sample ? "sample complete · 0 model calls" : "done";
     document.querySelector("#progress .spin").style.display = "none";
   } catch (e) {
     if (!currentEditorRun(runId, runRevision)) { discardEditorRun(runId); return; }
@@ -623,22 +687,29 @@ async function run() {
     if (runId === applyGeneration) {
       applying = false;
       $("run").disabled = !getKey();
+      updatePlayState();
     }
   }
 }
 
-$("run").addEventListener("click", run);
+$("sample").addEventListener("click", () => run(true));
+$("run").addEventListener("click", () => run());
 $("goal").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!$("run").disabled) run(); } });
 
 // ---------- play modal: render the current file in a sandboxed iframe ----------
 const playModal = $("playmodal"), playFrame = $("playframe");
-// The file starts as pseudocode; Play only makes sense once it's a built HTML game.
+function atStarter() {
+  return $("content").value === starter.content && $("path").value === starter.path;
+}
 const looksLikeHtml = (s) => /<!doctype/i.test(s) || /<\/?(html|head|body|script|canvas|svg|div|main|style|h1|button)\b/i.test(s);
 function updatePlayState() {
   const ok = looksLikeHtml($("content").value);
   $("play").disabled = !ok;
-  $("play").textContent = ok ? "▶ Play this file" : "▶ Play (build it first)";
-  $("play").title = ok ? "" : "This file is still pseudocode — run “Diff & apply” to build the game, then Play.";
+  $("play").title = ok ? "" : "Play needs an HTML file.";
+  $("sample").disabled = applying || !atStarter();
+  $("sampletip").textContent = atStarter()
+    ? "Add a reset button and win message to Reach 17. Inspect the patch below, then press Play."
+    : "Choose v0 to return to the starter and try the sample again.";
 }
 // The preview runs sandboxed WITHOUT allow-same-origin, so the game can't read the
 // page's stored API key. Two consequences we patch up by injecting a small preamble:
@@ -666,7 +737,7 @@ function openPlay() {
   playFrame.focus();
 }
 $("content").addEventListener("input", () => { editorEdited(); updatePlayState(); });
-$("path").addEventListener("input", editorEdited);
+$("path").addEventListener("input", () => { editorEdited(); updatePlayState(); });
 function closePlay() { playModal.classList.remove("open"); playFrame.srcdoc = ""; }
 $("play").addEventListener("click", openPlay);
 $("playclose").addEventListener("click", closePlay);
@@ -675,45 +746,52 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && playModal.classLi
 addEventListener("message", (e) => { if (e.source === playFrame.contentWindow && e.data === "__play_close__") closePlay(); });
 
 // ---------- version history ----------
-// Every successful "Diff & apply" snapshots the result as a new version. v0 is the
-// starting notes (pseudocode — not playable); later versions are built files you can
-// click to revisit and Play. The strip stays hidden until the first build exists.
-let versions = [];   // [{ content, goal }] — v0 = seed, then one per applied diff
+// Keep the user's working copy as well as each generated result, including on branches.
+let versions = [{ ...starter, goal: "Original starter" }];
 let curVer = 0;
+
+function saveDraft() {
+  const content = $("content").value, path = $("path").value;
+  const previous = versions[curVer];
+  if (previous.content !== content || previous.path !== path) {
+    versions.push({ path, content, goal: "Manual edits" });
+  }
+}
 
 function renderVersions() {
   const wrap = $("versions");
   wrap.innerHTML = "";
-  if (versions.length <= 1) return; // nothing to switch between until the first build
+  if (versions.length === 1 && atStarter()) return;
   const label = document.createElement("span");
   label.className = "vlabel"; label.textContent = "versions:";
   wrap.appendChild(label);
   versions.forEach((v, i) => {
     const seed = i === 0;
-    const playable = !seed && looksLikeHtml(v.content);
+    const playable = looksLikeHtml(v.content);
     const b = document.createElement("button");
     b.className = "ver" + (i === curVer ? " cur" : "") + (seed ? " seed" : "");
     b.append(seed ? "v0 · seed" : "v" + i);
     if (playable) { const p = document.createElement("span"); p.className = "play"; p.textContent = "▶"; b.appendChild(p); }
-    b.title = seed ? "starting notes — build it first" : (v.goal ? "goal: " + v.goal : "built version " + i);
+    b.title = v.path + " · " + v.goal;
     b.addEventListener("click", () => selectVersion(i));
     wrap.appendChild(b);
   });
 }
 
 function selectVersion(i) {
-  if (i < 0 || i >= versions.length || i === curVer) return;
+  if (i < 0 || i >= versions.length) return;
+  saveDraft();
   editorEdited();
   curVer = i;
+  $("path").value = versions[i].path;
   $("content").value = versions[i].content;
   updatePlayState();
   renderVersions();
 }
 
 function pushVersion(content, goal) {
-  // A build off an older version branches: drop anything after the one being viewed.
-  versions = versions.slice(0, curVer + 1);
-  versions.push({ content, goal });
+  saveDraft();
+  versions.push({ path: $("path").value, content, goal });
   curVer = versions.length - 1;
   renderVersions();
 }
@@ -721,11 +799,11 @@ function pushVersion(content, goal) {
 // ---------- boot ----------
 (async () => {
   renderModelRow("diff"); renderModelRow("apply");
-  versions = [{ content: $("content").value, goal: null }]; curVer = 0; renderVersions();
+  renderVersions();
   try { await handleRedirect(); } catch (e) { $("status").textContent = "sign-in error: " + e.message; }
   renderAuth();
   updatePlayState();
-  loadModels(); // populate prices/tags (and warm the picker) in the background
+  if (getKey()) loadModels();
 })();
 </script>
 </body>

@@ -73,3 +73,56 @@ test('Picture Me keeps the latest upload and releases decoded object URLs', asyn
   assert.equal(h.$('preview').src, '');
   assert.deepEqual(released.sort(), ['new', 'old', 'removed']);
 });
+
+function photoRequests() {
+  const html = readFileSync(new URL('../pictureme.html', import.meta.url), 'utf8');
+  const crop = Promise.withResolvers(), fusion = Promise.withResolvers(), writing = Promise.withResolvers();
+  const state = { requests: 0, crops: 0, key: 'account', photoDataUrl: 'first photo', photoRevision: 1, fuseCount: 1 };
+  const controls = { grid: { appendChild() {} }, errmsg: {}, imgSize: { value: 'portrait' } };
+  const context = {
+    ...state, getKey: () => state.key, $: id => controls[id], updateGo() {}, tile: () => ({}),
+    chipStyles: () => [{}, {}], activeStyles: () => [{}], customText: () => '', stats: {}, paintMeter() {},
+    imgModel: () => 'image', fuseModel: () => 'text', pickSize: () => ({ size: 'auto', aspect: 1 }),
+    cropToAspect: () => { state.crops++; return crop.promise; },
+    synthFusion: () => { writing.resolve(); return fusion.promise; },
+    renderInto: () => { state.requests++; },
+  };
+  const code = [
+    html.slice(html.indexOf('async function prep()'), html.indexOf('function showPhoto(')),
+    html.slice(html.indexOf('let running = false;'), html.indexOf('// ---------- FUSE:')),
+    html.slice(html.indexOf('function runFuse()'), html.indexOf('$("go").onclick = run;')),
+    '({run, runFuse, running: () => running})',
+  ].join('\n');
+  const api = runInNewContext(code, context);
+  return { api, state, context, controls, crop, fusion, writing };
+}
+
+test('Picture Me reserves the run before cropping, then skips a removed photo', async () => {
+  const h = photoRequests();
+  const first = h.api.run(), duplicate = h.api.run();
+  assert.equal(h.state.crops, 1);
+  h.context.photoRevision++;
+  h.context.photoDataUrl = null;
+  h.crop.resolve('crop');
+  await Promise.all([first, duplicate]);
+  assert.equal(h.state.requests, 0);
+  assert.equal(h.api.running(), false);
+  assert.equal(h.controls.errmsg.textContent, '');
+});
+
+test('Picture Me never sends a photo after the account or selection changes during fusion', async () => {
+  for (const change of ['account', 'photo', 'unchanged']) {
+    const h = photoRequests();
+    h.crop.resolve('crop');
+    const pending = h.api.runFuse();
+    await h.writing.promise;
+    h.context.fuseCount = 3;
+    if (change === 'account') h.state.key = 'replacement';
+    if (change === 'photo') h.context.photoRevision++;
+    h.fusion.resolve({ name: 'joined styles' });
+    await pending;
+    assert.equal(h.state.requests, change === 'unchanged' ? 1 : 0);
+    assert.equal(h.api.running(), false);
+    assert.equal(h.controls.errmsg.textContent, '');
+  }
+});

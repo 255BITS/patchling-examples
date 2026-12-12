@@ -100,7 +100,7 @@ test("ignore patterns match the canonical list", () => {
 test("buildPrompt names the path on its own line and states the yes/no rule", () => {
   const prompt = buildPrompt("src/routes/books.js", "export const books = 1;\n", "Add pagination.");
   assert.ok(prompt.startsWith(PROMPT_INSTRUCTIONS));
-  assert.equal(FILTER_PROMPT_VERSION, 3);
+  assert.equal(FILTER_PROMPT_VERSION, 4);
   assert.ok(prompt.includes('starts with exactly "yes" or exactly "no"'));
   assert.ok(prompt.includes("File path:\nsrc/routes/books.js\n"));
   assert.ok(prompt.includes("Add pagination."));
@@ -110,7 +110,7 @@ test("buildPrompt names the path on its own line and states the yes/no rule", ()
   assert.notEqual(twinA, twinB);
 });
 
-test("chat body carries 1024 tokens and reasoning_effort low", () => {
+test("chat body carries 1024 tokens and reasoning_effort none", () => {
   const body = chatRequestBody({
     model: CHEAP_MODEL,
     messages: [{ role: "user", content: "hi" }],
@@ -119,7 +119,7 @@ test("chat body carries 1024 tokens and reasoning_effort low", () => {
     reasoningEffort: DEFAULT_FILTER_REASONING_EFFORT,
   });
   assert.equal(body.max_tokens, 1024);
-  assert.equal(body.reasoning_effort, "low");
+  assert.equal(body.reasoning_effort, "none");
   assert.equal(body.temperature, 0);
 });
 
@@ -140,7 +140,7 @@ test("filterRelevant keeps yes files, drops no files, and fails open", async () 
     log: () => {},
     callLlm: async (req) => {
       seen.push(req);
-      const path = Object.keys(answers).find((item) => req.messages[0].content.includes(`File path:\n${item}\n`));
+      const path = Object.keys(answers).find((item) => req.messages.at(-1).content.includes(`File path:\n${item}\n`));
       return { choices: [{ message: { content: answers[path] } }] };
     },
   });
@@ -148,7 +148,7 @@ test("filterRelevant keeps yes files, drops no files, and fails open", async () 
   assert.equal(seen[0].model, CHEAP_MODEL);
   assert.equal(seen[0].temperature, 0);
   assert.equal(seen[0].maxTokens, 1024);
-  assert.equal(seen[0].reasoningEffort, "low");
+  assert.equal(seen[0].reasoningEffort, "none");
   assert.deepEqual(Object.keys(result.relevant), ["src/routes/books.js", "README.md"]);
   assert.deepEqual(result.files, result.relevant);
   assert.deepEqual(result.dropped, { "src/routes/health.js": "health" });
@@ -164,11 +164,11 @@ test("same content at two paths is two decisions, and a no is not reused", async
   const calls = [];
   const cache = new MemoryCache();
   const callLlm = async (req) => {
-    calls.push(req.messages[0].content);
-    if (req.messages[0].content.includes("File path:\nunrelated.py\n")) {
+    calls.push(req.messages.at(-1).content);
+    if (req.messages.at(-1).content.includes("File path:\nunrelated.py\n")) {
       return { choices: [{ message: { content: "no" } }] };
     }
-    if (req.messages[0].content.includes("File path:\nsrc/target.py\n")) {
+    if (req.messages.at(-1).content.includes("File path:\nsrc/target.py\n")) {
       return { choices: [{ message: { content: "yes" } }] };
     }
     throw new Error("unexpected prompt");
@@ -237,7 +237,7 @@ test("a 4xx that names reasoning_effort is retried once without it", async () =>
       return { choices: [{ message: { content: "no" } }] };
     },
   });
-  assert.deepEqual(seen, ["low", null]);
+  assert.deepEqual(seen, ["none", null]);
   assert.equal(result.dropped["a.js"], "x");
   assert.equal(result.failedOpen, 0);
 });
@@ -315,7 +315,7 @@ test("changed bytes at the same path are classified again", async () => {
   const calls = [];
   const cache = new MemoryCache();
   const callLlm = async (req) => {
-    calls.push(req.messages[0].content);
+    calls.push(req.messages.at(-1).content);
     return { choices: [{ message: { content: "yes" } }] };
   };
   const task = "Edit the target module only.";
@@ -379,6 +379,22 @@ test("a broken model envelope fails open and is not cached", async () => {
   }
 });
 
+test("effort overrides and omission use separate cache entries and wire values", async () => {
+  const cache = new MemoryCache();
+  const sent = [];
+  const callLlm = async (req) => {
+    sent.push(chatRequestBody(req).reasoning_effort);
+    return { choices: [{ message: { content: "yes" } }] };
+  };
+  for (const cached of [false, true]) {
+    for (const options of [{}, { reasoningEffort: "high" }, { reasoningEffort: null }]) {
+      const result = await filterRelevant({ "a.js": "x" }, TASK, { cache, callLlm, ...options });
+      assert.equal(result.decisions[0].cached, cached);
+    }
+  }
+  assert.deepEqual(sent, ["none", "high", undefined]);
+});
+
 test("a rejected reasoning effort is stored under the empty effort key", async () => {
   const cache = new MemoryCache();
   let calls = 0;
@@ -426,14 +442,14 @@ test("a truncated UTF-8 tail keeps the valid prefix", async () => {
     cache: false,
     log: () => {},
     callLlm: async (req) => {
-      body = req.messages[0].content;
+      body = req.messages.at(-1).content;
       return { choices: [{ message: { content: "yes" } }] };
     },
   });
   assert.equal(result.decisions[0].skippedReason, null);
   assert.equal(result.files["a.py"], "a");
   assert.equal(result.relevant["a.py"], "a");
-  assert.equal(body.endsWith("File contents:\na"), true);
+  assert.equal(body.endsWith("File contents:\na\n\nIs this file relevant to the task? yes/no"), true);
   assert.equal(body.includes("\uFFFD"), false);
 });
 
@@ -565,7 +581,7 @@ print(make_cache_key(model="m", task="edit", path="a.js", content=text, max_outp
     cache: false,
     log: () => {},
     callLlm: async (req) => {
-      seen = req.messages[0].content;
+      seen = req.messages.at(-1).content;
       return { choices: [{ message: { content: "yes" } }] };
     },
   });
@@ -595,7 +611,7 @@ test("minified modules are ignored", async () => {
     log: () => {},
     callLlm: async (req) => {
       calls += 1;
-      assert.match(req.messages[0].content, /File path:\nsrc\/app\.js\n/);
+      assert.match(req.messages.at(-1).content, /File path:\nsrc\/app\.js\n/);
       return { choices: [{ message: { content: "yes" } }] };
     },
   });
@@ -735,12 +751,12 @@ print(json.dumps({
   assert.equal(got.fullKey, await makeCacheKey({
     model: "m", task: "edit", path: "a.py", content: "abc", maxOutputTokens: 1024, reasoningEffort: "low", promptVersion: 3, mode: "full", note: "",
   }));
-  assert.equal(got.version, 3);
+  assert.equal(got.version, 4);
   assert.deepEqual(got.patterns, DEFAULT_IGNORE_PATTERNS);
 });
 
 const FIXTURE_PATH = join(REPO_ROOT, "relevance/fixtures/parity/relevance.json");
-const FIXTURE_SHA256 = "dbe5c7033b279be2a0b923d82dffb1349039b051e18a3650b224570374b8914b";
+const FIXTURE_SHA256 = "8dc03a2e48d702c3a86591bd743965db0c6ca30557af232ad2fa64ee246e8d37";
 
 test("parity fixture matches the canonical sha256 and this filter", async () => {
   const raw = readFileSync(FIXTURE_PATH);
@@ -829,6 +845,17 @@ test("parity fixture matches the canonical sha256 and this filter", async () => 
   assert.notEqual(full.sha256, truncated.sha256);
 
   const yes = () => ({ choices: [{ message: { content: "yes" } }] });
+  for (const [model, expected] of Object.entries(fixture.reasoningEffortByModel)) {
+    let request;
+    await filterRelevant({ "a.py": "text" }, "edit", {
+      model, callLlm: async req => { request = req; return yes(); },
+    });
+    assert.equal(request.reasoningEffort, expected, model);
+    assert.deepEqual(request.messages, [
+      { role: "system", content: fixture.systemPrompt },
+      { role: "user", content: fixture.userPrompt.withoutNote.replace("{task}", "edit").replace("{path}", "a.py").replace("{content}", "text") },
+    ]);
+  }
   for (const row of fixture.tokenTruncation) {
     let body = null;
     await filterRelevant({ "a.py": row.text }, "task", {
@@ -837,7 +864,7 @@ test("parity fixture matches the canonical sha256 and this filter", async () => 
       maxTokens: row.maxTokens,
       log: () => {},
       callLlm: async (req) => {
-        body = req.messages[0].content.split("File contents:\n")[1];
+        body = req.messages.at(-1).content.split("File contents:\n")[1].split("\n\nIs this file")[0];
         return yes();
       },
     });
@@ -851,7 +878,7 @@ test("parity fixture matches the canonical sha256 and this filter", async () => 
       maxTokens: null,
       log: () => {},
       callLlm: async (req) => {
-        body = req.messages[0].content.split("File contents:\n")[1];
+        body = req.messages.at(-1).content.split("File contents:\n")[1].split("\n\nIs this file")[0];
         return yes();
       },
     });
@@ -863,7 +890,7 @@ test("parity fixture matches the canonical sha256 and this filter", async () => 
   const cache = new MemoryCache();
   const callLlm = async (req) => {
     calls += 1;
-    seen.push(req.messages[0].content);
+    seen.push(req.messages.at(-1).content);
     return yes();
   };
   const opts = { cache, log: () => {}, callLlm, maxBytes: null, maxTokens: null };
@@ -889,7 +916,7 @@ test("parity fixture matches the canonical sha256 and this filter", async () => 
     maxBytes: null,
     maxTokens: null,
     callLlm: async (req) => {
-      assert.ok(req.messages[0].content.includes(fixture.bom.text));
+      assert.ok(req.messages.at(-1).content.includes(fixture.bom.text));
       return yes();
     },
   });
