@@ -75,5 +75,16 @@
     "original": "TIMEOUT = 30\nRETRIES = 3\nDEBUG = False\nNAME = 'svc'\n",
     "patch": "--- a/cfg.py\n+++ b/cfg.py\n@@ -10,3 +10,3 @@\n TIMEOUT=30\n-RETRIES = 3\n+RETRIES = 5\n DEBUG = false\n",
     "expected": "TIMEOUT = 30\nRETRIES = 5\nDEBUG = False\nNAME = 'svc'\n"
+  },
+  {
+    "id": "edge-empty-and-css-tricky-context-mismatch",
+    "title": "Stale CSS border",
+    "path": "styles/card.css",
+    "note": "The patch expects a different border and padding. After the local comparison, you can try a paid repair. Only the border should change.",
+    "source": "https://github.com/255BITS/patchling/blob/a808d9197998f5cbb89a0f2911206ca115eb7c8c/benchmark/diff-corpus.json",
+    "corpus": "Patchling generated benchmark",
+    "original": ".card {\n  padding: 12px;\n  border: 1px solid #ddd;\n  box-shadow: 0 1px 3px rgba(0,0,0,0.1);\n}\n",
+    "patch": "--- a/styles/card.css\n+++ b/styles/card.css\n@@ -1,5 +1,5 @@\n .card {\n   padding: 16px;\n-  border: 1px solid #ccc;\n+  border: 2px solid #999;\n   box-shadow: 0 1px 3px rgba(0,0,0,0.1);\n }\n",
+    "expected": ".card {\n  padding: 12px;\n  border: 2px solid #999;\n  box-shadow: 0 1px 3px rgba(0,0,0,0.1);\n}\n"
   }
 ]

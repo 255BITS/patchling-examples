@@ -6,7 +6,7 @@
   <title>Static site editor · Patchling examples</title>
   <link rel="stylesheet" href="static-site/editor.css">
   <script type="importmap">
-    {"imports":{"patchling":"https://esm.sh/patchling@0.3.2","fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.4/esm/browser.js"}}
+    {"imports":{"patchling":"https://esm.sh/patchling@0.3.3","fflate":"https://cdn.jsdelivr.net/npm/fflate@0.8.4/esm/browser.js"}}
   </script>
 </head>
 <body>
@@ -24,10 +24,11 @@
         <div id="account" hidden>
           <label for="key">NanoGPT API key</label>
           <input type="password" id="key" autocomplete="off" spellcheck="false">
-          <p>Generate sends your goal and site files to NanoGPT using your account.</p>
+          <p>Generate sends your goal and site files to NanoGPT. Your account may be charged.</p>
         </div>
         <p id="sample-note">Try a saved patch with no model call.</p>
         <button id="run" class="primary" disabled>Apply sample</button>
+        <button id="stop" data-request-status="status" hidden>Stop</button>
         <section class="files"><h2>Project files</h2><ul id="files"></ul></section>
       </aside>
       <section class="canvas" aria-label="Site workspace">
@@ -35,18 +36,22 @@
           <div><button id="preview" aria-pressed="true">Preview</button><button id="source" aria-pressed="false">Source</button></div>
         </div>
         <iframe id="frame" title="Site preview" sandbox="allow-same-origin" srcdoc="<!doctype html><html lang='en'><head><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=&quot;default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'&quot;></head><body></body></html>"></iframe>
+        <p id="edit-note" hidden>Editing the source clears Undo patch.</p>
         <textarea id="editor" aria-label="File source" spellcheck="false" hidden></textarea>
+        <p class="note">Preview shows local pages and styles. The ZIP includes the full source, including any scripts and external links. Review it before publishing.</p>
       </section>
     </div>
     <section class="result" aria-label="Patch result">
       <div class="result-line"><p id="status" role="status">Loading project…</p><button id="undo" disabled>Undo patch</button></div>
       <ul id="changes"></ul>
-      <details id="patch" hidden><summary>View unified diff</summary><pre id="diff"></pre></details>
+      <details id="patch" hidden><summary>View unified diff</summary><pre role="group" id="diff" tabindex="0" aria-label="Unified diff"></pre></details>
     </section>
   </main>
+  <script src="request-focus.js"></script>
+  <script src="module-error.js"></script>
   <script type="module">
     import("./static-site/editor.mjs").catch(() => {
-      document.getElementById("status").textContent = "Could not load the editor. Serve the example over HTTP and check your connection.";
+      showModuleError('status', 'Could not load the editor.');
     });
   </script>
 </body>

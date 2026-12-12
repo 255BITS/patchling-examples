@@ -6,12 +6,29 @@
 <title>MARVIS</title>
 <!-- bootstrap: just enough to avoid a white flash before the theme (style.css, from config) paints -->
 <style>
+  button.link[data-request-status] { min-height: 2.75rem; padding: .35rem .8rem; border: 1px solid currentColor; border-radius: .5rem; font-weight: 600; }
   :root { color-scheme: dark; }
   html, body { margin: 0; background: #06080f; }
   body { color: #dbe7ff; font: 15px/1.55 ui-sans-serif, system-ui, sans-serif; }
+  #files .ftab { max-width: 100%; box-sizing: border-box; }
+  .ftab button { font: inherit; background: transparent; color: inherit; padding: .15rem; border: 0; cursor: pointer; overflow-wrap: anywhere; }
+  #files .ftab .x { opacity: .8; min-width: 1.3rem; }
+  #activelabel, #changes, #share-status, #preview-status { overflow-wrap: anywhere; }
+  #preview-status { margin: .45rem 0; font-size: .85rem; }
+  #preview-status:empty { display: none; }
+  #authnote:empty, #storage-alert:empty { display: none; }
+  #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
+  .pickerhead { display: flex; gap: .6rem; justify-content: space-between; align-items: center; margin-bottom: .4rem; font-size: .82rem; }
+  #modellist button { flex-wrap: wrap; }
+  #modelpicker #modellist button { gap: .25rem .8rem; }
+  #modellist .price { margin-left: auto; }
+  #modellist .mname { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .modelrow [id^="modelprice-"] { display: block; min-height: 1.5em; font-size: .78rem; }
+  @media (max-width: 560px) { #modelsearch { font-size: 16px; } }
 </style>
 <!-- the whole look of the page is injected here from MARVIS's style.css config -->
 <style id="theme"></style>
+<link rel="stylesheet" href="account-controls.css" />
 </head>
 <body>
 <style>
@@ -20,10 +37,30 @@
   #banner a { font-size: inherit; color: #8ab4ff; }
   #banner .sep { opacity: .4; margin: 0 .5rem; }
   /* page-structural bits that should NOT be re-themed by style.css */
-  #chatmeta { font-size: .74rem; min-height: 1em; margin-top: .4rem; }
+  #chatmeta, #persistence, #config-alert, .help { font-size: .8rem; margin: .45rem 0; color: var(--dim); }
+  #chatmeta:empty, #persistence:empty, #config-alert:empty { display: none; }
+  #config-alert, #persistence, #facebar.err { color: var(--danger); }
+  #shared { background: var(--panel2); border: 1px solid var(--cy-line); padding: 1rem; border-radius: .6rem; margin-bottom: 1rem; }
+  #shared p { margin-top: 0; }
+  #stage-chat, #chatmeta, #appH1, .heroinfo, .modelrow, #facebar, #toast { overflow-wrap: anywhere; }
+  .facebtns, .saybar { flex-wrap: wrap; }
+  .saybar input { flex: 1 1 16rem; min-width: min(14rem, 100%); }
+  .saybar input::placeholder { color: var(--dim); opacity: 1; }
+  @media (max-width: 560px) {
+    .saybar input { flex-basis: 100%; font-size: 1rem; }
+  }
+  #share-url { margin-top: .5rem; }
+  @media (max-width: 450px) {
+    .stage { padding: .9rem; }
+    .portrait { width: 94px; height: 127px; }
+    .heroinfo h2 { font-size: 1.18rem; }
+    .hero { gap: .8rem; }
+    .facebtns { gap: .5rem; }
+  }
   .stash label { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
   .stash label input { width: auto; }
   .blink { animation: blink 1s step-start infinite; }
+  @media (prefers-reduced-motion: reduce) { #facePh, .blink, .spin { animation: none; } }
   @keyframes blink { 50% { opacity: 0; } }
 </style>
 <div id="banner">
@@ -33,22 +70,31 @@
 </div>
 <header>
   <h1 id="appH1">◉ MARVIS</h1>
-  <span id="status">checking…</span>
+  <span id="status" role="status" tabindex="-1">checking…</span>
+  <span id="storage-alert" role="status"></span>
+  <span id="authnote" role="status"></span>
   <a id="signin" href="#" style="display:none">Sign in with NanoGPT</a>
-  <button id="pastebtn" class="link" style="display:none">paste key</button>
-  <button id="signout" class="link" style="display:none">sign out</button>
+  <button id="pastebtn" class="link" style="display:none">Paste key</button>
+  <button id="signout" class="link" style="display:none">Sign out</button>
 </header>
 
 <p class="tagline" id="tagline"></p>
+<div id="shared" hidden>
+  <p>This link contains a character, including its theme and possibly a conversation. Open only if you trust the sender. Opening replaces the character and chat saved in this browser. Save your current copy first if you want to keep it.</p>
+  <button class="go" id="open-shared">Open shared copy</button>
+  <button class="go" id="dismiss-shared">Keep mine</button>
+</div>
+<div id="config-alert" role="status"></div>
+<div id="engine-alert" role="status">Loading Patchling…</div>
 
 <div id="key">
   <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
-  <button id="keysave" class="link">save key</button>
-  <span class="faint" style="font-size:.76rem">— from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
+  <button id="keysave" class="link">Save</button>
+  <span class="faint" style="font-size:.76rem">Get a key from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
 <!-- ============ THE STAGE ============ -->
-<div class="stage">
+<div class="stage" inert>
   <div class="hero">
     <div class="portrait">
       <img id="face" alt="" />
@@ -62,64 +108,73 @@
       <div class="facebtns">
         <button id="renderface" class="link">🎨 render face</button>
         <button id="newface" class="link">🎲 new look</button>
+        <button id="stop-face" data-request-status="facebar" class="link" hidden>Stop render</button>
       </div>
     </div>
   </div>
-  <div id="facebar"></div>
+  <div id="facebar" role="status"></div>
 
-  <div id="stage-chat"></div>
+  <div id="stage-chat" role="region" aria-label="Conversation" tabindex="0"></div>
   <div id="thinking"><span class="spin">◐</span> <span id="thinktext">thinking…</span></div>
 
   <div class="saybar">
-    <input id="chatinput" placeholder="message MARVIS…" />
-    <button id="send" class="go primary" style="margin-top:0">▶ send</button>
+    <input id="chatinput" aria-label="Message" placeholder="message MARVIS…" />
+    <button id="send" disabled class="go primary" style="margin-top:0">▶ send</button>
+    <button id="stop-chat" data-request-status="chatmeta" class="go" hidden>Stop reply</button>
   </div>
-  <div id="chatmeta" class="faint"></div>
+  <div id="chatmeta" role="status"></div>
+  <input id="unsent" aria-label="Previous unsent message" readonly hidden />
 
   <div class="stash">
     <span class="faint">keep it:</span>
     <button id="savebtn">💾 save</button><span class="sep">·</span>
     <button id="loadbtn">📂 load</button><span class="sep">·</span>
     <button id="sharebtn">🔗 share link</button>
-    <label title="include the chat log in the share link"><input type="checkbox" id="sharetalk" checked /> with conversation</label><span class="sep">·</span>
+    <label title="Include chat.md and memory.md in the link"><input type="checkbox" id="sharetalk" /> include chat &amp; memory</label><span class="sep">·</span>
     <button id="clearbtn">🧹 clear conversation</button>
     <input id="loadfile" type="file" accept="application/json,.json" style="display:none" />
   </div>
-  <div id="toast"></div>
+  <p class="help">This browser saves your files and conversation. Shared links include the character files, mood and theme, and omit the image and key. Review the files below before sharing.</p>
+  <input id="share-url" aria-label="Copy this link" readonly hidden />
+  <div id="toast" role="status"></div>
+  <div id="persistence" role="status"></div>
 </div>
 
 <!-- ============ UNDER THE HOOD ============ -->
-<button id="hoodbtn">⌄ under the hood — change its personality &amp; see every file</button>
+<button disabled id="hoodbtn" aria-expanded="false" aria-controls="workshop">⌄ under the hood — change its personality &amp; see every file</button>
 <div id="workshop">
-  <label style="margin-top:0">✦ Change its personality</label>
+  <label for="direction" style="margin-top:0">✦ Change its personality</label>
+  <p class="help">Apply sends the files and recent conversation to the selected models. Leave this blank to update mood and memory using the default direction in config.json. Render a changed portrait separately.</p>
   <div class="saybar" style="margin-top:.4rem">
-    <input id="direction" placeholder="e.g. “it grows anxious and the lab dims to a cold red”" />
+    <input id="direction" placeholder="e.g. Be more curious" />
     <button id="run" class="go primary" style="margin-top:0">✦ apply</button>
     <button id="undo" class="go" style="margin-top:0" disabled>↶ undo</button>
   </div>
 
-  <div id="modelrow" class="modelrow" style="margin-top:1rem">Story model: <b id="modelname-diff">…</b> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span> <button class="link modelchange" data-target="diff">change</button></div>
-  <div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span> <button class="link modelchange" data-target="apply">change</button></div>
+  <div id="modelrow" class="modelrow" style="margin-top:1rem">Chat &amp; personality model: <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change chat and personality model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
+  <div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
   <div id="modelpicker">
-    <input id="modelsearch" placeholder="Filter text models or type an exact ID…" autocomplete="off" />
+    <div class="pickerhead"><b id="pickertarget"></b><button type="button" id="modelcancel" class="link">Cancel</button></div>
+    <input id="modelsearch" aria-label="Search models or enter a model ID" placeholder="Search or enter ID" autocomplete="off" />
     <div id="modellist"></div>
-    <div class="faint" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount"></span> · presets first · price = $ in / $ out per 1M · Enter to use exact text</div>
+    <div class="faint" style="font-size:.75rem;margin-top:.3rem"><span id="modelcount" role="status"></span> · presets first · USD in / out per 1M tokens · Enter uses the exact ID · Esc cancels</div>
   </div>
 
-  <label style="margin-top:1rem">Its files <span class="faint">— the personality pass can rewrite any of these except <code>chat.md</code>. The <span style="color:var(--gold)">config</span> files hot-reload on edit: <code>config.json</code> · <code>brief.md</code> · <code>style.css</code>. Everything travels in save / share.</span></label>
+  <label style="margin-top:1rem">Its files <span class="faint">— the personality pass keeps <code>chat.md</code> and <code>talkingto.md</code> read-only. The <span style="color:var(--gold)">config</span> files hot-reload on edit: <code>config.json</code> · <code>brief.md</code> · <code>style.css</code>. Manual edits clear personality undo.</span></label>
   <div id="files"></div>
   <label id="activelabel" for="editor" style="font-family:ui-monospace,monospace">…</label>
   <textarea id="editor" rows="14" spellcheck="false"></textarea>
 
   <div id="progress">
-    <span class="spin">◐</span> <b id="phase">starting…</b> · ⏱ <span id="elapsed">0.0</span>s
+    <span class="spin">◐</span> <b id="phase" role="status">starting…</b> <button id="stop-apply" data-request-status="phase" data-request-field="direction" type="button" class="link" hidden>Stop</button> · ⏱ <span id="elapsed">0.0</span>s
+    <div id="requestSummary" style="overflow-wrap:anywhere"></div>
     <div class="metrics">↓ <span id="inTok">0</span> in · ↑ <span id="outTok">0</span> out · <span id="cost">$0.00000</span> <span id="livelabel" class="faint"></span></div>
   </div>
-  <div id="changes"></div>
+  <div id="changes" role="status"></div>
 
   <details>
     <summary>Generated diff <span class="faint">(one beat, applied across the story files)</span></summary>
-    <pre id="diff" class="diff" style="margin-top:.4rem"></pre>
+    <pre id="diff" role="region" aria-label="Generated diff" tabindex="0" class="diff" style="margin-top:.4rem"></pre>
   </details>
 </div>
 
@@ -127,7 +182,10 @@
   <b>More patchling examples</b> · <a href="index.html">diff → smartapply</a> · <a href="overlay.html">🎬 video overlay</a> · <a href="object3d.html">🧊 3d studio</a> · <a href="comic.html">📖 comic</a> · <a href="relevance.html">relevance filter</a> · <a href="count.html">🔢 count to 100</a>
 </footer>
 
+<script src="request-focus.js"></script>
+<script src="browser-settings.js"></script>
 <script type="module">
+const pageSettings = window.PatchlingSettings || window.localStorage;
 const $ = (id) => document.getElementById(id);
 
 // ===================================================================
@@ -139,12 +197,12 @@ const $ = (id) => document.getElementById(id);
 const IMG_MODEL_DEFAULT = "hidream-i1-fast";
 const IMG_SIZE_DEFAULT  = "768x1024";
 const DEFAULT_NOTE_FALLBACK = "Let it drift a little: nudge its mood to match the recent conversation, and add a memory bullet if something noteworthy happened. Leave its soul, look and the page theme unless they clearly should change.";
-const BRIEF_FALLBACK = "The boss wants to change who this character is. Make that one change real by editing the persona files: mood.md (rewrite), memory.md (append a bullet if worth keeping), soul.md (only for a deep shift), portrait.md (only if the look changes — it re-renders the face), config.json and style.css (only if the request calls for it). You do not have access to chat.md. Apply only the requested change, keep it coherent, invent nothing unrelated.";
+const BRIEF_FALLBACK = "The boss wants to change who this character is. Make that one change real by editing the persona files: mood.md (rewrite), memory.md (append a bullet if worth keeping), soul.md (only for a deep shift), portrait.md (only if the look changes), config.json and style.css (only if the request calls for it). You do not have access to chat.md. Apply only the requested change, keep it coherent, invent nothing unrelated.";
 const CONFIG_FILES = new Set(["config.json", "brief.md", "style.css"]); // app/theme/prompt files — tinted gold; MARVIS can edit these too
 
 // The tagline is fixed page chrome, not part of the persona — it lives here as a constant
 // rather than in config.json, so it never gets persisted into a save / share and goes stale.
-const TAGLINE = `<b>Open-weights, and yours forever (#keep4o).</b> Its <span class="glow">soul</span>, <span class="glow">mood</span> and <span class="glow">memory</span> are plain files you own. Reshape who it is below with one <b>patchling</b> pass. <b>🔗 share</b> folds the whole being into the link — no server, no account.`;
+const TAGLINE = `<b>Open-weights, and yours forever (#keep4o).</b> Its <span class="glow">soul</span>, <span class="glow">mood</span> and <span class="glow">memory</span> are plain files you own. Change its personality under the hood. <b>Send</b>, <b>apply</b> and portrait requests use your NanoGPT account and may cost money.`;
 
 // the factory MARVIS, embedded so file:// works offline; the marvis/ folder overrides it when served
 const EMBEDDED_CONFIG = {
@@ -164,14 +222,14 @@ const EMBEDDED_BRIEF = `You are the keeper of MARVIS — a sardonic, brilliant, 
 - soul.md — its core character. Edit only when the change touches who it fundamentally is.
 - mood.md — rewrite to reflect its emotional state after the change.
 - memory.md — if the change is something it should carry forward, append ONE new bullet at the end (newest last). Otherwise leave it.
-- portrait.md — how it looks. ONLY edit it when its visible appearance should change (its glow, expression, the lab around it). Editing it re-renders its face, so leave it alone otherwise.
+- portrait.md — how it looks. ONLY edit it when its visible appearance should change (its glow, expression, the lab around it). The user can render the new look separately.
 - config.json — its name and the page copy (title/role). Rename it only on a real, earned shift.
 - style.css — the look of the whole page. Re-skin it when the change calls for it (it turns cold and red; it goes warm and gold).
 - brief.md — these very rules. Evolve them only sparingly and on purpose.
 talkingto.md is the boss — read it, never change it. You do NOT have access to chat.md, the live conversation: never write dialogue or narration, and never try to create or edit chat.md. Apply ONLY the change the boss describes, keep it coherent across the files, and invent nothing unrelated. Keep MARVIS deadpan, witty, a little menacing, and ultimately loyal.`;
 const EMBEDDED_STYLE = `:root {
   color-scheme: dark;
-  --bg: #06080f; --ink: #dbe7ff; --dim: #8aa0c6; --faint: #5d6f93;
+  --bg: #06080f; --ink: #dbe7ff; --dim: #8aa0c6; --faint: #90a6ca;
   --cy: #39e0ff; --cy-soft: #39e0ff22; --cy-line: #39e0ff55;
   --gold: #ffb547; --danger: #ff6b6b; --line: #243450;
   --panel: #0d1426; --panel2: #111a30;
@@ -253,8 +311,8 @@ button:disabled { opacity: .45; cursor: default; box-shadow: none; }
 .bubble { padding: .55rem .85rem; border-radius: 1rem; line-height: 1.5; }
 .turn.left .bubble  { background: #0e2034; border: 1px solid var(--cy-line); border-bottom-left-radius: .25rem; box-shadow: 0 0 18px #39e0ff14; }
 .turn.right .bubble { background: #2a2118; border: 1px solid #6b5326; border-bottom-right-radius: .25rem; }
-.bubble i { opacity: .6; font-weight: 300; color: var(--dim); } /* in-bubble *aside* — physical action, not spoken words */
-.narration { font-style: italic; font-weight: 300; color: var(--dim); opacity: .85; font-size: .82rem;
+.bubble i { font-weight: 300; color: var(--dim); } /* in-bubble *aside* — physical action, not spoken words */
+.narration { font-style: italic; font-weight: 300; color: var(--dim); font-size: .82rem;
              line-height: 1.5; letter-spacing: .02em; text-align: center; max-width: 58ch;
              margin: .55rem auto; padding: .1rem 1.2rem; }
 .narration::before, .narration::after { content: "—"; color: var(--faint); margin: 0 .5rem; font-style: normal; }
@@ -377,15 +435,16 @@ const SEED_ORDER = Object.keys(EMBEDDED_SEED);
 $("theme").textContent = EMBEDDED_SEED["style.css"];
 
 // ---------- patchling (dynamic import so the theme above paints first) ----------
-const { buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply } =
-  await import("https://esm.sh/patchling@0.3.2");
+// Loading the patch engine must not block account, editor or preview controls.
+let buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply;
+const engineReady = import("https://esm.sh/patchling@0.3.3").catch(() => ({}));
 
 // ---------- endpoints + runtime config (filled by applyConfig) ----------
 const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL;
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
-  const saved = localStorage.getItem(key)?.trim();
+  const saved = pageSettings.getItem(key)?.trim();
   return saved && saved !== "xiaomi/mimo-v2.5-pro-ultraspeed" ? saved : fallback;
 };
 const NANOGPT = "https://nano-gpt.com";
@@ -397,7 +456,7 @@ let NAME = "MARVIS";
 let USER_NAMES = new Set(["boss", "you", "sir", "mikkel", "me", "user"]);
 let IMG_MODEL = IMG_MODEL_DEFAULT, IMG_SIZE = IMG_SIZE_DEFAULT;
 let DEFAULT_NOTE = DEFAULT_NOTE_FALLBACK;
-let lastGoodConfig = {};
+let lastGoodConfig = {}, configInvalid = false;
 
 let MODEL = storedModel("ngpt_model", DEFAULT_MODEL);
 let APPLY = storedModel("ngpt_apply_model", APPLY_DEFAULT);
@@ -406,74 +465,64 @@ let pickerTarget = "diff";
 if (location.hostname === "127.0.0.1") location.hostname = "localhost";
 
 // ---------- key storage ----------
-const getKey = () => localStorage.getItem("ngpt_key");
-const setKey = (k) => { k ? localStorage.setItem("ngpt_key", k) : localStorage.removeItem("ngpt_key"); $("keyinput").value = ""; invalidateModels(); };
+const getKey = () => pageSettings.getItem("ngpt_key");
+const setKey = (k) => { k ? pageSettings.setItem("ngpt_key", k) : pageSettings.removeItem("ngpt_key"); $("keyinput").value = ""; accountChanged(); };
 addEventListener("storage", (event) => {
-  if (event.key === "ngpt_key" || event.key === null) { invalidateModels(); renderAuth(); }
+  if (event.key === "ngpt_key" || event.key === null) { accountChanged(); renderAuth(); }
 });
 
 // ---------- browser OAuth PKCE ----------
-const REDIRECT_URI = location.origin + location.pathname;
-const b64url = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function b64url(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 const b64urlToBytes = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
-const rand = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
-const sha256url = async (s) => b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+function signIn(returning = false) {
+  if (location.protocol === "file:" || !pageSettings.signIn) {
+    $("pastebtn").click();
+    $("authnote").textContent = "Use a key here. Browser sign-in needs the demo scripts on localhost or HTTPS.";
+    return;
+  }
+  return pageSettings.signIn("MARVIS", () => !!$("direction").value || !!$("chatinput").value, setKey, returning);
+}
 
-async function clientId() {
-  const cached = JSON.parse(localStorage.getItem("ngpt_client") || "null");
-  if (cached && cached.redirect === REDIRECT_URI) return cached.id;
-  const r = await fetch(`${NANOGPT}/oauth/register`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_name: "MARVIS", redirect_uris: [REDIRECT_URI],
-      grant_types: ["authorization_code"], response_types: ["code"], token_endpoint_auth_method: "none" }),
-  });
-  if (!r.ok) throw new Error("register " + r.status);
-  const id = (await r.json()).client_id;
-  localStorage.setItem("ngpt_client", JSON.stringify({ id, redirect: REDIRECT_URI }));
-  return id;
+function accountChanged() {
+  invalidateModels();
+  applyController?.abort("account");
+  if (chatRunning) invalidateChat("Account changed. Reply stopped.");
+  cancelFace("Account changed. Portrait stopped.");
 }
-async function signIn() {
-  const id = await clientId();
-  const verifier = rand(32), state = rand(16);
-  sessionStorage.setItem("pkce", JSON.stringify({ verifier, state, id }));
-  const u = new URL(`${NANOGPT}/oauth/authorize`);
-  u.search = new URLSearchParams({
-    response_type: "code", client_id: id, redirect_uri: REDIRECT_URI, scope: "api.use models.read",
-    state, code_challenge: await sha256url(verifier), code_challenge_method: "S256", invitation_code: "FXrrGWE4",
-  }).toString();
-  location.assign(u.toString());
-}
-async function handleRedirect() {
-  const p = new URLSearchParams(location.search);
-  if (!p.has("code") && !p.has("error")) return;
-  history.replaceState({}, "", REDIRECT_URI + location.hash);
-  const saved = JSON.parse(sessionStorage.getItem("pkce") || "null");
-  sessionStorage.removeItem("pkce");
-  if (p.get("error")) throw new Error(p.get("error"));
-  if (!saved || p.get("state") !== saved.state) throw new Error("state mismatch");
-  const r = await fetch(`${NANOGPT}/oauth/token`, {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", client_id: saved.id,
-      redirect_uri: REDIRECT_URI, code: p.get("code"), code_verifier: saved.verifier }),
-  });
-  if (!r.ok) throw new Error("token exchange: " + (await r.text()));
-  setKey((await r.json()).access_token);
-}
+
 function renderAuth() {
   const signed = !!getKey();
-  $("status").textContent = signed ? "online ✓" : "offline — sign in to wake it";
+  $("status").textContent = signed ? (pageSettings.isTemporary?.("ngpt_key") ? "key in this tab" : "key saved") : "sign in to chat";
+  if (signed) { $("keyinput").value = ""; $("key").style.display = "none"; }
   $("signin").style.display = signed ? "none" : "";
   $("pastebtn").style.display = signed ? "none" : "";
   $("signout").style.display = signed ? "" : "none";
-  $("run").disabled = !signed || applying;
-  $("send").disabled = !signed || chatRunning;
-  $("renderface").disabled = !signed;
-  $("newface").disabled = !signed;
+  updateActions();
 }
-$("signin").addEventListener("click", (e) => { e.preventDefault(); signIn().catch((err) => $("status").textContent = "sign-in error: " + err.message); });
+$("signin").addEventListener("click", event => { event.preventDefault(); signIn(); });
 $("pastebtn").addEventListener("click", () => { $("key").style.display = "block"; $("keyinput").focus(); });
-$("keysave").addEventListener("click", () => { const k = $("keyinput").value.trim(); if (k) { setKey(k); $("key").style.display = "none"; renderAuth(); } });
-$("signout").addEventListener("click", () => { setKey(null); renderAuth(); });
+$("keyinput").addEventListener("keydown", event => {
+  if (event.isComposing) return;
+  if (event.key === "Enter") { event.preventDefault(); $("keysave").click(); }
+  if (event.key === "Escape") {
+    $("keyinput").value = "";
+    $("key").style.display = "none";
+    $("pastebtn").focus();
+  }
+});
+$("keysave").addEventListener("click", () => {
+  const key = $("keyinput").value.trim();
+  if (!key) return;
+  setKey(key);
+  renderAuth();
+  $("status").focus();
+});
+$("signout").addEventListener("click", () => { setKey(null); renderAuth(); $("status").focus(); });
 
 // ---------- model selection ----------
 let allModels = null, topOrder = new Map();
@@ -489,7 +538,7 @@ const LABS = [
 ];
 const PINNED = [DEFAULT_MODEL, "xiaomi/mimo-v2.6-pro", "z-ai/glm-5.3-flash"];
 const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:(low|medium|high|thinking)|cheaper|multi-agent|-\d+b\b|a\d+b\b|^tee\//i;
-const px = (x) => (x == null ? null : "$" + Number(x).toFixed(2));
+const px = (x) => x > 0 && x < .01 ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
 const priceOf = (id) => (allModels || []).find((m) => m.id === id);
 function computeTop() {
   const ids = new Set(allModels.map((m) => m.id));
@@ -506,8 +555,8 @@ function computeTop() {
 const rank = (id) => (topOrder.has(id) ? topOrder.get(id) : 1e9);
 const selectedFor = (target) => (target === "apply" ? APPLY : MODEL);
 function setModel(id, target) {
-  if (target === "apply") { APPLY = id; localStorage.setItem("ngpt_apply_model", id); }
-  else { MODEL = id; localStorage.setItem("ngpt_model", id); }
+  if (target === "apply") { APPLY = id; pageSettings.setItem("ngpt_apply_model", id); }
+  else { MODEL = id; pageSettings.setItem("ngpt_model", id); }
   renderModelRow(target);
 }
 function renderModelRow(target) {
@@ -516,7 +565,8 @@ function renderModelRow(target) {
   const m = listed || { id };
   $(`modelname-${target}`).textContent = id;
   $(`modelprice-${target}`).textContent = modelsLoaded && !listed ? "Unlisted ID · check before running"
-    : m.prompt != null ? `(${px(m.prompt)} / ${px(m.completion)} per 1M)` : "";
+    : m.prompt != null ? px(m.prompt) + " in / " + px(m.completion) + " out per 1M tokens"
+    : allModels ? "Price unavailable" : "";
   $(`modeltags-${target}`).replaceChildren(...tagEls(m));
 }
 async function loadModels() {
@@ -572,13 +622,20 @@ async function loadModels() {
   })();
   return request.promise;
 }
+let pickerTrigger = null;
+function closeModelPicker(restoreFocus = true) {
+  $("modelpicker").style.display = "none";
+  pickerTrigger?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) pickerTrigger?.focus();
+  pickerTrigger = null;
+}
 function invalidateModels() {
   allModels = null;
   modelsLoaded = false;
   modelsKey = null;
   modelsRequest = null;
   topOrder = new Map();
-  $("modelpicker").style.display = "none";
+  closeModelPicker(false);
   $("modellist").innerHTML = "";
   $("modelcount").textContent = "";
   renderModelRow("diff"); renderModelRow("apply");
@@ -595,17 +652,18 @@ function tagEls(m) {
 }
 function modelButton(m) {
   const b = document.createElement("button");
-  if (m.id === selectedFor(pickerTarget)) b.className = "sel";
+  if (m.id === selectedFor(pickerTarget)) { b.className = "sel"; b.setAttribute("aria-current", "true"); }
   const left = document.createElement("span"); left.className = "mname";
   const name = document.createElement("span"); name.textContent = m.id;
   left.append(name, ...tagEls(m));
   const price = document.createElement("span"); price.className = "price";
   price.textContent = m.prompt != null ? `${px(m.prompt)} / ${px(m.completion)}` : "—";
   b.append(left, price);
-  b.addEventListener("click", () => { setModel(m.id, pickerTarget); $("modelpicker").style.display = "none"; });
+  b.addEventListener("click", () => { setModel(m.id, pickerTarget); closeModelPicker(); });
   return b;
 }
 function renderModelList() {
+  if (modelsRequest || !pickerTrigger) return;
   const q = $("modelsearch").value.trim().toLowerCase();
   const matches = (allModels || []).filter((m) => m.id.toLowerCase().includes(q));
   const shown = matches;
@@ -624,15 +682,30 @@ function renderModelList() {
 for (const btn of document.querySelectorAll(".modelchange")) {
   btn.addEventListener("click", async () => {
     const target = btn.dataset.target;
-    const same = $("modelpicker").style.display === "block" && pickerTarget === target;
+    const same = pickerTrigger === btn;
+    closeModelPicker(false);
+    if (same) return;
     pickerTarget = target;
-    $("modelpicker").style.display = same ? "none" : "block";
-    if (!same) { $("modelsearch").value = ""; $("modellist").innerHTML = "<div class='faint'>loading…</div>"; await loadModels(); renderModelList(); $("modelsearch").focus(); }
+    pickerTrigger = btn;
+    btn.setAttribute("aria-expanded", "true");
+    $("modelpicker").style.display = "block";
+    $("pickertarget").textContent = btn.getAttribute("aria-label");
+    $("modelsearch").value = "";
+    $("modelsearch").setAttribute("aria-label", btn.getAttribute("aria-label") + ". Search or enter a model ID");
+    $("modelsearch").focus();
+    $("modellist").textContent = "";
+    $("modelcount").textContent = "Loading models…";
+    await loadModels();
+    if (pickerTrigger === btn) renderModelList();
   });
 }
+$("modelpicker").addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); closeModelPicker(); }
+});
+$("modelcancel").addEventListener("click", () => closeModelPicker());
 $("modelsearch").addEventListener("input", renderModelList);
 $("modelsearch").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { const v = $("modelsearch").value.trim(); if (v) { setModel(v, pickerTarget); $("modelpicker").style.display = "none"; } }
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); const v = $("modelsearch").value.trim(); if (v) { setModel(v, pickerTarget); closeModelPicker(); } }
 });
 
 // ---------- streaming LLM client injected into patchling ----------
@@ -652,7 +725,7 @@ async function readCompletionStream(response, onChunk) {
   if (!response.body || typeof response.body.getReader !== "function") throw new Error("No completion stream");
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let buffer = "", dataLines = [], content = "", pricing = null, finished = false, finishReason = null;
-  let endedWithCR = false;
+  let endedWithCR = false, sawText = false;
   const incomplete = (message) => { const error = new Error(message); error.name = "IncompleteCompletionError"; return error; };
   const dispatch = () => {
     if (!dataLines.length) return false;
@@ -664,8 +737,13 @@ async function readCompletionStream(response, onChunk) {
     catch { throw incomplete("Invalid JSON data in completion stream"); }
     if (chunk.error) throw new Error("LLM stream error: " + JSON.stringify(chunk.error));
     const reason = chunk.choices?.[0]?.finish_reason;
-    if (reason === "length" || reason === "content_filter") throw incomplete("Incomplete completion: " + reason);
-    const text = chunk.choices?.[0]?.delta?.content;
+    if (reason === "length" || reason === "max_tokens") throw incomplete("The reply hit the model’s output limit. Try a smaller request.");
+    if (["content_filter", "refusal", "error", "cancelled", "canceled", "tool_calls", "function_call"].includes(reason)) throw incomplete("Incomplete completion: " + reason);
+    const delta = chunk.choices?.[0]?.delta;
+    if (delta?.tool_calls?.length || delta?.function_call || delta?.refusal) throw incomplete("Tool call or refusal in a text response.");
+    const text = delta?.content;
+    if (typeof text === "string") sawText = true;
+    if (text != null && typeof text !== "string") throw incomplete("Invalid text in completion stream");
     if (finishReason != null && text) throw incomplete("Received content after the final choice");
     if (reason != null) finishReason = reason;
     if (typeof text === "string") content += text;
@@ -696,7 +774,8 @@ async function readCompletionStream(response, onChunk) {
     buffer += decoder.decode();
     if (!finished && buffer) finished = line(buffer);
     if (!finished) finished = dispatch();
-    if (!finished && !["stop", "tool_calls", "function_call"].includes(finishReason)) throw incomplete("Stream ended before a terminal completion event");
+    if (!finished && finishReason !== "stop") throw incomplete("Stream ended before a terminal completion event");
+    if (!sawText) throw incomplete("The model stream returned no assistant text.");
     return { content, pricing };
   } finally {
     try { if (typeof reader.cancel === "function") Promise.resolve(reader.cancel()).catch(() => {}); } catch { /* preserve result/error */ }
@@ -705,7 +784,8 @@ async function readCompletionStream(response, onChunk) {
 }
 
 function streamingCallLlm(phase) {
-  return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0 }) => {
+  return async ({ apiKey, baseUrl, model, messages, maxTokens = null, temperature = 1.0, signal }) => {
+    signal?.throwIfAborted();
     if (!apiKey || apiKey !== getKey()) throw new Error("The signed-in account changed. Start a new request.");
     $("phase").textContent = phase;
     const inEst = messages.reduce((s, m) => s + words(typeof m.content === "string" ? m.content : JSON.stringify(m.content)), 0);
@@ -724,16 +804,27 @@ function streamingCallLlm(phase) {
     let r;
     try {
       r = await fetch(endpoint, {
+        signal,
         method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         // No max_tokens by default → let the model emit its full output (avoids silent
         // truncation that produces an unparseable diff). Callers may still pass a cap.
         body: JSON.stringify({ model, messages, ...(maxTokens ? { max_tokens: maxTokens } : {}), temperature, stream: true }),
       });
-    } catch (e) { finishEstimate(); paintUsage(); throw e; }
-    if (!r.ok) { finishEstimate(); paintUsage(); throw new Error(`LLM ${r.status}: ${await r.text()}`); }
+    } catch (e) {
+      if (!signal?.aborted) { finishEstimate(); prog.cost = NaN; paintUsage(); }
+      throw e;
+    }
+    signal?.throwIfAborted();
+    if (!r.ok) {
+      finishEstimate(); prog.cost = NaN; paintUsage();
+      throw new Error(r.status === 401 || r.status === 403
+        ? "NanoGPT rejected this key. Sign out and sign in again."
+        : "NanoGPT request failed (HTTP " + r.status + ").");
+    }
     let content = "", reasoning = "", pricing = null, lastTick = 0;
     try {
       ({ content, pricing } = await readCompletionStream(r, (chunk) => {
+        signal?.throwIfAborted();
         const delta = chunk.choices?.[0]?.delta;
         if (!delta) return;
         if (delta.content) { content += delta.content; appendText(phase, delta.content); }
@@ -746,9 +837,13 @@ function streamingCallLlm(phase) {
         }
       }));
     } catch (error) {
-      finishEstimate(); paintUsage();
+      if (!signal?.aborted) {
+        if (!phase.startsWith("Applying")) $("diff").textContent = "";
+        finishEstimate(); prog.cost = NaN; paintUsage();
+      }
       throw error;
     }
+    signal?.throwIfAborted();
     finishEstimate();
     const amount = value => {
       if (typeof value === "string" && value.trim()) value = Number(value);
@@ -779,7 +874,9 @@ async function streamCompletion({ key, model, messages, onDelta, signal }) {
     body: JSON.stringify({ model, messages, temperature: 1.0, stream: true }),
     signal,
   });
-  if (!r.ok) throw new Error(`LLM ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  if (!r.ok) throw new Error([401, 403].includes(r.status)
+    ? "NanoGPT rejected this key. Sign out and use a valid key."
+    : "NanoGPT returned HTTP " + r.status + ".");
   return readCompletionStream(r, (chunk) => {
     const content = chunk.choices?.[0]?.delta?.content;
     if (content) onDelta?.(content);
@@ -838,14 +935,6 @@ function appendChat(block) {
   if (active === "chat.md") loadEditor();
 }
 
-// append an empty MARVIS bubble to stream into, return its bubble node
-function liveBubble() {
-  const turn = turnEl(NAME, "");
-  const host = $("stage-chat"); host.appendChild(turn);
-  host.scrollTop = host.scrollHeight;
-  return turn.querySelector(".bubble");
-}
-
 function showChatCost(pricing, model) {
   const input = Number(pricing?.inputTokens), output = Number(pricing?.outputTokens);
   const billed = pricing?.costUsd ?? (pricing?.paymentSource === "USD" ? pricing.cost : null);
@@ -857,46 +946,75 @@ function showChatCost(pricing, model) {
   $("chatmeta").textContent = `${usage}${money} · ${model}`;
 }
 
+// Only complete exchanges enter chat.md, the editor, saves and shares. Keep a
+// pending turn on screen if rendering the portrait or persona redraws the chat.
+function updateActions() {
+  const unavailable = !getKey() || configInvalid;
+  $("run").disabled = unavailable || applying || !generateDiff;
+  $("send").disabled = unavailable || chatRunning || !$("chatinput").value.trim();
+  $("stop-chat").hidden = !chatRunning;
+  $("send").hidden = chatRunning;
+  $("renderface").disabled = $("newface").disabled = unavailable || !!faceRequest;
+}
+function recoverMessage(message) {
+  if (!pendingChat) return;
+  if (!$("chatinput").value.trim()) $("chatinput").value = pendingChat.text;
+  else {
+    $("unsent").value = pendingChat.text;
+    $("unsent").hidden = false;
+    message += " Your previous message is below.";
+  }
+  pendingChat = null;
+  $("chatmeta").textContent = message + " A request already sent may still be billed.";
+  renderChat();
+}
 async function sendChat() {
-  const key = getKey(); if (!key || chatRunning) return;
+  const key = getKey(); if (!key || chatRunning || configInvalid) return;
   const text = $("chatinput").value.trim();
   if (!text) return;
-  if (active === "chat.md") commitEditor();
+  commitEditor();
   const generation = ++chatGeneration, replyName = NAME, replyModel = MODEL;
   const controller = new AbortController();
   chatAbort = controller;
   chatRunning = true;
   loadGeneration += 1;
+  pendingChat = { text, from: userLabel(), to: replyName, reply: "" };
   $("chatinput").value = "";
-  $("send").disabled = true;
-  appendChat(`**${userLabel()}:** ${text}`);
+  $("chatmeta").textContent = "";
+  $("unsent").hidden = true;
+  $("unsent").value = "";
+  updateActions();
   renderChat();
-  thinking(true, `${NAME} is replying…`);
-  const bubble = liveBubble();
-  let reply = "";
+  thinking(true, replyName + " is replying…");
   try {
     const { content, pricing } = await streamCompletion({
-      key, model: replyModel, signal: controller.signal, messages: [{ role: "system", content: chatSystemPrompt() }, ...chatToMessages()],
-      onDelta: (chunk) => { if (generation !== chatGeneration) return; reply += chunk; bubble.innerHTML = para(reply) + '<span class="blink">▍</span>'; $("stage-chat").scrollTop = $("stage-chat").scrollHeight; },
+      key, model: replyModel, signal: controller.signal,
+      messages: [{ role: "system", content: chatSystemPrompt() }, ...chatToMessages(), { role: "user", content: text }],
+      onDelta(chunk) {
+        if (generation !== chatGeneration) return;
+        pendingChat.reply += chunk;
+        if (pendingChat.bubble) pendingChat.bubble.innerHTML = para(pendingChat.reply) + '<span class="blink">▍</span>';
+        $("stage-chat").scrollTop = $("stage-chat").scrollHeight;
+      },
     });
     if (generation !== chatGeneration) return;
-    reply = (content || reply).trim();
-    if (!reply) { bubble.innerHTML = "<i>(it said nothing)</i>"; return; }
-    appendChat(`**${replyName}:** ${reply}`);
+    if (key !== getKey()) return recoverMessage("Account changed. Reply stopped.");
+    const reply = (content || pendingChat.reply).trim();
+    if (!reply) throw new Error("Empty reply. Try sending again.");
+    appendChat("**" + pendingChat.from + ":** " + text + "\n\n**" + replyName + ":** " + reply);
+    pendingChat = null;
     renderChat();
-    if (active === "chat.md") loadEditor();
     showChatCost(pricing, replyModel);
     persist();
   } catch (e) {
-    if (generation !== chatGeneration) return;
-    bubble.innerHTML = `<span style="color:var(--danger)">⚠ ${esc(e.message)}</span>`;
+    if (generation === chatGeneration) recoverMessage("No reply saved. " + e.message);
   } finally {
     if (generation === chatGeneration) {
       chatRunning = false;
       chatAbort = null;
       thinking(applying);
-      $("send").disabled = !getKey();
-      $("chatinput").focus();
+      updateActions();
+      if (document.activeElement === $("send")) $("chatinput").focus();
     }
   }
 }
@@ -910,48 +1028,81 @@ let undoSnapshot = null;
 // Persona edits and conversation resets have separate lifetimes: chatting may
 // continue during a persona change, but a clear/load invalidates both operations.
 let projectRevision = 0, applyGeneration = 0, applying = false;
+let applyController = null;
+$("stop-apply").addEventListener("click", () => applyController?.abort("stop"));
 let chatGeneration = 0, chatRunning = false, chatAbort = null, loadGeneration = 0;
+let pendingChat = null;
+$("chatinput").addEventListener("input", updateActions);
+$("stop-chat").addEventListener("click", () => invalidateChat("Reply stopped."));
 function projectEdited() {
   projectRevision += 1;
+  applyController?.abort("edit");
+  if (!applying) {
+    $("progress").style.display = "none";
+    $("diff").textContent = "";
+    $("changes").textContent = undoSnapshot ? "Manual changes cleared Undo." : "Edited in this tab.";
+  }
   loadGeneration += 1;
   undoSnapshot = null;
   $("undo").disabled = true;
 }
-function invalidateChat() {
+function invalidateChat(message) {
   chatGeneration += 1;
   chatRunning = false;
   chatAbort?.abort();
   chatAbort = null;
+  if (message) recoverMessage(message);
+  else pendingChat = null;
   thinking(applying);
-  $("send").disabled = !getKey();
+  updateActions();
 }
 function commitEditor() {
   if (active != null && files[active] !== undefined && files[active] !== $("editor").value) {
     files[active] = $("editor").value;
-    if (active === "chat.md") { invalidateChat(); loadGeneration += 1; }
+    if (active === "chat.md") { invalidateChat("Conversation edited. Reply stopped."); loadGeneration += 1; }
     else projectEdited();
   }
 }
-function currentProjectRun(id, revision) {
-  return id === applyGeneration && revision === projectRevision;
+function currentProjectRun(id, revision, key) {
+  if (id === applyGeneration && key && key !== getKey()) applyController?.abort("account");
+  return id === applyGeneration && !applyController?.signal.aborted && revision === projectRevision;
 }
 function discardProjectRun(id, direction) {
   if (id !== applyGeneration) return;
   if (!$("direction").value.trim()) $("direction").value = direction;
-  $("changes").textContent = "Kept your newer edits. Run again to apply this request to the new version.";
-  $("phase").textContent = "newer edits kept";
+  prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
+  prog.cost = NaN;
+  paintUsage();
+  const reason = applyController?.signal.reason;
+  if (reason === "stop" || reason === "account") {
+    $("diff").textContent = "";
+    $("changes").textContent = (reason === "account" ? "Account changed. " : "") +
+      "Stopped. No edit applied. A request already sent may still be billed.";
+    $("phase").textContent = "stopped";
+  } else {
+    $("changes").textContent = "Kept your newer edits. Run again to apply this request to the new version.";
+    $("phase").textContent = "newer edits kept";
+    $("diff").textContent = "";
+  }
   document.querySelector("#progress .spin").style.display = "none";
 }
 function resetProjectOperations() {
   applyGeneration += 1;
+  applyController?.abort("reset");
+  applyController = null;
+  $("stop-apply").hidden = true;
   applying = false;
   projectEdited();
   invalidateChat();
-  faceToken += 1;
-  faceLoading(false);
+  $("chatinput").value = $("direction").value = $("unsent").value = "";
+  $("chatmeta").textContent = $("diff").textContent = $("changes").textContent = "";
+  $("unsent").hidden = true;
+  $("share-url").hidden = true;
+  $("share-url").value = "";
+  cancelFace();
   clearTimeout(persistTimer);
   $("progress").style.display = "none";
-  $("run").disabled = !getKey();
+  updateActions();
 }
 /* PROJECT_RUN_STATE:END */
 
@@ -961,30 +1112,62 @@ async function loadSeed() {
     const man = await (await fetch("marvis/manifest.json", { cache: "no-store" })).json();
     const out = {};
     await Promise.all((man.files || []).map(async (p) => {
-      out[p] = await (await fetch("marvis/" + p, { cache: "no-store" })).text();
+      const file = await fetch("marvis/" + p, { cache: "no-store" });
+      if (!file.ok) throw new Error("Missing starter file " + p);
+      out[p] = await file.text();
     }));
     if (Object.keys(out).length) return out;
-  } catch { /* fall through to embedded */ }
+  } catch {
+    if (location.protocol !== "file:") $("changes").textContent = "Could not load all starter files. Using the built-in copy.";
+  }
   return { ...EMBEDDED_SEED };
 }
 
 // ---------- config: name, copy, image model, default direction (config.json) ----------
-function cfg() { try { const c = JSON.parse(files["config.json"] || "{}"); lastGoodConfig = c; return c; } catch { return lastGoodConfig; } }
+function checkedConfig(map) {
+  const object = value => value && typeof value === "object" && !Array.isArray(value);
+  let c;
+  try { c = JSON.parse(map["config.json"] ?? "{}"); }
+  catch { throw new Error("Invalid JSON in config.json."); }
+  if (!object(c) || ("image" in c && !object(c.image)) || ("copy" in c && !object(c.copy)))
+    throw new Error("config.json, copy and image must be JSON objects.");
+  const strings = [c.name, c.defaultDirection, c.image?.model, c.image?.size,
+    c.copy?.h1, c.copy?.role, c.copy?.heroName, c.copy?.title, c.copy?.sayPlaceholder];
+  if (strings.some(value => value !== undefined && typeof value !== "string"))
+    throw new Error("Use text for the name, direction, model, size and labels in config.json.");
+  if (c.userNames !== undefined && (!Array.isArray(c.userNames) || !c.userNames.length ||
+      c.userNames.some(value => typeof value !== "string" || !value.trim() || /[*\r\n]/.test(value))))
+    throw new Error("Use a list of speaker names in config.json.");
+  return c;
+}
+function cfg() { return lastGoodConfig; }
 function applyConfig() {
+  try {
+    lastGoodConfig = checkedConfig(files);
+    configInvalid = false;
+    $("config-alert").textContent = "";
+  } catch (error) {
+    configInvalid = true;
+    $("config-alert").textContent = error.message + " Fix the file under the hood to resume. Using the last valid settings.";
+  }
   const c = cfg(), copy = c.copy || {};
-  NAME = c.name || "MARVIS";
-  USER_NAMES = new Set((Array.isArray(c.userNames) ? c.userNames : ["boss", "you", "sir", "me", "user"]).map((s) => String(s).toLowerCase()));
-  IMG_MODEL = (c.image && c.image.model) || IMG_MODEL_DEFAULT;
-  IMG_SIZE = (c.image && c.image.size) || IMG_SIZE_DEFAULT;
-  DEFAULT_NOTE = c.defaultDirection || DEFAULT_NOTE_FALLBACK;
+  NAME = c.name?.trim() || "MARVIS";
+  USER_NAMES = new Set((c.userNames || EMBEDDED_CONFIG.userNames).map(s => s.trim().toLowerCase()));
+  IMG_MODEL = c.image?.model?.trim() || IMG_MODEL_DEFAULT;
+  IMG_SIZE = c.image?.size?.trim() || IMG_SIZE_DEFAULT;
+  DEFAULT_NOTE = c.defaultDirection?.trim() || DEFAULT_NOTE_FALLBACK;
   document.title = copy.title || NAME;
-  if (copy.h1 != null) $("appH1").innerHTML = copy.h1;
-  if (copy.heroName != null) $("heroName").textContent = copy.heroName;
-  if (copy.role != null) $("role").innerHTML = copy.role;
-  $("tagline").innerHTML = TAGLINE; // fixed chrome — not read from config.json (so old saves don't pin a stale tagline)
-  if (copy.sayPlaceholder != null) $("chatinput").placeholder = copy.sayPlaceholder;
+  $("appH1").textContent = copy.h1 ?? "◉ " + NAME;
+  $("heroName").textContent = copy.heroName ?? NAME;
+  // Preserve the role's optional glow styling. Other copy stays plain text.
+  $("role").innerHTML = esc(copy.role ?? EMBEDDED_CONFIG.copy.role)
+    .replace(/&lt;span class="glow"&gt;(.*?)&lt;\/span&gt;/g, '<span class="glow">$1</span>');
+  $("tagline").innerHTML = TAGLINE;
+  $("chatinput").placeholder = copy.sayPlaceholder ?? "message " + NAME + "…";
   $("face").alt = NAME;
+  syncPortrait();
   renderChat();
+  updateActions();
 }
 // ---------- style: the page theme (style.css) ----------
 function applyStyle() { $("theme").textContent = files["style.css"] || EMBEDDED_SEED["style.css"]; }
@@ -1004,16 +1187,29 @@ function renderTabs() {
   for (const path of fileOrder()) {
     const tab = document.createElement("span");
     tab.className = "ftab" + (CONFIG_FILES.has(path) ? " cfg" : "") + (path === active ? " sel" : "");
-    const name = document.createElement("span"); name.textContent = path;
-    name.addEventListener("click", () => selectFile(path));
-    const x = document.createElement("span"); x.className = "x"; x.textContent = "✕"; x.title = "delete file";
-    x.addEventListener("click", (e) => { e.stopPropagation(); deleteFile(path); });
+    const name = document.createElement("button");
+    name.textContent = path;
+    name.setAttribute("aria-pressed", String(path === active));
+    name.addEventListener("click", () => {
+      selectFile(path);
+      host.querySelector(".sel button")?.focus({ preventScroll: true });
+    });
+    const x = document.createElement("button");
+    x.className = "x"; x.textContent = "✕"; x.title = "Delete " + path;
+    x.setAttribute("aria-label", x.title);
+    x.addEventListener("click", () => {
+      deleteFile(path);
+      if (!x.isConnected) host.querySelector(".sel button, .add")?.focus({ preventScroll: true });
+    });
     tab.append(name, x);
     host.appendChild(tab);
   }
-  const add = document.createElement("span");
+  const add = document.createElement("button");
   add.className = "ftab add"; add.textContent = "+ file";
-  add.addEventListener("click", addFile);
+  add.addEventListener("click", () => {
+    addFile();
+    if (!add.isConnected) $("editor").focus();
+  });
   host.appendChild(add);
 }
 function selectFile(path) {
@@ -1031,18 +1227,23 @@ function addFile() {
   const path = prompt("New file path (e.g. backstory.md)", "backstory.md");
   if (!path) return;
   const p = path.trim();
-  if (!p || files[p] !== undefined) { if (files[p] !== undefined) selectFile(p); return; }
+  if (!p) return;
+  if (Object.hasOwn(files, p)) { selectFile(p); return; }
+  if (!validFileName(p)) {
+    $("changes").textContent = "Choose a relative filename, such as notes.txt or notes/intro.md.";
+    return;
+  }
   projectEdited();
   files[p] = "# " + p.replace(/\.md$/, "") + "\n\n";
-  renderTabs(); selectFile(p); persist();
+  renderTabs(); selectFile(p); applyStyle(); applyConfig(); persist();
 }
 function deleteFile(path) {
   if (!confirm("Delete " + path + " ?")) return;
-  if (path === "chat.md") invalidateChat();
+  if (path === "chat.md") invalidateChat("Conversation removed. Reply stopped.");
   projectEdited();
   delete files[path];
   if (active === path) active = fileOrder()[0] || null;
-  renderTabs(); loadEditor(); persist();
+  renderTabs(); loadEditor(); applyStyle(); applyConfig(); persist();
 }
 let persistTimer = null;
 $("editor").addEventListener("input", () => {
@@ -1050,6 +1251,7 @@ $("editor").addEventListener("input", () => {
   commitEditor();
   if (active === "chat.md") renderChat();
   else if (active === "mood.md") updateMood();
+  else if (active === "portrait.md") syncPortrait();
   else if (active === "config.json") applyConfig(); // hot-reload name/copy/prompt-default
   else if (active === "style.css") applyStyle();     // hot-reload the page theme
   clearTimeout(persistTimer); persistTimer = setTimeout(persist, 400);
@@ -1111,6 +1313,11 @@ function renderChat() {
     if (raw.trim()) host.appendChild(narrationEl(raw.trim()));   // pre-speech scene-setting only
   }
   flush();
+  if (pendingChat) {
+    const turn = turnEl(pendingChat.to, pendingChat.reply);
+    pendingChat.bubble = turn.querySelector(".bubble");
+    host.append(turnEl(pendingChat.from, pendingChat.text), turn);
+  }
   host.scrollTop = host.scrollHeight;
   updateMood();
 }
@@ -1129,32 +1336,72 @@ function updateMood() { $("moodbadge").textContent = "mood · " + moodPhrase(); 
 let currentImage = null;
 const imageCache = {};
 const faceStats = { count: 0, cost: 0, exact: true };
-let lastBalance = null, faceToken = 0, faceNonce = 0;
+let lastBalance = null, faceToken = 0, faceNonce = 0, faceRequest = null, faceSource = "";
 async function promptHash(s) { return b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); }
 
 function setFaceStatus(html, cls) { $("facebar").className = cls || ""; $("facebar").innerHTML = html; }
 function idleFaceStatus() {
-  if (!faceStats.count) { setFaceStatus(`Hit <b>🎨 render face</b> to draw it from <code>portrait.md</code> with <b>${esc(String(IMG_MODEL))}</b>.`); return; }
+  const label = "Render face uses " + esc(IMG_MODEL) + " (" + esc(IMG_SIZE) + "). New look requests another image.";
+  if (!faceStats.count) { setFaceStatus((currentImage ? "Saved portrait. " : "") + label); return; }
   const money = !Number.isFinite(faceStats.cost) ? "Cost unavailable" : `${faceStats.exact ? "" : "~"}$${faceStats.cost.toFixed(5)}`;
   const bal = lastBalance != null ? ` · balance $${lastBalance.toFixed(2)}` : "";
-  setFaceStatus(`🖼 ${faceStats.count} render${faceStats.count === 1 ? "" : "s"} · ${money}${bal}`);
+  setFaceStatus(`🖼 ${faceStats.count} render${faceStats.count === 1 ? "" : "s"} · ${money}${bal} · ${label}`);
 }
 function showFace(url) { currentImage = url; $("face").src = url; $("face").style.display = "block"; $("facePh").style.display = "none"; renderChat(); }
-function faceLoading(on) { $("faceLoad").style.display = on ? "flex" : "none"; }
+function faceLoading(on) {
+  $("faceLoad").style.display = on ? "flex" : "none";
+  $("stop-face").hidden = !on;
+  updateActions();
+}
+function cancelFace(message) {
+  ++faceToken;
+  if (faceRequest) {
+    faceRequest.abort();
+    faceRequest = null;
+    if (message) setFaceStatus(message + " A request already sent may still be billed.");
+  }
+  faceLoading(false);
+}
+function syncPortrait() {
+  const source = JSON.stringify([portraitPrompt(), IMG_MODEL, IMG_SIZE]);
+  if (source === faceSource && !configInvalid) return;
+  const changed = !!(currentImage || faceRequest);
+  cancelFace();
+  faceSource = source;
+  currentImage = null;
+  $("face").removeAttribute("src");
+  $("face").style.display = "none";
+  $("facePh").style.display = "flex";
+  renderChat();
+  if (!portraitPrompt()) setFaceStatus("Add a description to portrait.md to render a face.");
+  else if (changed) setFaceStatus("Portrait settings changed. Choose Render face to update the image.");
+  else idleFaceStatus();
+}
 const portraitPrompt = () => (files["portrait.md"] || "").replace(/^#.*$/gm, "").replace(/\s+/g, " ").trim();
 
-async function genFace(prompt, key, nonce) {
+async function genFace(prompt, key, nonce, signal) {
   const body = { model: IMG_MODEL, prompt, n: 1, size: IMG_SIZE, response_format: "b64_json" };
   if (nonce) body.user = "take-" + nonce;
   const r = await fetch(IMG_ENDPOINT, {
-    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    method: "POST", signal, headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`image ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  if (!r.ok) throw new Error("NanoGPT returned HTTP " + r.status + ".");
   const j = await r.json();
-  const d = (j.data || [])[0] || {};
-  const url = d.b64_json ? `data:image/png;base64,${d.b64_json}` : d.url;
-  if (!url) throw new Error("no image in response");
+  const d = j?.data?.[0] || {};
+  let url = d.b64_json ? "data:image/png;base64," + d.b64_json : d.url;
+  if (!url) throw new Error("No image in response.");
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = url;
+  try { await image.decode(); }
+  catch { throw new Error("Could not load that image. Check the image model and try again."); }
+  if (!d.b64_json || !d.b64_json.startsWith("iVBOR")) {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    url = canvas.toDataURL("image/png");
+  }
   const usd = j.costUsd ?? (j.paymentSource === "USD" ? j.cost : null);
   const exact = Number.isFinite(usd) && usd >= 0;
   const estimate = body.model === IMG_MODEL_DEFAULT && body.size === IMG_SIZE_DEFAULT ? IMG_PRICE_EST : NaN;
@@ -1162,31 +1409,35 @@ async function genFace(prompt, key, nonce) {
   return { url, cost: exact ? usd : estimate, exact, balance };
 }
 async function renderFace(opts = {}) {
-  const myToken = ++faceToken;
-  faceLoading(false);
-  const key = getKey(); if (!key) return;
+  cancelFace();
+  const key = getKey(); if (!key || configInvalid) return;
   commitEditor();
   const prompt = portraitPrompt();
-  if (!prompt) { setFaceStatus("portrait.md is empty."); return; }
+  if (!prompt) { setFaceStatus("Add a description to portrait.md to render a face."); return; }
+  if (currentImage && !opts.force) { idleFaceStatus(); return; }
+  const myToken = faceToken;
   const nonce = opts.force ? ++faceNonce : 0;
+  const controller = new AbortController();
+  faceRequest = controller;
+  faceLoading(true);
   try {
-    const h = await promptHash(JSON.stringify({ m: IMG_MODEL, s: IMG_SIZE, p: prompt, nonce }));
+    const h = await promptHash(JSON.stringify({ m: IMG_MODEL, s: IMG_SIZE, p: prompt }));
     if (myToken !== faceToken || key !== getKey()) return;
-    if (imageCache[h]) { showFace(imageCache[h]); idleFaceStatus(); persist(); return; }
-    faceLoading(true);
-    setFaceStatus(`<span class="spin">◐</span> rendering its face with <b>${esc(String(IMG_MODEL))}</b>…`);
-    const { url, cost, exact, balance } = await genFace(prompt, key, nonce);
+    if (!opts.force && imageCache[h]) { showFace(imageCache[h]); idleFaceStatus(); persist(); return; }
+    setFaceStatus("Rendering with <b>" + esc(IMG_MODEL) + "</b>…");
+    const { url, cost, exact, balance } = await genFace(prompt, key, nonce, controller.signal);
     faceStats.count++; faceStats.cost += cost; if (!exact) faceStats.exact = false;
+    if (myToken !== faceToken || key !== getKey()) return;
     imageCache[h] = url;
-    if (myToken !== faceToken) return;
     if (balance != null) lastBalance = balance;
     showFace(url); idleFaceStatus(); persist();
   } catch (e) {
-    if (myToken === faceToken) setFaceStatus(`⚠ ${esc(e.message)}`, "err");
+    if (myToken === faceToken) setFaceStatus("⚠ " + esc(e.message), "err");
   } finally {
-    if (myToken === faceToken) faceLoading(false);
+    if (myToken === faceToken) { faceRequest = null; faceLoading(false); }
   }
 }
+$("stop-face").addEventListener("click", () => cancelFace("Portrait stopped."));
 $("renderface").addEventListener("click", () => renderFace());
 $("newface").addEventListener("click", () => renderFace({ force: true }));
 
@@ -1220,84 +1471,102 @@ function showChanges(added, removed, changed) {
 // ---------- run a beat ----------
 function thinking(on, text) { $("thinktext").textContent = text || `${NAME} is reworking who it is…`; $("thinking").style.display = on ? "flex" : "none"; }
 async function run() {
-  const key = getKey(); if (!key || applying) return;
+  const key = getKey(); if (!key || applying || configInvalid || !generateDiff) return;
   commitEditor();
   const inputFiles = { ...files };
   const runId = ++applyGeneration, runRevision = projectRevision;
   const diffModel = MODEL, applyModel = APPLY;
   const direction = $("direction").value;
   applying = true;
+  applyController = new AbortController();
+  const signal = applyController?.signal;
+  $("stop-apply").hidden = !signal;
+  let changedFiles = false, proposalReady = false;
   $("run").disabled = true; $("undo").disabled = true;
   curPhase = ""; $("diff").textContent = ""; $("changes").textContent = "";
   prog.inDone = prog.outDone = prog.cost = prog.liveIn = prog.liveOut = prog.liveCost = prog.unpriced = 0;
   prog.estimated = false; paintUsage();
+  $("requestSummary").textContent = "Diff · " + diffModel + " · Repair if needed · " + applyModel + " · " + (direction.trim() || "Default direction");
   $("progress").style.display = "block"; document.querySelector("#progress .spin").style.display = "";
   $("livelabel").textContent = ""; $("phase").textContent = "starting…"; thinking(true);
   const t0 = performance.now();
   const timer = setInterval(() => { $("elapsed").textContent = ((performance.now() - t0) / 1000).toFixed(1); }, 100);
 
-  const portraitBefore = inputFiles["portrait.md"];
   try {
     const goal = composeGoal(direction);
     $("direction").value = ""; // each change is one-shot; blank lets it drift
     // chat.md is the live conversation — keep it OUT of the diff env so the pass can
-    // never read or rewrite it. The recent log goes in as read-only context instead.
+    // never rewrite it. The recent log goes in as read-only context instead.
     const persona = { ...inputFiles }; delete persona["chat.md"];
-    const diff = await generateDiff(buildEnvironment(persona), goal, { apiKey: key, model: diffModel, callLlm: streamingCallLlm("Changing its personality") });
-    if (!currentProjectRun(runId, runRevision)) { discardProjectRun(runId, direction); return; }
+    const diff = await generateDiff(buildEnvironment(persona), goal, { apiKey: key, model: diffModel, signal, callLlm: streamingCallLlm("Changing its personality") });
+    if (!currentProjectRun(runId, runRevision, key)) { discardProjectRun(runId, direction); return; }
     renderDiff(diff);
+    proposalReady = true;
     const parsed = parseDiffPerFile(diff);
     if (!diff.trim() || !parsed.length) {
       $("changes").textContent = "⚠ The model returned no change. Try a clearer direction.";
     } else {
+      if (parsed.some(([path]) => path === "chat.md" || path === "talkingto.md"))
+        throw new Error("The suggested change includes a read-only file. Try a more specific direction.");
       const applyLlm = streamingCallLlm("Applying the change");
       const updatedPersona = await smartapply(diff, persona, {
-        apiKey: key, model: applyModel,
+        apiKey: key, model: applyModel, signal,
         callLlmForApply: (p, o, d, m, o2) => callLlmForApply(p, o, d, m, { ...o2, callLlm: applyLlm }),
       });
-      if (!currentProjectRun(runId, runRevision)) { discardProjectRun(runId, direction); return; }
-      const before = { ...inputFiles, "chat.md": files["chat.md"] };
-      const updated = { ...updatedPersona, "chat.md": files["chat.md"] }; // restore the untouched conversation
+      if (!currentProjectRun(runId, runRevision, key)) { discardProjectRun(runId, direction); return; }
+      const before = { ...inputFiles };
+      const updated = { ...updatedPersona };
+      if ("chat.md" in files) before["chat.md"] = updated["chat.md"] = files["chat.md"];
+      else delete before["chat.md"];
+      checkedConfig(updated);
       const beforeKeys = new Set(Object.keys(before)), afterKeys = new Set(Object.keys(updated));
       const added = [...afterKeys].filter((k) => !beforeKeys.has(k));
       const removed = [...beforeKeys].filter((k) => !afterKeys.has(k));
       const changed = [...afterKeys].filter((k) => beforeKeys.has(k) && before[k] !== updated[k]);
       showChanges(added, removed, changed);
       if (added.length || removed.length || changed.length) {
+        changedFiles = true;
         undoSnapshot = inputFiles;
         files = updated;
         if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
         applyStyle(); applyConfig();   // MARVIS may have rewritten its own theme / config this beat
         renderTabs(); loadEditor(); renderChat();
-        if (files["portrait.md"] !== portraitBefore) renderFace();
         persist();
       }
     }
-    $("phase").textContent = "done"; document.querySelector("#progress .spin").style.display = "none";
+    if (!changedFiles && !$("direction").value.trim()) $("direction").value = direction;
+    $("phase").textContent = changedFiles ? "applied" : "no change"; document.querySelector("#progress .spin").style.display = "none";
   } catch (e) {
-    if (!currentProjectRun(runId, runRevision)) { discardProjectRun(runId, direction); return; }
+    if (!currentProjectRun(runId, runRevision, key)) { discardProjectRun(runId, direction); return; }
     if (!$("direction").value.trim()) $("direction").value = direction;
-    $("changes").textContent = "Error: " + e.message;
-    $("progress").style.display = "none";
+    $("changes").textContent = (proposalReady ? "Could not apply the patch. " : "No complete diff received. ") + e.message;
+    $("phase").textContent = "failed";
+    document.querySelector("#progress .spin").style.display = "none";
   } finally {
     clearInterval(timer);
     if (runId === applyGeneration) {
       applying = false;
-      $("run").disabled = !getKey();
+      applyController = null;
+      $("stop-apply").hidden = true;
+      $("livelabel").textContent = "";
+      updateActions();
       $("undo").disabled = !undoSnapshot;
       thinking(chatRunning, chatRunning ? `${NAME} is replying…` : undefined);
     }
   }
 }
 $("run").addEventListener("click", run);
-$("direction").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!$("run").disabled) run(); } });
+$("direction").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!$("run").disabled) run(); } });
 $("send").addEventListener("click", sendChat);
-$("chatinput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!$("send").disabled) sendChat(); } });
+$("chatinput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!$("send").disabled) sendChat(); } });
 $("undo").addEventListener("click", () => {
   if (!undoSnapshot || applying) return;
   const previous = undoSnapshot;
   projectEdited();
-  files = { ...previous, "chat.md": files["chat.md"] }; // keep the live conversation
+  const chat = files["chat.md"];
+  files = { ...previous };
+  if (chat !== undefined) files["chat.md"] = chat;
+  else delete files["chat.md"];
   if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
   renderTabs(); loadEditor(); applyStyle(); applyConfig();
   $("undo").disabled = true; $("changes").textContent = "↶ reverted the personality change."; persist();
@@ -1307,20 +1576,54 @@ $("undo").addEventListener("click", () => {
 let toastTimer = null;
 function toast(msg) { const el = $("toast"); el.style.opacity = "1"; el.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 6000); }
 
-function filesNow() { commitEditor(); return { ...files }; }
-function snapshot(withFace) { return { v: 1, name: NAME, files: filesNow(), face: withFace ? currentImage : undefined }; }
-function persist() { try { localStorage.setItem(LS_KEY, JSON.stringify(snapshot(true))); } catch { /* quota / private mode */ } }
+function filesNow() {
+  commitEditor();
+  return { ...files };
+}
+function snapshot(withFace) {
+  return { v: 1, name: NAME, files: filesNow(), face: withFace ? currentImage : undefined };
+}
+function persist() {
+  clearTimeout(persistTimer);
+  persistTimer = null;
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(snapshot(true)));
+    $("persistence").textContent = "";
+  } catch {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(snapshot(false)));
+      $("persistence").textContent = "Files saved locally without the portrait. Download a save to keep the image.";
+    } catch {
+      $("persistence").textContent = "Browser storage unavailable. Download a save before leaving.";
+    }
+  }
+}
+addEventListener("pagehide", () => { if (persistTimer !== null) persist(); });
 
+function validFileName(path) {
+  return path.trim() === path && path.length <= 512 && !/[\\:\x00-\x1f\x7f]/.test(path) &&
+    path.split("/").every(part => part && part !== "." && part !== ".." && part !== "prototype" && !Object.hasOwn(Object.prototype, part));
+}
+function validState(st) {
+  if (!st || (st.v != null && st.v !== 1) || !st.files || typeof st.files !== "object" || Array.isArray(st.files)) return false;
+  const entries = Object.entries(st.files);
+  return entries.length > 0 && entries.every(([path, text]) => validFileName(path) && typeof text === "string") &&
+    (st.face == null || typeof st.face === "string");
+}
 function loadState(st) {
-  if (!st || !st.files || !Object.keys(st.files).length) return false;
+  if (!validState(st)) return false;
   resetProjectOperations();
+  lastGoodConfig = {};
+  faceSource = "";
   files = { ...st.files };
-  for (const f of CONFIG_FILES) if (files[f] == null) files[f] = EMBEDDED_SEED[f]; // backfill config/brief/theme onto older saves
+  if (st.v == null) {
+    for (const f of CONFIG_FILES) if (files[f] == null) files[f] = EMBEDDED_SEED[f];
+  }
   active = fileOrder().includes("soul.md") ? "soul.md" : (fileOrder()[0] || null);
-  applyStyle();        // theme from style.css
-  applyConfig();       // name / copy / image model / default direction (also re-renders chat)
+  applyStyle();
+  applyConfig();
   renderTabs(); loadEditor();
-  if (st.face) showFace(st.face); else { currentImage = null; $("face").style.display = "none"; $("facePh").style.display = "flex"; renderChat(); }
+  if (st.face && /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(st.face)) showFace(st.face);
   idleFaceStatus();
   return true;
 }
@@ -1334,6 +1637,7 @@ async function deflate(str) {
 async function inflate(tag) {
   const mode = tag[0], bytes = b64urlToBytes(tag.slice(1));
   if (mode === "u") return new TextDecoder().decode(bytes);
+  if (mode !== "g") throw new Error("Unknown share format.");
   const ab = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   return new TextDecoder().decode(ab);
 }
@@ -1354,29 +1658,48 @@ $("loadfile").addEventListener("change", async (e) => {
   try {
     const text = await f.text();
     if (generation !== loadGeneration) return;
-    if (loadState(JSON.parse(text))) { persist(); toast("loaded — welcome back, " + NAME); }
-    else toast("that file has no files in it");
+    const incoming = JSON.parse(text);
+    if (!validState(incoming)) { toast("Invalid save. Choose a MARVIS JSON file with text files. Your character is unchanged."); return; }
+    if (!confirm("Replace this character and conversation with the saved files and theme? Only load files you trust.")) return;
+    loadState(incoming);
+    persist();
+    toast("Loaded " + NAME + ".");
   } catch (err) {
-    if (generation === loadGeneration) toast("couldn't read that file: " + err.message);
+    if (generation === loadGeneration) toast("Could not read this save. Choose a MARVIS JSON file.");
   } finally {
     if (e.target.files[0] === f) e.target.value = "";
   }
 });
-// Share → fold the whole being (persona + config + prompt + theme) into the URL hash, no server
+// Sharing is a snapshot. Keep the address pointing at the live local copy.
 $("sharebtn").addEventListener("click", async () => {
+  $("sharebtn").disabled = true;
+  $("share-url").hidden = true;
   try {
     const shareFiles = filesNow();
     const withConv = $("sharetalk").checked;
-    if (!withConv) shareFiles["chat.md"] = EMBEDDED_SEED["chat.md"]; // share who it is, not the talk
+    if (!withConv) {
+      for (const path of ["chat.md", "memory.md"]) shareFiles[path] = EMBEDDED_SEED[path];
+    }
     const packed = await deflate(JSON.stringify({ v: 1, name: NAME, files: shareFiles }));
-    const url = location.origin + location.pathname + "#s=" + packed;
-    history.replaceState({}, "", url);
-    let copied = false;
-    try { await navigator.clipboard.writeText(url); copied = true; } catch { /* clipboard blocked */ }
-    const conv = withConv ? "with the whole conversation" : "with a fresh conversation";
-    toast(copied ? `link copied (${url.length} chars, ${conv}) — anyone who opens it meets your exact ${NAME}. No server.`
-                 : `link is in your address bar (${conv}) — copy it to share. No server needed.`);
-  } catch (err) { toast("share failed: " + err.message); }
+    const url = location.href.split(/[?#]/)[0] + "#s=" + packed;
+    const detail = withConv ? "Includes chat and memory." : "Chat and memory reset in the copy.";
+    const hint = location.protocol === "file:" ? " This file link only works at the same local path. Use Save to move it." :
+      url.length > 8192 ? " This link is long. Use Save if your messenger clips it." : "";
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Link copied. " + detail + hint);
+    } catch {
+      $("share-url").value = url;
+      $("share-url").hidden = false;
+      $("share-url").focus(); $("share-url").select();
+      toast("Copy the selected link. " + detail + hint);
+    }
+  } catch (err) { toast("Could not create a link. Download a save instead."); }
+  finally { $("sharebtn").disabled = false; }
+});
+$("sharetalk").addEventListener("change", () => {
+  $("share-url").hidden = true;
+  $("share-url").value = "";
 });
 // Clear conversation → reset chat / mood / memory to the opening; keep who it is (soul, look, brief, config, face)
 $("clearbtn").addEventListener("click", () => {
@@ -1386,34 +1709,78 @@ $("clearbtn").addEventListener("click", () => {
   for (const f of ["chat.md", "mood.md", "memory.md"]) if (EMBEDDED_SEED[f] != null) files[f] = EMBEDDED_SEED[f];
   if (active == null || files[active] === undefined) active = fileOrder()[0] || null;
   renderTabs(); loadEditor(); renderChat(); updateMood();
-  undoSnapshot = null; $("undo").disabled = true; persist();
+  undoSnapshot = null; $("undo").disabled = true; idleFaceStatus(); persist();
   toast("conversation cleared — its soul, look and prompt are untouched.");
 });
 
 // ---------- under-the-hood toggle ----------
 $("hoodbtn").addEventListener("click", () => {
   const open = $("workshop").classList.toggle("open");
+  $("hoodbtn").setAttribute("aria-expanded", String(open));
   $("hoodbtn").textContent = (open ? "⌃" : "⌄") + " under the hood — change its personality & see every file";
   if (open) loadModels();
+  else closeModelPicker(false);
 });
 
 // ---------- boot ----------
+engineReady.then(engine => {
+  ({ buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply } = engine);
+  $("engine-alert").textContent = generateDiff ? "" :
+    "Patchling could not load. You can edit or save files. Reconnect and reload to apply a direction.";
+  updateActions();
+});
 renderModelRow("diff"); renderModelRow("apply");
-try { await handleRedirect(); } catch (e) { $("status").textContent = "sign-in error: " + e.message; }
+if (/[?&](code|error)=/.test(location.search)) await signIn(true);
 renderAuth();
 
 let loaded = false;
-const hash = location.hash;
-if (hash.startsWith("#s=")) {
-  try { loaded = loadState(JSON.parse(await inflate(hash.slice(3)))); if (loaded) toast("opened a shared " + NAME + " — it's all yours now."); }
-  catch { /* fall through */ }
+try {
+  const saved = localStorage.getItem(LS_KEY);
+  if (saved && !(loaded = loadState(JSON.parse(saved)))) throw new Error();
+} catch {
+  toast("Could not restore the browser save. Showing the starter character.");
 }
 if (!loaded) {
-  try { const st = JSON.parse(localStorage.getItem(LS_KEY) || "null"); if (st) loaded = loadState(st); } catch { /* ignore */ }
+  const files = await loadSeed();
+  if (!loadState({ files })) loadState({ files: EMBEDDED_SEED });
 }
-if (!loaded) { files = await loadSeed(); loadState({ files }); }
+document.querySelector(".stage").inert = false;
+$("hoodbtn").disabled = false;
 
-idleFaceStatus();
+let incomingShare = null;
+async function readShare() {
+  const hash = location.hash;
+  incomingShare = null;
+  $("shared").hidden = true;
+  if (!hash.startsWith("#s=")) return;
+  try {
+    const incoming = JSON.parse(await inflate(hash.slice(3)));
+    if (location.hash !== hash) return;
+    if (!validState(incoming)) throw new Error();
+    incomingShare = incoming;
+    $("shared").hidden = false;
+  } catch {
+    if (location.hash === hash) {
+      history.replaceState(null, "", location.pathname + location.search);
+      toast("Invalid shared link. Your local character is unchanged.");
+    }
+  }
+}
+function dismissShare() {
+  history.replaceState(null, "", location.pathname + location.search);
+  $("shared").hidden = true;
+  incomingShare = null;
+}
+$("open-shared").addEventListener("click", () => {
+  if (incomingShare && loadState(incomingShare)) {
+    persist();
+    toast("Opened a shared copy of " + NAME + ".");
+  }
+  dismissShare();
+});
+$("dismiss-shared").addEventListener("click", dismissShare);
+addEventListener("hashchange", readShare);
+await readShare();
 </script>
 </body>
 </html>

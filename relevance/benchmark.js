@@ -10,7 +10,7 @@
  * every other file under the project root as the negative class.
  */
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gradeDecisions } from "./filterRelevant.js";
@@ -34,7 +34,8 @@ export function walkProject(dir, prefix = "") {
     if (SKIP_DIRS.has(name)) continue;
     const abs = join(dir, name);
     const rel = prefix ? `${prefix}/${name}` : name;
-    const info = statSync(abs);
+    const info = lstatSync(abs);
+    if (info.isSymbolicLink()) throw new Error(`Restore the original sample file or directory at ${rel} instead of a link.`);
     if (info.isDirectory()) files.push(...walkProject(abs, rel));
     else if (info.isFile()) files.push(rel);
   }
@@ -86,9 +87,8 @@ export function validateCorpus(corpus, listFiles = (root) => walkProject(root)) 
       for (const path of listed) {
         if (!diskSet.has(path)) errors.push(`${id}: listed file is not on disk: ${path}`);
       }
-      for (const path of onDisk) {
-        if (!listedSet.has(path)) errors.push(`${id}: on-disk file missing from corpus files: ${path}`);
-      }
+      const extra = onDisk.filter(path => !listedSet.has(path));
+      if (extra.length) errors.push(`${id}: unexpected sample files: ${extra.join(", ")}. Move generated files out and work in a scratch copy.`);
       if (listed.length !== listedSet.size) errors.push(`${id}: duplicate paths in files`);
     }
     if (!Array.isArray(project.tasks) || project.tasks.length < 2) {
@@ -153,12 +153,22 @@ export function loadProject(projectId, corpus = loadCorpus()) {
  */
 export function scoreRun(run, corpus = loadCorpus()) {
   const rows = Array.isArray(run) ? run : [run];
+  if (!rows.length) throw new Error("No runs to score. Pass the JSON written by --out.");
   return rows.map((row) => {
+    if (!row?.project || !row.task || !Array.isArray(row.decisions))
+      throw new Error("Expected project, task and an array of decisions in the JSON written by --out.");
     const project = corpus.projects.find((item) => item.id === row.project);
     if (!project) throw new Error(`unknown project ${row.project}`);
     const task = project.tasks.find((item) => item.id === row.task);
     if (!task) throw new Error(`unknown task ${row.project}/${row.task}`);
-    const grade = gradeDecisions(row.decisions || [], task.relevant);
+    const seen = new Set();
+    for (const d of row.decisions) {
+      if (!project.files.includes(d?.path) || typeof d.relevant !== "boolean")
+        throw new Error("Each decision needs a project path and a boolean relevant field.");
+      if (seen.has(d.path)) throw new Error("Duplicate decision for " + d.path);
+      seen.add(d.path);
+    }
+    const grade = gradeDecisions(row.decisions, task.relevant);
     return { project: project.id, task: task.id, ...grade };
   });
 }
@@ -176,6 +186,8 @@ function printGrades(grades) {
 function main() {
   const args = process.argv.slice(2);
   const scoreFlag = args.indexOf("--score");
+  if (args.length && (scoreFlag !== 0 || args.length !== 2))
+    throw new Error("Usage: node relevance/benchmark.js [--score FILE]");
   const corpus = loadCorpus();
   const errors = validateCorpus(corpus);
   if (errors.length) {
@@ -200,5 +212,6 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
+  try { main(); }
+  catch (error) { console.error("error:", error.message); process.exitCode = 1; }
 }

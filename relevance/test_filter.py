@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -33,6 +34,7 @@ from filter_relevant import (
     is_ignored_path,
     make_cache_key,
     parse_yes_no,
+    post_chat,
     truncate_text,
     truncate_utf8,
 )
@@ -126,6 +128,43 @@ class ParseTests(unittest.TestCase):
 
 
 class FilterTests(unittest.TestCase):
+    def test_relevance_post_requires_a_nonblank_key(self):
+        with patch("urllib.request.urlopen") as send:
+            for key in (None, "", "   "):
+                with self.assertRaisesRegex(ValueError, "API key"):
+                    post_chat(key, None, "fixture", [], 3)
+            send.assert_not_called()
+
+    def test_account_rejection_stops_queued_requests_and_effort_retries(self):
+        files = {"a": "one", "b": "two", "__proto__": "three"}
+        for status in (401, 402, 403):
+            with self.subTest(status=status):
+                calls = []
+                cache = MemoryCache()
+
+                def reject(**kwargs):
+                    calls.append(kwargs["model"])
+                    error = RuntimeError("reasoning effort unavailable")
+                    error.status = status
+                    raise error
+
+                result = filter_relevant(files, "edit", concurrency=1, cache=cache, call_llm=reject)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(result["rejected_status"], status)
+                self.assertEqual(result["failed_open"], 3)
+                self.assertEqual(result["relevant"], files)
+                self.assertIn("Not sent", result["decisions"][1]["error"])
+
+                def success(**kwargs):
+                    calls.append(kwargs["model"])
+                    return {"choices": [{"message": {"content": "no"}}]}
+
+                retry = filter_relevant(files, "edit", cache=cache, call_llm=success)
+                self.assertEqual(len(calls), 4)
+                self.assertNotIn("rejected_status", retry)
+                self.assertEqual(retry["dropped"], files)
+                self.assertEqual(retry["relevant"], {})
+
     def test_keeps_yes_drops_no_fails_open(self):
         files = {
             "ink/commands/search.py": "search",
@@ -685,7 +724,29 @@ class FilterTests(unittest.TestCase):
 
 class CorpusTests(unittest.TestCase):
     def test_corpus_matches_projects(self):
-        self.assertEqual(validate_corpus(load_corpus()), [])
+        corpus = load_corpus()
+        self.assertEqual(validate_corpus(corpus), [])
+        errors = validate_corpus(corpus, lambda _: [*corpus["projects"][0]["files"], "notes.json"])
+        self.assertRegex(errors[0], r"notes\.json.*scratch copy")
+
+    def test_protect_manifest_and_links_before_providers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "original").write_text("keep")
+            (root / "link").hardlink_to(root / "original")
+            paths = [HERE / "corpus.json", root / "link", root / "original/nested"]
+            if sys.platform != "win32":
+                (root / "broken").symlink_to(root / "absent")
+                paths.append(root / "broken")
+            for path in paths:
+                result = subprocess.run(
+                    [sys.executable, str(HERE / "example.py"), "--project", "shelf",
+                     "--task", "paginate-books", "--out", str(path)],
+                    capture_output=True, text=True, env={},
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--out", result.stderr)
+                self.assertEqual(result.stdout, "")
 
     def test_twin_files_share_bytes_and_one_label(self):
         corpus = load_corpus()
@@ -696,6 +757,13 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(left, right)
         self.assertEqual(task["relevant"], ["src/notes/note.js"])
         self.assertNotIn("src/lib/note.js", task["relevant"])
+        result = subprocess.run(
+            [sys.executable, str(HERE / "example.py"), "--project", "shelf", "--task", task["id"], "--apply"],
+            cwd=REPO, text=True, capture_output=True, env={},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertRegex(result.stderr, "Filter only.*Remove --apply")
+        self.assertNotRegex(result.stderr, "pip install|PATCHLING_LLM_API_KEY")
 
     def test_score_run(self):
         grades = score_run(
@@ -712,6 +780,24 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(grades[0]["tp"], 1)
         self.assertEqual(grades[0]["fp"], 1)
         self.assertEqual(grades[0]["fn"], 0)
+
+    def test_reject_invalid_scores(self):
+        decision = {"path": "src/routes/books.js", "relevant": True}
+        for rows in [[decision, decision], [dict(decision, relevant="no")], [dict(decision, path="missing")]]:
+            with self.assertRaises(ValueError):
+                score_run({"project": "shelf", "task": "paginate-books", "decisions": rows})
+        with self.assertRaises(ValueError):
+            score_run([])
+
+    def test_reject_conflicting_modes_before_any_call(self):
+        for flags in [["--check"], ["--dry-run", "--apply"], ["--out", str(HERE / "projects/shelf/test.json")]]:
+            result = subprocess.run(
+                [sys.executable, str(HERE / "example.py"), "--project", "shelf", "--task", "paginate-books", *flags],
+                capture_output=True, text=True, env={},
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertNotIn("PATCHLING_LLM_API_KEY", result.stderr)
+            self.assertEqual(result.stdout, "")
 
     def test_example_check_and_dry_run(self):
         check = subprocess.run([sys.executable, str(HERE / "example.py"), "--check"], capture_output=True, text=True)

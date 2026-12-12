@@ -31,6 +31,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 .canvas { overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .toolbar { padding: .65rem 1rem; background: #f1f5f2; border-bottom: 1px solid #cad3ce; font: .9rem/1.4 ui-monospace, monospace; }
 .toolbar button { padding: .35rem .65rem; font: .9rem system-ui, sans-serif; }
+#filename, #changes, .result-line p { overflow-wrap: anywhere; }
+#edit-note, .note { margin: .6rem 1rem; font-size: .9rem; }
+.note { color: #485754; }
+#stop { margin-top: .5rem; width: 100%; }
 button[aria-pressed=true] { background: #dce8e1; }
 iframe, #editor { display: block; width: 100%; min-height: 29rem; flex: 1; border: 0; }
 #editor { padding: 1rem; resize: vertical; background: #1b2929; color: #f2f6e8; font: .93rem/1.6 ui-monospace, monospace; }

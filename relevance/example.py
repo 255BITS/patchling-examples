@@ -8,8 +8,8 @@
     python relevance/example.py --project ink --task search-tag --apply --out /tmp/ink-filter.json
 
 --check and --dry-run do not call a model. A live run asks the cheap model
-once per file, then (with --apply) sends only the yes files to generate_diff
-and smartapply. Sample projects are never written.
+about each file, then (with --apply) uses the kept files for generate_diff
+and smartapply in memory. Unclear answers keep the file.
 """
 
 from __future__ import annotations
@@ -23,23 +23,49 @@ from pathlib import Path
 # Allow `python relevance/example.py` from the repo root without installing.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from corpus_check import load_corpus, load_project, score_run, validate_corpus
+from corpus_check import CORPUS_PATH, load_corpus, load_project, score_run, validate_corpus
 from filter_relevant import CHEAP_MODEL, build_prompt, filter_relevant, post_chat
 
 
+def report_path(name: str | Path) -> Path:
+    path = Path(name)
+    if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
+        raise ValueError("Choose a writable --out file. Links are not supported.")
+    path = path.resolve()
+    if path == CORPUS_PATH or path.is_relative_to(CORPUS_PATH.parent / "projects"):
+        raise ValueError("Choose an --out file outside the sample projects and separate from corpus.json.")
+    if not path.parent.is_dir() or not os.access(path if path.exists() else path.parent, os.W_OK):
+        raise ValueError(f"Cannot write --out {name}. Choose a file in a writable directory.")
+    return path
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run the opt-in relevance filter on a labeled sample project.")
+    parser = argparse.ArgumentParser(description="Run the opt-in relevance filter on a labeled sample project.", allow_abbrev=False)
     parser.add_argument("--check", action="store_true", help="validate the hand-labeled corpus and exit")
     parser.add_argument("--list", action="store_true", help="list projects and tasks")
     parser.add_argument("--score", metavar="FILE", help="score a decisions JSON file written by --out")
     parser.add_argument("--project", help="sample project id (shelf, ink, pantry)")
     parser.add_argument("--task", help="task id inside that project")
     parser.add_argument("--dry-run", action="store_true", help="print the yes/no prompt for the first file and exit")
-    parser.add_argument("--apply", action="store_true", help="after filtering, generate_diff + smartapply on the kept files")
-    parser.add_argument("--model", default=CHEAP_MODEL, help="cheap filter model (prompt v4, 1024 output tokens, MiMo 2.6 effort none)")
+    parser.add_argument("--apply", action="store_true", help="generate_diff + smartapply in memory on kept files (additional charges possible)")
+    parser.add_argument("--model", help=f"cheap filter model (default {CHEAP_MODEL}, 1024 output tokens, MiMo 2.6 effort none)")
     parser.add_argument("--diff-model", default=None, help="model for generate_diff / smartapply")
     parser.add_argument("--out", help="write {project, task, decisions} JSON a benchmark can score")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if (args.check or args.list or args.score) and sum(bool(v) for v in vars(args).values()) > 1:
+        parser.error("Use --check, --list, or --score FILE alone. To preview a task, use --project ID --task ID --dry-run.")
+    if args.dry_run and (args.apply or args.out):
+        parser.error("--dry-run only prints a prompt. Remove --apply and --out.")
+    for name, value in vars(args).items():
+        if isinstance(value, str) and not value.strip():
+            parser.error(f"--{name.replace('_', '-')} needs a value.")
+    if args.out:
+        try:
+            args.out = report_path(args.out)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    args.model = args.model or CHEAP_MODEL
+    return args
 
 
 def cmd_check(corpus: dict) -> int:
@@ -56,7 +82,7 @@ def cmd_list(corpus: dict) -> int:
     for project in corpus["projects"]:
         print(f"{project['id']}  {project['name']}")
         for task in project["tasks"]:
-            print(f"  {task['id']}")
+            print(f"  {task['id']}" + (" (filter only)" if task.get("filterOnly") else ""))
             print(f"    relevant: {', '.join(task['relevant'])}")
     return 0
 
@@ -68,12 +94,29 @@ def live_filter(files: dict[str, str], task: str, model: str):
         print("error: pip install patchling  (needed for a live filter; --check and --dry-run do not need it)", file=sys.stderr)
         return None
     api_key = patchling.resolve_api_key(os.getenv("PATCHLING_LLM_API_KEY"))
-    if not api_key:
+    if not api_key or not api_key.strip():
         print("error: set PATCHLING_LLM_API_KEY, or pass --dry-run to preview the prompt", file=sys.stderr)
         return None
     base_url = patchling.resolve_base_url(os.getenv("PATCHLING_LLM_BASE_URL"))
+    rejection = None
+
+    def request(**kwargs):
+        nonlocal rejection
+        if rejection:
+            raise RuntimeError(rejection)
+        try:
+            return post_chat(**kwargs)
+        except RuntimeError as exc:
+            status = getattr(exc, "status", None)
+            if status in (401, 402, 403):
+                action = "Check your balance." if status == 402 else "Check PATCHLING_LLM_API_KEY."
+                rejection = f"Filter stopped (HTTP {status}). {action}"
+                raise RuntimeError(rejection) from None
+            raise
 
     def on_decision(decision: dict) -> None:
+        if rejection:
+            return
         if decision["uncertain"]:
             mark = "keep?"
         elif decision["relevant"]:
@@ -85,12 +128,14 @@ def live_filter(files: dict[str, str], task: str, model: str):
     result = filter_relevant(
         files,
         task,
-        call_llm=post_chat,
+        call_llm=request,
         model=model,
         api_key=api_key,
         base_url=base_url,
         on_decision=on_decision,
     )
+    if rejection:
+        raise RuntimeError(rejection)
     return patchling, api_key, base_url, result
 
 
@@ -157,8 +202,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {args.project} has no task {args.task}", file=sys.stderr)
         return 1
 
+    if task.get("filterOnly") and args.apply:
+        print(f"error: {task['filterOnly']} Remove --apply to score this task.", file=sys.stderr)
+        return 2
     paths = list(files)
     print(f"{project['name']} / {task['id']}")
+    if task.get("filterOnly"):
+        print(task["filterOnly"])
     print(f"{len(paths)} files. Hand-labeled relevant: {', '.join(task['relevant'])}")
     if args.dry_run:
         first = paths[0]
@@ -173,14 +223,22 @@ def main(argv: list[str] | None = None) -> int:
     patchling, api_key, base_url, result = live
     kept = list(result["relevant"])
     print(f"\nkept {len(kept)} / {len(paths)}")
+    uncertain = result["failed_open"]
+    if uncertain:
+        print(f'Kept {uncertain} uncertain file(s). Review each "keep?" decision.', file=sys.stderr)
     if args.out:
         payload = {"project": project["id"], "task": task["id"], "decisions": result["decisions"]}
-        Path(args.out).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        report_path(args.out).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         print(f"wrote {args.out}")
+    if uncertain == len(paths):
+        raise RuntimeError("All answers were uncertain. Check the endpoint and filter model before generating a diff.")
     if args.apply:
         apply_diff(patchling, task["task"], result["relevant"], args.diff_model or args.model, api_key, base_url)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        sys.exit(f"error: {exc}")

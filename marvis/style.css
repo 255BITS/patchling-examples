@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --bg: #06080f; --ink: #dbe7ff; --dim: #8aa0c6; --faint: #5d6f93;
+  --bg: #06080f; --ink: #dbe7ff; --dim: #8aa0c6; --faint: #90a6ca;
   --cy: #39e0ff; --cy-soft: #39e0ff22; --cy-line: #39e0ff55;
   --gold: #ffb547; --danger: #ff6b6b; --line: #243450;
   --panel: #0d1426; --panel2: #111a30;
@@ -88,11 +88,11 @@ button:disabled { opacity: .45; cursor: default; box-shadow: none; }
 .bubble { padding: .55rem .85rem; border-radius: 1rem; line-height: 1.5; }
 .turn.left .bubble  { background: #0e2034; border: 1px solid var(--cy-line); border-bottom-left-radius: .25rem; box-shadow: 0 0 18px #39e0ff14; }
 .turn.right .bubble { background: #2a2118; border: 1px solid #6b5326; border-bottom-right-radius: .25rem; }
-.bubble i { opacity: .6; font-weight: 300; color: var(--dim); } /* in-bubble *aside* — physical action, not spoken words */
+.bubble i { font-weight: 300; color: var(--dim); } /* in-bubble *aside* — physical action, not spoken words */
 /* narration vs dialogue, kept STARKLY apart so scene/action never reads as something MARVIS says:
    dialogue = upright text in a left/right colour bubble; narration = centered, neutral-grey,
    italic stage-direction prose — no bubble, no side, no speaker colour. */
-.narration { font-style: italic; font-weight: 300; color: var(--dim); opacity: .85; font-size: .82rem;
+.narration { font-style: italic; font-weight: 300; color: var(--dim); font-size: .82rem;
              line-height: 1.5; letter-spacing: .02em; text-align: center; max-width: 58ch;
              margin: .55rem auto; padding: .1rem 1.2rem; }
 .narration::before, .narration::after { content: "—"; color: var(--faint); margin: 0 .5rem; font-style: normal; }

@@ -17,15 +17,24 @@ export function checkSite(files) {
   for (const [name, content] of Object.entries(files)) {
     checkName(name);
     if (name.endsWith(".json")) {
-      try { JSON.parse(content); }
+      let data;
+      try { data = JSON.parse(content); }
       catch { throw new Error(`Invalid JSON in ${name}.`); }
+      if (name !== "site.json") continue;
+      if (!Array.isArray(data?.pages)) throw new Error("site.json needs a pages array.");
+      for (const [i, page] of data.pages.entries()) {
+        if (typeof page?.file !== "string" || !page.file.endsWith(".html")) {
+          throw new Error(`Page ${i + 1} in site.json needs an HTML filename.`);
+        }
+        if (!Object.hasOwn(files, page.file)) throw new Error(`site.json refers to a missing page, ${page.file}.`);
+      }
     }
   }
 }
 
-export async function generateSiteDiff(files, goal, apiKey) {
+export async function generateSiteDiff(files, goal, apiKey, signal) {
   return generateDiff(buildEnvironment(files), goal, {
-    apiKey, model, baseUrl,
+    apiKey, model, baseUrl, signal,
     prepend: "Edit this static site. Use flat lowercase HTML, CSS and JSON filenames. " +
       "Keep index.html, relative links, shared navigation and site.json's page list in sync. " +
       "Use semantic HTML and local stylesheets. The preview supports no scripts or remote assets.",

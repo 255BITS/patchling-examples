@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 const iframe = el('game');
 const source = el('source');
 let seed, current, previous, drafts, sampleDiff;
-let selected = paths[0], mode = 'sample', busy = false;
+let selected = paths[0], mode = 'sample', request = null;
 
 async function asset(path) {
   const response = await fetch(new URL(path, import.meta.url));
@@ -23,13 +23,16 @@ function sendLevel() {
 }
 
 function updateControls() {
+  const busy = !!request;
   const dirty = current && paths.some(path => drafts[path] !== current.files[path]);
   const atSeed = current && paths.every(path => current.files[path] === seed[path]);
-  el('sample-hint').textContent = current && !atSeed
+  el('sample-hint').textContent = dirty ? 'Apply or discard your file edits before running a goal.'
+    : current && !atSeed
     ? 'The sample uses the starting files. Choose Custom goal to keep editing this version.'
     : 'Try a recorded two-file diff. No API key needed.';
   el('run').disabled = !current || busy || dirty || (mode === 'sample' ? !atSeed : !el('goal-input').value.trim() || !el('api-key').value.trim());
   el('run').textContent = busy ? 'Applying…' : (mode === 'sample' ? 'Apply sample' : 'Apply custom goal');
+  el('stop').hidden = !busy || mode !== 'custom';
   el('undo').disabled = busy || dirty || !previous;
   source.readOnly = busy || !current;
   el('draft-actions').hidden = !dirty;
@@ -76,7 +79,11 @@ el('sample-mode').onclick = () => setMode('sample');
 el('custom-mode').onclick = () => setMode('custom');
 for (const id of ['api-key', 'goal-input']) el(id).oninput = updateControls;
 for (const button of document.querySelectorAll('[data-file]')) button.onclick = () => showFile(button.dataset.file);
-source.oninput = () => { drafts[selected] = source.value; updateControls(); };
+source.oninput = () => {
+  drafts[selected] = source.value;
+  updateControls();
+  status(el('draft-actions').hidden ? 'No pending file edits.' : 'Draft only. Apply or discard your edits under Project files.');
+};
 el('discard').onclick = () => {
   drafts = { ...current.files };
   showFile(selected);
@@ -97,22 +104,30 @@ el('undo').onclick = () => {
   display(version);
   status('Restored the previous level and rules.');
 };
+el('stop').onclick = () => request?.abort();
 el('run').onclick = async () => {
   if (el('run').disabled) return;
-  busy = true;
+  request = new AbortController();
+  const { signal } = request;
   updateControls();
   status(mode === 'sample' ? 'Applying the recorded diff…' : 'Generating and applying a diff…');
   try {
-    const engine = await import('https://esm.sh/patchling@0.3.2');
-    const request = mode === 'sample'
+    const engine = await import('https://esm.sh/patchling@0.3.3').catch(() => {
+      throw new Error('Patchling could not load. You can still play and edit the files. Reconnect to esm.sh and reload to run goals.');
+    });
+    signal.throwIfAborted();
+    const options = mode === 'sample'
       ? { sampleDiff }
-      : { goal: el('goal-input').value.trim(), key: el('api-key').value.trim() };
-    const next = await applyGoal(engine, current.files, request);
+      : { goal: el('goal-input').value.trim(), key: el('api-key').value.trim(), signal };
+    const next = await applyGoal(engine, current.files, options);
+    signal.throwIfAborted();
     previous = current;
     display(next);
     status('Applied. The level has restarted. Open Last diff to inspect the changes.');
-  } catch (error) { status(error.message, true); }
-  finally { busy = false; updateControls(); }
+  } catch (error) {
+    if (signal.aborted) status('Stopped. Level unchanged. A request already sent may still be billed.');
+    else status(error.message, true);
+  } finally { request = null; updateControls(); }
 };
 
 try {

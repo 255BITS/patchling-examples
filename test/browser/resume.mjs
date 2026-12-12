@@ -1,5 +1,5 @@
 // From the repository root:
-// npm install --no-save --package-lock=false playwright-core patchling@0.3.2
+// npm install --no-save --package-lock=false playwright-core patchling@0.3.3
 // CHROME_BIN=/path/to/chrome node --test test/browser/resume.mjs
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -28,12 +28,13 @@ async function openDemo(t, complete) {
   // Only the local files, the installed engine, and the fixture response are available.
   await page.route(/^https?:/, async route => {
     const url = new URL(route.request().url());
-    if (url.href === "https://esm.sh/patchling@0.3.2") {
+    if (url.href === "https://esm.sh/patchling@0.3.3") {
       return route.fulfill({ contentType: "text/javascript", body: 'export * from "/fixture/index.js";' });
     }
-    const module = /^\/fixture\/([a-z]+\.js)$/.exec(url.pathname);
+    const module = /^\/fixture\/([a-z0-9-]+\.js|parity\/prompts\.json)$/.exec(url.pathname);
     if (url.hostname === "esm.sh" && module) {
-      return route.fulfill({ contentType: "text/javascript", body: await readFile(join(engineDir, module[1])) });
+      const contentType = module[1].endsWith(".json") ? "application/json" : "text/javascript";
+      return route.fulfill({ contentType, body: await readFile(join(engineDir, module[1])) });
     }
     if (url.href === "https://nano-gpt.com/api/v1/chat/completions" && complete) {
       return route.fulfill({ json: await complete(route.request().postDataJSON()) });
@@ -69,17 +70,46 @@ test("a goal updates both files and the live preview; undo restores both origina
 });
 
 test("a draft changed during generation wins over the pending goal", async t => {
-  const started = Promise.withResolvers();
   const reply = Promise.withResolvers();
-  const page = await openDemo(t, () => { started.resolve(); return reply.promise; });
+  const page = await openDemo(t, () => reply.promise);
   await page.locator("#key").fill("offline-fixture");
+  const started = page.waitForRequest("https://nano-gpt.com/api/v1/chat/completions");
   await page.locator("#apply").click();
-  await started.promise;
-  await page.locator("#markdown").fill("# Newer draft");
+  await started;
+  await page.locator("#markdown").fill("# Newer draft\n\nA line\nAnother line");
   reply.resolve(response(diff));
   await page.getByText("Kept your newer edits.", { exact: false }).waitFor();
   assert.equal(await page.frameLocator("#preview").locator("h1").innerText(), "Newer draft");
   assert.ok(await page.locator("#undo").isDisabled());
+});
+
+test("stop or replacing a key leaves the file alone even if the provider never responds", async t => {
+  for (const action of ["stop", "replace key"]) {
+    const reply = Promise.withResolvers();
+    const page = await openDemo(t, () => reply.promise);
+    await page.setViewportSize({ width: 320, height: 568 });
+    const original = await page.locator("#markdown").inputValue();
+    assert.ok(await page.locator("#apply").isDisabled());
+    await page.locator("#key").fill("offline-fixture");
+    const started = page.waitForRequest("https://nano-gpt.com/api/v1/chat/completions");
+    const apply = page.locator("#apply");
+    await apply.evaluate(button => button.scrollIntoView({ block: "end" }));
+    await apply.press("Enter");
+    await started;
+    const focusedInView = selector => page.locator(selector).evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return document.activeElement === element && box.top >= 0 && box.bottom <= innerHeight;
+    });
+    assert.ok(await focusedInView("#stop"));
+    if (action === "stop") await page.keyboard.press("Enter");
+    else await page.locator("#key").fill("another-key");
+    await page.getByText(/Stopped\. No edit applied/).waitFor();
+    assert.ok(await focusedInView(action === "stop" ? "#status" : "#key"));
+    assert.ok(await page.locator("#apply").isEnabled());
+    assert.ok(await page.locator("#undo").isDisabled());
+    assert.equal(await page.locator("#markdown").inputValue(), original);
+    reply.resolve(response(diff));
+  }
 });
 
 test("local editing renders Markdown and isolated CSS, and prints the preview frame", async t => {

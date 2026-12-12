@@ -63,6 +63,7 @@ function project(page, options = {}) {
     prompt: () => prompts.shift(), confirm: () => true,
     MODEL: 'diff-model', APPLY: 'apply-model', NAME: 'MARVIS',
     CONFIG_FILES: new Set(), EMBEDDED_SEED: seed, LS_KEY: 'test-save',
+    configInvalid: false, lastGoodConfig: {}, faceSource: '', faceRequest: null,
     currentImage: null, IMG_MODEL: 'image-model', IMG_SIZE: 'size',
     imageCache: {}, faceStats: { count: 0, cost: 0, exact: true }, lastBalance: null,
     localStorage: { setItem: (key, value) => storage.set(key, value) },
@@ -81,7 +82,7 @@ function project(page, options = {}) {
     renderTabs() {}, refreshPreview() {}, refreshPromptPreview() {}, renderComic() {},
     hasRendered: false, showChanges() {}, scheduleLive() {}, isPanel: () => false,
     applyStyle() {}, applyConfig() {}, renderChat() {}, updateMood() {}, thinking() {},
-    toast() {}, userLabel: () => 'YOU', liveBubble: () => ({}),
+    toast() {}, userLabel: () => 'YOU', syncPortrait() {},
     para: (value) => value, esc: (value) => value,
     chatSystemPrompt: () => 'persona', chatToMessages: () => [], showChatCost() {},
     streamCompletion: async (req) => {
@@ -96,7 +97,8 @@ function project(page, options = {}) {
   elements.$('goal').value = 'change scene'; elements.$('direction').value = 'change persona';
   const marvis = page === 'marvis';
   const names = ['selectFile', 'loadEditor', 'addFile', 'deleteFile', 'run'];
-  if (marvis) names.push('appendChat', 'sendChat', 'filesNow', 'snapshot', 'persist', 'loadState', 'renderFace');
+  if (marvis) names.push('updateActions', 'recoverMessage', 'appendChat', 'sendChat', 'filesNow', 'snapshot', 'persist',
+    'validFileName', 'validState', 'checkedConfig', 'loadState', 'cancelFace', 'renderFace');
   const code = [
     `let files = ${JSON.stringify(fixture)}, active = 'scene.js', undoSnapshot = null;`,
     'let curPhase = "", persistTimer = null, faceToken = 0, faceNonce = 0;',
@@ -225,12 +227,71 @@ test('MARVIS: an old reply finalizer cannot enable Send during a newer reply', a
   h.$('chatinput').value = 'old question'; const old = h.api.sendChat();
   h.$('clearbtn').emit('click');
   h.$('chatinput').value = 'new question'; const current = h.api.sendChat();
+  h.$('chatinput').value = 'next question'; h.$('chatinput').emit('input');
   first.resolve({ content: 'old reply', pricing: {} }); await old;
   assert.equal(h.$('send').disabled, true); assert.equal(h.api.state().chatRunning, true);
   second.resolve({ content: 'new reply', pricing: {} }); await current;
   assert.match(h.api.state().files['chat.md'], /fresh chat[^]*new question[^]*new reply/);
   assert.doesNotMatch(h.api.state().files['chat.md'], /old reply/);
   assert.equal(h.$('send').disabled, false);
+  assert.equal(h.$('chatinput').value, 'next question');
+});
+
+test('MARVIS: a rejected reply restores the unsaved draft and a retry saves one exchange', async () => {
+  let attempted = 0;
+  const h = project('marvis', { chat: async ({ messages }) => {
+    assert.equal(messages.at(-1).content, 'try again');
+    if (++attempted === 1) throw new Error('temporarily unavailable');
+    return { content: 'ok', pricing: {} };
+  } });
+  h.$('chatinput').value = 'try again';
+  await h.api.sendChat();
+  assert.equal(h.api.state().files['chat.md'], 'old chat');
+  assert.equal(h.$('chatinput').value, 'try again');
+  assert.match(h.$('chatmeta').textContent, /temporarily unavailable/);
+  await h.api.sendChat();
+  assert.equal(h.saved()['chat.md'].match(/try again/g).length, 1);
+  assert.equal(h.$('send').disabled, true);
+});
+
+test('MARVIS: Stop keeps a newer draft and exposes the unsent message without saving partial chat', async () => {
+  const gate = deferred(), h = project('marvis', { chat: () => gate.promise });
+  h.$('chatinput').value = 'first draft';
+  const pending = h.api.sendChat();
+  h.$('chatinput').value = 'second draft';
+  h.$('stop-chat').emit('click');
+  assert.equal(h.requests.chat[0].signal.aborted, true);
+  gate.resolve({ content: 'late', pricing: {} }); await pending;
+  assert.equal(h.api.state().files['chat.md'], 'old chat');
+  assert.equal(h.$('chatinput').value, 'second draft');
+  assert.equal(h.$('unsent').value, 'first draft');
+});
+
+test('MARVIS: a malformed import cannot replace the active character or cancel its pending reply', async () => {
+  const reply = deferred(), h = project('marvis', { chat: () => reply.promise });
+  h.$('chatinput').value = 'question'; const pending = h.api.sendChat();
+  for (const files of [[], null, 'text', { 'chat.md': 42 }, { '../file': 'oops' }]) {
+    assert.equal(h.api.loadState({ files }), false);
+  }
+  assert.equal(h.requests.chat[0].signal.aborted, false);
+  reply.resolve({ content: 'thank you', pricing: {} }); await pending;
+  assert.match(h.saved()['chat.md'], /thank you/);
+});
+
+test('MARVIS: validate persona settings before applying and leave portrait requests to the user', async () => {
+  let invalid = true, images = 0;
+  const h = project('marvis', { apply: async (_diff, map) => ({
+    ...map, 'config.json': invalid ? 'null' : '{}', 'portrait.md': 'a new look',
+  }) });
+  h.context.genFace = async () => { images++; return { url: 'face' }; };
+  await h.api.run();
+  assert.equal(h.$('phase').textContent, 'failed');
+  assert.equal(h.api.state().files['portrait.md'], 'portrait');
+  invalid = false;
+  await h.api.run();
+  assert.equal(h.api.state().files['portrait.md'], 'a new look');
+  assert.equal(images, 0);
+  await h.api.renderFace(); assert.equal(images, 1);
 });
 
 test('MARVIS: loading a save invalidates the pending chat and persona result', async () => {
@@ -334,7 +395,7 @@ function single(options = {}) {
   const html = read('index'), elements = ui(), generated = deferred(), applyStarted = deferred();
   const requests = { generate: [], apply: [] };
   const context = {
-    ...elements, performance, getKey: () => 'test-key', MODEL: 'diff-model', APPLY: 'apply-model',
+    ...elements, performance, AbortController, getKey: () => 'test-key', MODEL: 'diff-model', APPLY: 'apply-model',
     setInterval: () => 1, clearInterval() {}, paintUsage() {}, updatePlayState() {}, renderVersions() {},
     prog: {}, buildEnvironment: (map) => map, parseDiffPerFile: () => options.patches || [['file.txt', 'diff']],
     streamingCallLlm: () => async () => {}, callLlmForApply() {}, renderDiff() {},
@@ -375,6 +436,24 @@ test('single-file demo: successful history entry records the submitted goal', as
   assert.equal(h.requests.apply[0].opts.model, 'apply-model');
 });
 
+test('single-file demo: only a saved patch version shows its comparison', async () => {
+  const h = single();
+  await h.api.run();
+  assert.equal(h.$('result').textContent, 'new content');
+  assert.equal(h.api.state().versions.at(-1).diff, 'diff');
+  h.api.selectVersion(0);
+  assert.equal(h.$('comparison').style.display, 'none');
+  assert.equal(h.$('progress').style.display, 'none');
+  assert.equal(h.$('result').textContent, '');
+  h.api.selectVersion(2);
+  assert.equal(h.$('comparison').style.display, '');
+  assert.equal(h.$('result').textContent, 'new content');
+  h.$('content').value = 'hand edited';
+  h.$('content').emit('input');
+  assert.equal(h.$('comparison').style.display, 'none');
+  assert.match(h.$('feedback').textContent, /draft from v2/);
+});
+
 for (const page of ['comic', 'marvis', 'overlay', 'object3d']) {
   test(`${page}: deleting the last file clears the editor until a file is selected`, () => {
     const h = project(page);
@@ -396,7 +475,8 @@ for (const page of ['comic', 'overlay', 'object3d']) {
       'let liveTimer = null, hasRendered = true;',
       functionSource(html, 'scheduleLive'), listenerSource(html, id, 'change'), 'scheduleLive',
     ].join('\n'), {
-      ...dom, renderComic() {}, refreshPreview() {},
+      ...dom, renderComic() {}, refreshPreview() {}, pendingPreview() {}, previewEnabled: true, previewReady: false,
+      previewPending: page === 'object3d' ? () => {} : false,
       setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
     });
     dom.$(id).checked = true;
@@ -408,6 +488,39 @@ for (const page of ['comic', 'overlay', 'object3d']) {
   });
 }
 
+test('overlay: a failed or outdated preview cannot enable a stale download', () => {
+  const html = read('overlay');
+  const code = html.slice(html.indexOf('// ---------- live preview'), html.indexOf('// Webcam behind'));
+  const dom = ui();
+  let onMessage;
+  const frame = dom.$('pvframe');
+  frame.cloneNode = () => ({ contentWindow: {} });
+  frame.replaceWith = next => Object.assign(frame, next);
+  const preview = runInNewContext(code + '\n({refreshPreview, scheduleLive})', {
+    ...dom, commitEditor() {}, files: {}, bundle: () => '<!doctype html><h1>Overlay</h1>',
+    setTimeout: () => 1, clearTimeout() {},
+    addEventListener(type, listener) { if (type === 'message') onMessage = listener; },
+  });
+  const report = (source, error = null) => onMessage({ source, data: { type: 'overlay-preview', error } });
+  const disabled = () => dom.$('export').disabled;
+  preview.refreshPreview();
+  const old = frame.contentWindow;
+  assert.equal(disabled(), true);
+  report(old, 'script failed');
+  report(old);
+  assert.equal(disabled(), true);
+  assert.match(dom.$('preview-status').textContent, /script failed/);
+  preview.refreshPreview();
+  report(old);
+  assert.equal(disabled(), true);
+  report(frame.contentWindow);
+  assert.equal(disabled(), false);
+  preview.scheduleLive();
+  report(frame.contentWindow);
+  assert.equal(disabled(), true);
+  assert.match(dom.$('preview-status').textContent, /changed/);
+});
+
 function imageRenderer(page, hash, generate) {
   const comic = page === 'comic', dom = ui(), images = [];
   let loading = false;
@@ -415,7 +528,8 @@ function imageRenderer(page, hash, generate) {
   const show = url => images.push(url);
   const context = {
     ...dom, getKey: () => 'test-key', esc: String, clearTimeout() {}, commitEditor() {},
-    parseCfg: () => ({}), currentPanels: () => [{}], composePagePrompt: () => ({ prompt: 'page' }),
+    readPage: () => ({ cfg: {}, panels: [{}], prompt: 'page' }), checkLength() {},
+    AbortController, renderRequest: null, faceRequest: null, currentImage: null, configInvalid: false,
     portraitPrompt: () => 'face', refreshPromptPreview() {}, persist() {},
     IMG_MODEL: 'model', IMG_SIZE: 'size', DEFAULT_MODEL_IMG: 'model', DEFAULT_SIZE: 'size',
     showLoading: setLoading, faceLoading: setLoading, showImage: show, showFace: show,
@@ -425,7 +539,8 @@ function imageRenderer(page, hash, generate) {
     imgStats: { count: 0, cost: 0 }, faceStats: { count: 0, cost: 0 }, lastBalance: null, liveTimer: null,
   };
   const name = comic ? 'renderComic' : 'renderFace';
-  const render = runInNewContext(functionSource(read(page), name) + '\n' + name, context);
+  const setup = functionSource(read(page), comic ? 'cancelRender' : 'cancelFace') + '\n';
+  const render = runInNewContext(setup + functionSource(read(page), name) + '\n' + name, context);
   return { render, images, loading: () => loading, stats: comic ? context.imgStats : context.faceStats };
 }
 
@@ -497,3 +612,29 @@ test('single-file demo: literal content never doubles as a deletion signal', asy
     assert.equal(h.api.state().versions.at(-1).content, content);
   }
 });
+
+for (const page of ['index', 'overlay', 'object3d', 'comic', 'marvis']) {
+  const make = page === 'index' ? single : options => project(page, options);
+  for (const action of ['Stop', 'account switch']) {
+    test(page + ': ' + action + ' discards late generation and repair results', async () => {
+      for (const stage of ['generate', 'apply']) {
+        const gate = deferred(), h = make({ [stage]: () => gate.promise });
+        const before = h.api.state();
+        const pending = h.api.run();
+        await (stage === 'generate' ? h.generated : h.applyStarted).promise;
+        assert.equal(h.$('stop-apply').hidden, false);
+        if (action === 'Stop') h.$('stop-apply').emit('click');
+        else h.context.getKey = () => 'different-key';
+        gate.resolve(stage === 'generate' ? 'diff' : { 'scene.js': 'late' });
+        await pending;
+        assert.equal(h.$('stop-apply').hidden, true);
+        assert.equal(h.$('phase').textContent, 'stopped');
+        assert.match(h.$(page === 'index' ? 'requestNote' : 'changes').textContent, /billed/);
+        assert.equal(h.requests.apply.length, stage === 'generate' ? 0 : 1);
+        if (page === 'index') assert.equal(h.$('content').value, 'original');
+        else assert.deepEqual(h.api.state().files, before.files);
+        if (page === 'marvis') assert.equal(h.$('direction').value, 'change persona');
+      }
+    });
+  }
+}

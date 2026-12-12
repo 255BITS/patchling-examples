@@ -39,3 +39,14 @@ test("unsafe paths, invalid JSON and patches that cannot apply leave the project
   await assert.rejects(applySiteDiff(seed, "--- a/index.html\n+++ b/index.html\n@@ -1 +1 @@\n-missing source\n+new\n"), /did not apply cleanly/);
   assert.equal(seed["index.html"], await load("seed/index.html"));
 });
+
+test("a broken page list cannot silently reach the preview or ZIP", async () => {
+  const broken = seed["site.json"].replace("index.html", "missing.html");
+  assert.throws(() => zipSite({ ...seed, "site.json": broken }), /missing\.html/);
+  assert.throws(() => zipSite({ ...seed, "site.json": "null" }), /pages array/);
+  assert.throws(() => zipSite({ ...seed, "site.json": '{"pages":[null]}' }), /Page 1/);
+  await assert.rejects(applySiteDiff(seed, [
+    "--- a/site.json", "+++ b/site.json", "@@ -5 +5 @@",
+    '-      "file": "index.html",', '+      "file": "missing.html",', ""
+  ].join("\n")), /missing\.html/);
+});

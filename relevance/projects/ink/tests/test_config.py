@@ -15,9 +15,8 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(notebook_path(load_config(path)), "/tmp/notes.json")
 
     def test_missing_file_is_empty(self):
-        missing = Path("/tmp/does-not-exist-inkrc-relevance.json")
-        if missing.exists():
-            missing.unlink()
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        missing = Path(tmp) / "missing.json"
         self.assertEqual(load_config(missing), {})
         self.assertIsNone(notebook_path({}))
 

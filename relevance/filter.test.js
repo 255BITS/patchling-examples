@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { REPO_ROOT, loadCorpus, validateCorpus } from "./benchmark.js";
+import { REPO_ROOT, loadCorpus, scoreRun, validateCorpus } from "./benchmark.js";
 import {
   CHEAP_MODEL,
   DEFAULT_FILTER_MAX_OUTPUT_TOKENS,
@@ -24,11 +25,64 @@ import {
   makeCacheKey,
   MemoryCache,
   parseYesNo,
+  postChat,
   truncateText,
   truncateUtf8,
 } from "./filterRelevant.js";
 
 const TASK = "Paginate the book list and update its tests.";
+
+test("no relevance text is sent with a missing, blank or explicitly cleared key", async t => {
+  const send = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected request"); });
+  const req = { model: "fixture", messages: [], maxTokens: 3 };
+  await assert.rejects(postChat(req), /API key/);
+  await assert.rejects(postChat(req, { apiKey: "   " }), /API key/);
+  await assert.rejects(postChat({ ...req, apiKey: "prior" }, { apiKey: "" }), /API key/);
+  assert.equal(send.mock.callCount(), 0);
+});
+
+for (const status of [401, 402, 403]) {
+  test(`HTTP ${status} stops queued requests and effort retries, then allows a new batch`, async () => {
+    const files = { a: "one", b: "two", ["__proto__"]: "three" };
+    const cache = new MemoryCache();
+    let calls = 0;
+    const result = await filterRelevant(files, TASK, {
+      concurrency: 1, cache, callLlm: async () => {
+        calls++;
+        throw Object.assign(new Error("reasoning effort unavailable"), { status });
+      },
+    });
+    assert.equal(calls, 1);
+    assert.equal(result.rejectedStatus, status);
+    assert.equal(result.failedOpen, 3);
+    assert.deepEqual(result.relevant, files);
+    assert.match(result.decisions[1].error, /Not sent/);
+    const retry = await filterRelevant(files, TASK, {
+      cache, callLlm: async () => { calls++; return { choices: [{ message: { content: "no" } }] }; },
+    });
+    assert.equal(calls, 4);
+    assert.equal(retry.rejectedStatus, undefined);
+    assert.deepEqual(retry.dropped, files);
+    assert.deepEqual(retry.relevant, {});
+  });
+}
+
+test("canceled filters skip queued files and never turn cancellation into a keep", async () => {
+  const controller = new AbortController();
+  let calls = 0, decisions = 0;
+  await assert.rejects(filterRelevant({ a: "1", b: "2" }, "increment", {
+    signal: controller.signal,
+    concurrency: 1,
+    async callLlm() {
+      calls++;
+      controller.abort();
+      return { choices: [{ message: { content: "yes" } }] };
+    },
+    onDecision() { decisions++; },
+  }), { name: "AbortError" });
+  assert.equal(calls, 1);
+  assert.equal(decisions, 0);
+});
 
 test("parseYesNo accepts a leading yes or no after the supported wrappers", () => {
   assert.equal(parseYesNo("yes"), true);
@@ -639,8 +693,50 @@ test("gradeDecisions counts misses the model never returned", () => {
 });
 
 test("the hand-labeled corpus matches the sample projects", () => {
-  const errors = validateCorpus(loadCorpus());
-  assert.deepEqual(errors, []);
+  const corpus = loadCorpus();
+  assert.deepEqual(validateCorpus(corpus), []);
+  const errors = validateCorpus(corpus, () => [...corpus.projects[0].files, "notes.json"]);
+  assert.match(errors[0], /notes\.json.*scratch copy/);
+});
+
+test("scoring rejects duplicate, invalid and unknown decisions instead of inflating a grade", () => {
+  const d = { path: "src/routes/books.js", relevant: true };
+  const grade = decisions => scoreRun({ project: "shelf", task: "paginate-books", decisions });
+  assert.equal(grade([d])[0].fn, 1);
+  assert.throws(() => grade([d, d]), /Duplicate/);
+  assert.throws(() => grade([{ ...d, relevant: "no" }]), /boolean/);
+  assert.throws(() => grade([{ ...d, path: "missing" }]), /path/);
+  assert.throws(() => scoreRun([]), /No runs/);
+});
+
+test("typos, missing output and conflicting modes stop before importing a provider", () => {
+  for (const args of [["--dryrun"], ["--out"], ["--check"], ["--dry-run", "--apply"], ["--out", "relevance/projects/shelf/test.json"]]) {
+    const r = spawnSync(process.execPath, ["relevance/example.js", "--project", "shelf", "--task", "paginate-books", ...args],
+      { cwd: REPO_ROOT, encoding: "utf8", env: {} });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /error: /);
+    assert.doesNotMatch(r.stderr, /npm install|PATCHLING_LLM_API_KEY|at file:/);
+    assert.equal(r.stdout, "");
+  }
+});
+
+test("a report cannot overwrite the manifest or follow a link", t => {
+  const tmp = mkdtempSync(join(tmpdir(), "patchling-report-"));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  writeFileSync(join(tmp, "original"), "keep");
+  linkSync(join(tmp, "original"), join(tmp, "link"));
+  const paths = ["relevance/corpus.json", join(tmp, "link"), join(tmp, "original", "nested")];
+  if (process.platform !== "win32") {
+    symlinkSync(join(tmp, "absent"), join(tmp, "broken"));
+    paths.push(join(tmp, "broken"));
+  }
+  for (const path of paths) {
+    const result = spawnSync(process.execPath, ["relevance/example.js", "--project", "shelf",
+      "--task", "paginate-books", "--out", path], { cwd: REPO_ROOT, encoding: "utf8", env: {} });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /--out/);
+    assert.equal(result.stdout, "");
+  }
 });
 
 test("the shelf twin files are byte-identical and only one path is relevant", () => {
@@ -652,6 +748,11 @@ test("the shelf twin files are byte-identical and only one path is relevant", ()
   assert.deepEqual(left, right);
   assert.deepEqual(task.relevant, ["src/notes/note.js"]);
   assert.equal(task.relevant.includes("src/lib/note.js"), false);
+  const result = spawnSync(process.execPath, ["relevance/example.js", "--project", "shelf", "--task", task.id, "--apply"],
+    { cwd: REPO_ROOT, encoding: "utf8", env: {} });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Filter only.*Remove --apply/);
+  assert.doesNotMatch(result.stderr, /npm install|PATCHLING_LLM_API_KEY/);
 });
 
 test("example.js --check and --dry-run run without an API key", () => {

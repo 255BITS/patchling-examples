@@ -18,12 +18,13 @@ SKIP_DIRS = {"node_modules", "__pycache__", ".git"}
 def walk_project(root: Path) -> list[str]:
     files: list[str] = []
     for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
         rel_parts = path.relative_to(root).parts
         if any(part.startswith(".") or part in SKIP_DIRS for part in rel_parts):
             continue
-        files.append("/".join(rel_parts))
+        if path.is_symlink():
+            raise OSError(f"Restore the original sample file or directory at {'/'.join(rel_parts)} instead of a link.")
+        if path.is_file():
+            files.append("/".join(rel_parts))
     return files
 
 
@@ -69,9 +70,9 @@ def validate_corpus(corpus: dict, list_files=walk_project) -> list[str]:
             for path in listed:
                 if path not in disk_set:
                     errors.append(f"{project_id}: listed file is not on disk: {path}")
-            for path in on_disk:
-                if path not in listed_set:
-                    errors.append(f"{project_id}: on-disk file missing from corpus files: {path}")
+            extra = [path for path in on_disk if path not in listed_set]
+            if extra:
+                errors.append(f"{project_id}: unexpected sample files: {', '.join(extra)}. Move generated files out and work in a scratch copy.")
         tasks = project.get("tasks")
         if not isinstance(tasks, list) or len(tasks) < 2:
             errors.append(f"{project_id}: expected several tasks")
@@ -118,14 +119,25 @@ def score_run(run, corpus: dict | None = None) -> list[dict]:
 
     corpus = corpus if corpus is not None else load_corpus()
     rows = run if isinstance(run, list) else [run]
+    if not rows:
+        raise ValueError("No runs to score. Pass the JSON written by --out.")
     grades = []
     for row in rows:
+        if not isinstance(row, dict) or not row.get("project") or not row.get("task") or not isinstance(row.get("decisions"), list):
+            raise ValueError("Expected project, task and an array of decisions in the JSON written by --out.")
         project = next((item for item in corpus["projects"] if item["id"] == row["project"]), None)
         if project is None:
             raise KeyError(f"unknown project {row['project']}")
         task = next((item for item in project["tasks"] if item["id"] == row["task"]), None)
         if task is None:
             raise KeyError(f"unknown task {row['project']}/{row['task']}")
-        grade = grade_decisions(row.get("decisions") or [], task["relevant"])
+        seen = set()
+        for item in row["decisions"]:
+            if not isinstance(item, dict) or item.get("path") not in project["files"] or not isinstance(item.get("relevant"), bool):
+                raise ValueError("Each decision needs a project path and a boolean relevant field.")
+            if item["path"] in seen:
+                raise ValueError(f"Duplicate decision for {item['path']}")
+            seen.add(item["path"])
+        grade = grade_decisions(row["decisions"], task["relevant"])
         grades.append({"project": project["id"], "task": task["id"], **grade})
     return grades

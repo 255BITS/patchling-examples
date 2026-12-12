@@ -4,10 +4,33 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { applyGoal, paths, readProject } from '../game/project.mjs';
 
 const read = name => readFileSync(new URL('../game/' + name, import.meta.url), 'utf8');
 const files = Object.fromEntries(paths.map(path => [path, read(path)]));
+
+// Replay a route through the real fixed-step physics using the same inputs as
+// the keyboard. A valid file can still leave the beacon out of reach.
+function finishLevel(project, jumps) {
+  const canvas = { width: 480, height: 240, getContext() {} };
+  const document = {
+    querySelector: selector => selector === 'canvas' ? canvas : { addEventListener() {} },
+    querySelectorAll: () => [],
+  };
+  const physics = read('preview.js').split('// Draw the landscape')[0];
+  const result = runInNewContext(physics + `
+    loadLevel(project);
+    keyDown('right');
+    for (let tick = 0; tick < 440; tick++) {
+      if (jumps.includes(tick)) keyDown('jump');
+      step(1 / 120);
+      held.delete('jump');
+    }
+    message.textContent;
+  `, { document, window: { addEventListener() {} }, project, jumps });
+  assert.equal(result, 'Beacon lit! Delivery complete.');
+}
 
 test('Copper Ridge has a playable spawn, a destination and two patrolling enemies', () => {
   const { level, rules } = readProject(files);
@@ -28,6 +51,8 @@ test('the recorded diff still applies cleanly to both starting files', t => {
   assert.equal(sample.level.platforms.length, seed.level.platforms.length + 1);
   assert.equal(sample.level.platforms.filter(p => p.travel > 0).length, 1);
   assert.equal(sample.rules.enemyCount, seed.rules.enemyCount * 2);
+  finishLevel(seed, [26, 120, 214, 324]);
+  finishLevel(sample, [29, 123, 217, 327]);
 });
 
 test('the runtime accepts only the two data files and bounded game values', () => {

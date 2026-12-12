@@ -59,6 +59,7 @@
         },
         {
           "id": "path-not-content",
+          "filterOnly": "Filter only. Shelf has no checkout call site to edit. Compare the two identical helpers, then choose usd-prices to try a code change.",
           "task": "Import the receipt note from src/notes/note.js when checkout finishes. That path is the helper the receipt should use. Do not edit any other file, including a second copy of the same helper text.",
           "relevant": ["src/notes/note.js"],
           "notes": "src/lib/note.js and src/notes/note.js are byte-for-byte the same. Only the notes path is relevant. A cache keyed only by content would give both files the same decision."

@@ -15,7 +15,7 @@ function settings(html, saved) {
     declaration(html, 'PINNED'), helper,
     html.match(/let MODEL = [^;]+;/)[0], html.match(/let APPLY = [^;]+;/)[0],
     '({ MODEL, APPLY, PINNED })',
-  ].join('\n'), { localStorage: { getItem: () => saved } });
+  ].join('\n'), { pageSettings: { getItem: () => saved } });
 }
 
 for (const page of pages) {
@@ -70,7 +70,10 @@ test('Picture Me fallbacks use current image-edit and text models with valid siz
     const model = catalog.images[fallback.id];
     assert.ok(model, `not in the verified image catalog: ${fallback.id}`);
     assert.equal(model.capabilities.image_to_image, true);
-    for (const size of fallback.res) assert.ok(model.resolutions.includes(size), `${fallback.id}: ${size}`);
+    for (const size of fallback.res) {
+      assert.ok(model.resolutions.includes(size), `${fallback.id}: ${size}`);
+      assert.equal(fallback.prices?.[size] ?? fallback.price, model.pricing.per_image[size]);
+    }
     assert.equal(fallback.price, model.pricing.per_image[fallback.res[0]]);
   }
   for (const fallback of config.FALLBACK_FUSE) assert.ok(catalog.text[fallback.id]);

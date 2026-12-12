@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rescue a broken patch · Patchling examples</title>
   <link rel="stylesheet" href="patch-rescue/style.css">
-  <script type="importmap">{"imports":{"patchling":"https://esm.sh/patchling@0.3.2"}}</script>
+  <script type="importmap">{"imports":{"patchling":"https://esm.sh/patchling@0.3.3"}}</script>
 </head>
 <body>
   <main>
-    <nav><a href="./">← Patchling examples</a></nav>
+    <nav><a href="index.html">← Patchling examples</a></nav>
     <h1>Rescue a broken patch</h1>
     <p class="intro">Paste a file and a patch that Git rejected. Compare what <code>applyDiff</code> and <code>smartapply</code> can recover from the same input.</p>
     <div class="sample">
@@ -26,18 +26,20 @@
         <textarea id="patch" spellcheck="false" autocapitalize="off" placeholder="Paste a single-file diff, including the file header"></textarea>
       </div>
     </div>
-    <div class="actions"><button id="run" disabled>Compare locally</button><span>Runs in this tab · $0</span></div>
+    <div class="actions"><button id="run" disabled>Compare locally</button><span>Local comparison · $0</span>
+      <button id="stop" data-request-status="message" hidden>Stop</button>
+    </div>
     <p id="message" role="status">Loading Patchling…</p>
     <div class="pair" id="results" hidden>
       <section><h2><code>applyDiff</code></h2>
         <p class="status" id="directStatus"></p><small>$0 · 0 model calls</small>
-        <pre id="directOutput" hidden></pre>
+        <pre role="group" id="directOutput" tabindex="0" aria-label="Direct result" hidden></pre>
       </section>
       <section><h2><code>smartapply</code></h2>
         <p class="status" id="smartStatus"></p><small id="meter"></small>
-        <p id="detail" hidden></p><pre id="smartOutput" hidden></pre>
+        <p id="detail" hidden></p><pre role="group" id="smartOutput" tabindex="0" aria-label="Smartapply result" hidden></pre>
         <form id="fallback" hidden>
-          <p>Send this file and patch to NanoGPT for one model call using <code id="model"></code>. Your NanoGPT account may be charged.</p>
+          <p>Send the file or an excerpt and the patch to NanoGPT for one model call using <code id="model"></code>. Your account may be charged.</p>
           <label for="key">NanoGPT API key</label>
           <input type="password" id="key" required autocomplete="off" spellcheck="false">
           <button>Run with NanoGPT</button>
@@ -46,9 +48,11 @@
     </div>
     <noscript>Enable JavaScript to compare patches.</noscript>
   </main>
+  <script src="request-focus.js"></script>
+  <script src="module-error.js"></script>
   <script type="module">
     import('./patch-rescue/page.mjs').catch(() => {
-      document.getElementById('message').textContent = 'Could not load the demo. Check your connection and reload.';
+      showModuleError('message', 'Could not load the demo.');
     });
   </script>
 </body>

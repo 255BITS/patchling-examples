@@ -205,7 +205,9 @@ const ProjectShare = (() => {
     };
   }
 
-  function bind(demo, readFiles, getKey) {
+  let hasWork = () => false;
+  function bind(demo, readFiles, getKey, hasDraft) {
+    if (hasDraft) hasWork = hasDraft;
     const button = document.getElementById('share');
     const status = document.getElementById('share-status');
     button.disabled = false;
@@ -223,9 +225,16 @@ const ProjectShare = (() => {
     };
   }
 
-  // Install before any asynchronous restore so following a second link supersedes a pending Gist read.
-  window.addEventListener('hashchange', () => {
-    if (location.hash.startsWith('#project=')) location.reload();
+  // A second link supersedes a pending restore, but must not silently erase a
+  // working project in this tab. A reload also resets trust for shared code.
+  window.addEventListener('hashchange', event => {
+    const entering = location.hash.startsWith('#project=');
+    if (!entering && !new URL(event.oldURL).hash.startsWith('#project=')) return;
+    if (hasWork() && !window.confirm("Replace the current project? This will clear edits and stop pending work in this tab.")) {
+      history.replaceState(history.state, "", event.oldURL);
+      return;
+    }
+    location.reload();
   });
   return { bind, load, restore, prepare, gistLink };
 })();

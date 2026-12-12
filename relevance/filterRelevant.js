@@ -9,7 +9,8 @@
  *
  * A leading standalone yes or no (after the supported wrappers) is a decision.
  * Anything else is malformed: the file is kept, failedOpen is set, and the
- * answer is not cached. Timeouts, 5xx, and billing-reservation errors are
+ * answer is not cached. A 401, 402 or 403 stops new requests in this batch.
+ * Timeouts, 5xx, and billing-reservation errors are
  * retried, then the file is kept. If the provider rejects reasoning_effort
  * with a 4xx that names it, the call is retried once without that field.
  *
@@ -544,16 +545,17 @@ export function readEnvelope(response) {
   const choices = response.choices;
   if (!Array.isArray(choices) || choices.length === 0) throw new Error("missing choices");
   const reason = choices[0]?.finish_reason;
-  if (reason === "length" || reason === "content_filter") throw new Error("Incomplete completion: " + reason);
+  if (["length", "max_tokens", "content_filter", "refusal", "error", "cancelled", "canceled", "tool_calls", "function_call"].includes(reason)) throw new Error("Incomplete completion: " + reason);
   const message = choices[0]?.message;
   if (!message || typeof message !== "object") throw new Error("missing message");
+  if (message.tool_calls?.length || message.function_call || message.refusal) throw new Error("Tool call or refusal in a text response.");
   if (typeof message.content !== "string") throw new Error("missing content");
   return message.content;
 }
 
 /**
- * Wire body for a chat completion. patchling's callLlm drops reasoningEffort,
- * so the filter posts this object itself.
+ * Wire body for a chat completion. The standalone filter can run without
+ * installing the Patchling library.
  * @param {object} req
  * @returns {object}
  */
@@ -570,14 +572,18 @@ export function chatRequestBody(req) {
 
 /**
  * @param {object} req
- * @param {{ apiKey?: string, baseUrl?: string }} [auth]
+ * @param {{ apiKey?: string, baseUrl?: string, signal?: AbortSignal }} [auth]
  * @returns {Promise<object>}
  */
 export async function postChat(req, auth = {}) {
   const root = String(auth.baseUrl || req.baseUrl || "https://nano-gpt.com/api/v1/").replace(/\/+$/, "");
-  const apiKey = auth.apiKey || req.apiKey;
+  const apiKey = Object.hasOwn(auth, "apiKey") ? auth.apiKey : req.apiKey;
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    throw new Error("Set an API key before sending files to the relevance model.");
+  }
   const response = await fetch(`${root}/chat/completions`, {
     method: "POST",
+    signal: auth.signal,
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -706,6 +712,9 @@ export async function filterRelevant(files, task, opts = {}) {
   const limits = { maxBytes: opts.maxBytes, maxTokens: opts.maxTokens };
   const store = resolveCache(opts.cache);
   const entries = Object.entries(files);
+  const signal = opts.signal;
+  let rejectedStatus;
+  signal?.throwIfAborted();
 
   async function cacheGet(key) {
     if (!store) return undefined;
@@ -734,12 +743,21 @@ export async function filterRelevant(files, task, opts = {}) {
     let stripped = false;
     let attempt = 0;
     for (;;) {
+      signal?.throwIfAborted();
+      if (rejectedStatus) throw new Error(`Not sent. The provider rejected this batch (HTTP ${rejectedStatus}).`);
       const payload = { ...request };
       if (effort) payload.reasoningEffort = effort;
       else delete payload.reasoningEffort;
       try {
         return { response: await callLlm(payload), effortSent: effort ? String(effort) : "" };
       } catch (err) {
+        signal?.throwIfAborted();
+        const status = statusOf(err);
+        if ([401, 402, 403].includes(status)) {
+          rejectedStatus ??= status;
+          const action = status === 402 ? "Check your balance." : "Check your API key and model access.";
+          throw new Error(`Filter stopped (HTTP ${status}). ${action}`);
+        }
         if (effort && !stripped && reasoningEffortRejected(err)) {
           stripped = true;
           effort = null;
@@ -809,9 +827,11 @@ export async function filterRelevant(files, task, opts = {}) {
     let effortSent = requestedEffort;
     try {
       const asked = await ask(request);
+      signal?.throwIfAborted();
       effortSent = asked.effortSent;
       answer = readEnvelope(asked.response).trim();
     } catch (err) {
+      signal?.throwIfAborted();
       return finish(decisionRow(path, {
         failedOpen: true,
         answer: "",
@@ -827,10 +847,11 @@ export async function filterRelevant(files, task, opts = {}) {
     return finish(row);
   });
 
-  /** @type {Record<string, string | Uint8Array>} */
-  const relevant = {};
-  /** @type {Record<string, string | Uint8Array>} */
-  const dropped = {};
+  signal?.throwIfAborted();
+  /** @type {[string, string | Uint8Array][]} */
+  const kept = [];
+  /** @type {[string, string | Uint8Array][]} */
+  const excluded = [];
   let failedOpen = 0;
   for (const decision of decisions) {
     if (decision.failedOpen) failedOpen += 1;
@@ -839,16 +860,17 @@ export async function filterRelevant(files, task, opts = {}) {
     const stored = skipped === "binary" || skipped === "ignored" || typeof content === "string" || !(content instanceof Uint8Array)
       ? content
       : decodeUtf8Bytes(content);
-    if (decision.relevant) relevant[decision.path] = stored;
-    else dropped[decision.path] = stored;
+    (decision.relevant ? kept : excluded).push([decision.path, stored]);
   }
+  const relevant = Object.fromEntries(kept);
   return {
     relevant,
-    dropped,
+    dropped: Object.fromEntries(excluded),
     files: relevant,
     decisions,
     failedOpen,
     failed_open: failedOpen,
+    ...(rejectedStatus && { rejectedStatus }),
     model,
   };
 }

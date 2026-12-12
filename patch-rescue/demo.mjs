@@ -41,15 +41,12 @@ export function describeCost({ calls, pricing, usage }) {
 
 // Both engines start from the same original. A local run stops precisely where
 // smartapply would ask for a model, including after its identifier-adaptation pass.
-export async function comparePatch(original, patch, { apiKey, fetchImpl = fetch, onApply = () => {} } = {}) {
+export async function comparePatch(original, patch, { apiKey, signal, fetchImpl = fetch, onApply = () => {} } = {}) {
   const parsed = parseDiffPerFile(patch);
-  // The published parser retains only the last file in a Begin Patch block.
-  const directives = patch.match(/^\*\*\* (?:Update|Add|Delete) File:/gm);
-  if (parsed.length !== 1 || directives?.length > 1) {
+  if (parsed.length !== 1) {
     throw new Error('Paste a single-file patch with a file header.');
   }
   const [[path, filePatch]] = parsed;
-  if (path === '__proto__') throw new Error('This file name is unsupported by the in-memory file map.');
 
   const files = { [path]: original };
   const direct = applyDiff(files, patch);
@@ -64,14 +61,18 @@ export async function comparePatch(original, patch, { apiKey, fetchImpl = fetch,
   const meter = { calls: 0 };
   try {
     const result = await smartapply(patch, files, {
-      model, apiKey,
+      model, apiKey, signal,
       callLlmForApply(file, content, diff, selectedModel, options) {
         if (!apiKey) throw needsModel;
         return callLlmForApply(file, content, diff, selectedModel, {
           ...options,
           async callLlm({ messages, temperature }) {
+            // Repeated sections and distant hunks can each request a repair.
+            // The form authorizes one request for this comparison.
+            if (meter.calls) throw new Error('This patch needs another repair. Compare one edit at a time.');
             meter.calls++;
             const response = await fetchImpl('https://nano-gpt.com/api/v1/chat/completions', {
+              signal,
               method: 'POST',
               redirect: 'error',
               headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },

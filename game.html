@@ -42,6 +42,7 @@
         </div>
         <div class="actions">
           <button class="primary" id="run" disabled>Apply sample</button>
+          <button id="stop" data-request-status="status" hidden>Stop</button>
           <button id="undo" disabled>Undo</button>
         </div>
         <p role="status" id="status">Loading the starting level…</p>
@@ -55,13 +56,16 @@
         <button data-file="diff" aria-pressed="false" disabled>Last diff</button>
       </div>
       <textarea id="source" aria-label="level.json" rows="10" spellcheck="false" readonly></textarea>
-      <pre id="diff" aria-label="Last diff" hidden></pre>
+      <pre role="group" id="diff" aria-label="Last diff" tabindex="0" hidden></pre>
       <div class="actions" id="draft-actions" hidden>
         <button class="primary" id="save">Apply file edits</button>
         <button id="discard">Discard file edits</button>
       </div>
     </section>
   </main>
-  <script type="module" src="game/editor.mjs"></script>
+  <script src="request-focus.js"></script>
+  <script src="module-error.js"></script>
+  <script type="module" src="game/editor.mjs"
+    onerror="showModuleError('status', 'Could not load the editor.')"></script>
 </body>
 </html>
