@@ -112,7 +112,7 @@ el('run').onclick = async () => {
   updateControls();
   status(mode === 'sample' ? 'Applying the recorded diff…' : 'Generating and applying a diff…');
   try {
-    const engine = await import('https://esm.sh/patchling@0.3.4').catch(() => {
+    const engine = await import('https://esm.sh/patchling@0.3.5').catch(() => {
       throw new Error('Patchling could not load. You can still play and edit the files. Reconnect to esm.sh and reload to run goals.');
     });
     signal.throwIfAborted();

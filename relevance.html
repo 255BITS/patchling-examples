@@ -164,7 +164,7 @@
 <h2>JavaScript</h2>
 <p class="muted">Put a <code>&lt;describe-change&gt;&lt;/describe-change&gt;</code> element on the page. Run this module beside the <code>relevance/</code> folder with <code>files</code>, <code>task</code>, <code>apiKey</code> and <code>baseUrl</code> supplied by your app. Filtering starts immediately and can incur charges. The editor waits for you to generate a proposal.</p>
 <pre role="group" tabindex="0" aria-label="JavaScript example">import { filterRelevant, postChat } from "./relevance/filterRelevant.js";
-import "https://esm.sh/patchling@0.3.4/element";
+import "https://esm.sh/patchling@0.3.5/element";
 
 if (!apiKey?.trim()) throw new Error("Set an API key before filtering.");
 const filtered = await filterRelevant(files, task, {
@@ -508,7 +508,7 @@ function addUsage(usage) {
 }
 
 async function patchling() {
-  return import("https://esm.sh/patchling@0.3.4");
+  return import("https://esm.sh/patchling@0.3.5");
 }
 
 async function runFilter() {
@@ -589,7 +589,7 @@ async function showEditor(run) {
     return;
   }
   try {
-    await import("https://esm.sh/patchling@0.3.4/element");
+    await import("https://esm.sh/patchling@0.3.5/element");
   } catch (error) {
     if (session.isCurrent(run)) $("editor").textContent = "Could not load the editor: " + error.message;
     return;

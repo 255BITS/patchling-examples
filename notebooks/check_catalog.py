@@ -44,6 +44,9 @@ def main():
             else:
                 raise AssertionError("A rejected live session must stop the filter")
             assert 1 <= namespace["call_llm"].call_count <= 4
+            for request in namespace["call_llm"].call_args_list:
+                assert request.kwargs["model"] == "tencent/hy4-flash"
+                assert request.kwargs["reasoning_effort"] == "none"
             assert namespace["result"] is None
 
         with patch("getpass.getpass", return_value=""):

@@ -6,6 +6,20 @@ import { runInNewContext } from 'node:vm';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const catalog = JSON.parse(read('test/fixtures/demo-models.json'));
 const pages = ['index', 'overlay', 'object3d', 'comic', 'marvis', 'count'];
+test('the price guide matches the verified catalog date and per-image rates', () => {
+  const guide = read('README.md');
+  assert.ok(guide.includes(catalog.verifiedOn));
+  for (const [name, model, size] of [
+    ['FLUX 3.1 Image', 'blackforestlabs/flux-3.1/image', '1k'],
+    ['Ideogram 4.6', 'ideogram/v4.6', 'portrait_4_3'],
+    ['Recraft V4.1 Flash V2', 'recraft/v4.1/flash/v2/text-to-image', '768x1024'],
+    ['FLUX.3 Image Klein Edit', 'blackforestlabs/flux-3/klein/edit-image', '768x768'],
+  ]) {
+    const rate = catalog.images[model].pricing.per_image[size];
+    assert.ok(guide.split('\n').some(line => line.includes(name) && line.includes('$' + rate)), name);
+  }
+});
+
 const declaration = (html, name) => html.match(new RegExp(`const ${name}\\s*= [^;]+;`))[0];
 
 function settings(html, saved) {
