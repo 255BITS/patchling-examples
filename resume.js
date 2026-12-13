@@ -157,7 +157,7 @@ async function applyGoal(event) {
   draftNotice = "";
   request = new AbortController();
   const { signal } = request;
-  const options = { apiKey, model: "xiaomi/mimo-v2.6-flash", signal };
+  const options = { apiKey, model: "tencent/hy4-flash", signal };
   updateControls();
   statusText.textContent = "Generating a diff…";
   try {

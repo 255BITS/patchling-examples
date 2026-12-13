@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>patchling · 3d object studio</title>
+<title>3D object studio · Patchling examples</title>
 <style>
   button.link[data-request-status] { min-height: 2.75rem; padding: .35rem .8rem; border: 1px solid currentColor; border-radius: .5rem; font-weight: 600; }
   :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
@@ -103,21 +103,22 @@
   #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 <link rel="stylesheet" href="account-controls.css" />
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
 </head>
-<body>
-<style>
-  #banner { font-size: .8rem; text-align: center; padding: .5rem 1rem; margin: -1.2rem -1rem 1.2rem;
-            border-bottom: 1px solid #8883; background: #8881; }
-  #banner a { font-size: inherit; }
-  #banner .sep { opacity: .4; margin: 0 .5rem; }
-</style>
-<div id="banner">
-  <a href="https://patchling.app" target="_blank" rel="noopener">patchling</a> — run patchling in the browser, no command line
-  <span class="sep">·</span>
-  <a href="https://github.com/255BITS/patchling-examples" target="_blank" rel="noopener">more examples</a>
-</div>
+<body class="tool object3d">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
+<main>
 <header>
-  <h1>patchling · 3d object studio</h1>
+  <h1>3D object studio</h1>
   <span id="status" role="status" tabindex="-1">checking…</span>
   <span id="storage-alert" role="status"></span>
   <span id="authnote" role="status"></span>
@@ -127,11 +128,7 @@
 </header>
 <div id="engine-alert" role="status">Loading Patchling…</div>
 
-<p class="dim" style="font-size:.85rem;margin:.3rem 0 0">
-  Edit geometry, material, texture, lighting and JSON settings in this tab. Drag to orbit and scroll to zoom.
-  Once the preview is ready, download a <b>GLB</b> with the material and texture or an <b>OBJ</b> with geometry only.
-  A custom goal sends your files and instructions to NanoGPT and can incur charges.
-</p>
+<p class="intro">Edit the geometry, material or texture. Drag to orbit and scroll to zoom. Download a GLB with materials or an OBJ with geometry only.</p>
 
 <div id="key">
   <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
@@ -139,8 +136,10 @@
   <span class="dim" style="font-size:.78rem">Get a key from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
-<div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
-<div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
+<div class="model-settings">
+<div id="modelrow" class="modelrow"><span class="role">Diff model</span> <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">Change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
+<div id="modelrow-apply" class="modelrow"><span class="role">Apply model</span> <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">Change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
+</div>
 <div id="modelpicker">
   <div class="pickerhead"><b id="pickertarget"></b><button type="button" id="modelcancel" class="link">Cancel</button></div>
   <input id="modelsearch" aria-label="Search models or enter a model ID" placeholder="Search or enter ID" autocomplete="off" />
@@ -188,7 +187,7 @@
     <button class="link jump" data-jump="project-panel">↑ Project files</button>
     <div class="pvtools">
       <span class="grow" style="font-size:.85rem;font-weight:600">Live preview · drag to orbit</span>
-      <label class="toggle" style="font-size:.78rem;display:inline-flex;align-items:center;gap:.3rem;opacity:.85"><input type="checkbox" id="live" checked /> live edits</label>
+      <label class="toggle"><input type="checkbox" id="live" checked /> live edits</label>
       <button id="refresh" class="link" hidden>Update preview</button>
       <button id="reset" class="link" disabled>↻ reset view</button>
     </div>
@@ -210,8 +209,11 @@
   </div>
 </div>
 
-<footer style="margin-top:2rem;padding-top:1rem;border-top:1px solid #8883;font-size:.85rem">
-  <b>Other examples</b> · <a href="index.html">patchling · diff → smartapply</a> · <a href="overlay.html">🎬 realtime video overlay</a> · <a href="comic.html">📖 AI-liftoff comic</a> · <a href="marvis.html">🤖 MARVIS</a> · <a href="relevance.html">relevance filter</a> · <a href="count.html">🔢 count to 100</a>
+</main>
+<footer class="related">
+  <a href="gallery.html">All examples</a>
+  <a href="https://patchling.app/#how">How it works</a>
+  <a href="https://github.com/255BITS/patchling-examples">Source &amp; setup ↗</a>
 </footer>
 
 <script src="project-share.js"></script>
@@ -223,7 +225,7 @@ const pageSettings = window.PatchlingSettings || window.localStorage;
 let buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply;
 const engineReady = import("https://esm.sh/patchling@0.3.4").catch(() => ({}));
 
-const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
+const DEFAULT_MODEL = "tencent/hy4-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL;
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
@@ -302,18 +304,22 @@ $("signout").addEventListener("click", () => { setKey(null); renderAuth(); $("st
 // ---------- model selection ----------
 let allModels = null, topOrder = new Map();
 let modelsLoaded = false, modelsKey = null, modelsRequest = null;
+// The inexpensive presets stay first. Follow with each publisher's newest
+// full-size model in the current catalog. All other IDs remain searchable.
+const PINNED = [DEFAULT_MODEL, "qwen/qwen4-35b-a3b", "thinkingmachines/inkling-2-mini"];
 const LABS = [
-  ["OpenAI", /^openai\/(gpt-[0-9]|o[1-9])/i],
-  ["Anthropic", /claude-(opus|sonnet)/i],
-  ["Google", /gemini[0-9.\-]*-pro|gemini-pro/i],
-  ["xAI", /grok-[0-9]/i],
-  ["DeepSeek", /deepseek-(r1|v3|v4|chat)/i],
-  ["Qwen", /qwen[0-9.]*-max/i],
-  ["Mistral", /mistral-large/i],
+  ["OpenAI", /^openai\/(gpt-\d|o[1-9])/i],
+  ["Anthropic", /^anthropic\/claude-(opus|sonnet|fable)/i],
+  ["Google", /^google\/gemini-[\d.]+-(pro|neon)/i],
+  ["xAI", /^x-ai\/grok-\d/i],
+  ["DeepSeek", /^deepseek\/deepseek-(r1|v\d|chat)/i],
+  ["Qwen", /^qwen\/qwen[\d.]*-max/i],
+  ["Z.ai", /^z-ai\/glm-\d/i],
+  ["MiniMax", /^minimax\/minimax-m\d/i],
+  ["Mistral", /^mistralai\/mistral-large/i],
 ];
-const PINNED = [DEFAULT_MODEL, "xiaomi/mimo-v2.6-pro", "z-ai/glm-5.3-flash"];
-const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:(low|medium|high|thinking)|cheaper|multi-agent|-\d+b\b|a\d+b\b|^tee\//i;
-const px = (x) => x > 0 && x < .01 ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
+const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:|cheaper|multi-agent|-\d+b\b|a\d+b\b/i;
+const px = (x) => x < 1 && x !== Number(x.toFixed(2)) ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
 const priceOf = (id) => (allModels || []).find((m) => m.id === id);
 function computeTop() {
   const ids = new Set(allModels.map((m) => m.id));

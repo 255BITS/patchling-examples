@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Picture Me As…</title>
+<title>Picture Me As… · Patchling examples</title>
 <meta name="theme-color" content="#0b0d12" />
 <style>
   :root{
@@ -146,9 +146,20 @@
   #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 <link rel="stylesheet" href="account-controls.css" />
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
 </head>
-<body>
-<div class="wrap">
+<body class="photo">
+<main class="wrap">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
 
   <header>
     <h1 class="logo">Picture Me <span class="as">As…</span></h1>
@@ -276,7 +287,7 @@
     Made with <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">NanoGPT</a> · Looks and model choices are saved in this browser. Shared links omit the photo, results, one-off description and key.
     <br><a href="index.html">diff → smartapply</a> · <a href="relevance.html">relevance filter</a> · <a href="https://github.com/255BITS/patchling-examples">more examples</a>
   </div>
-</div>
+</main>
 
 <dialog id="zoom" aria-label="Image preview">
   <div class="bar">
@@ -576,19 +587,23 @@ $("resetLooks").onclick = resetLooks;
 const IMG_ENDPOINT_MODELS = `${NANOGPT}/api/v1/image-models`;
 // Used only if the live fetch fails — so the app still works offline-of-the-catalog.
 const FALLBACK_IMG = [
-  { id:"flux-2-klein-base-4b/edit", price:0.015, name:"FLUX.2 Klein 4B Edit", res:["auto"] },
-  { id:"nano-banana-2-lite", price:0.04, name:"Nano Banana 2 Lite", res:["1k"] },
-  { id:"gpt-image-2", price:0.06551, name:"GPT Image 2", res:["1024x1024","1024x1536","1536x1024"],
-    prices:{"1024x1024":0.06551, "1024x1536":0.05351, "1536x1024":0.05351} },
+  { id:"blackforestlabs/flux-3.1/image", name:"FLUX 3.1 Image", minSide:256, price:0.03, res:["1k","2k","4k"],
+    prices:{"1k":0.03,"2k":0.06,"4k":0.28}, ratios:["1:1","2:3","3:2"] },
+  { id:"bytedance/seedream-v5.5/edit", name:"Seedream 5.5 Edit", price:0.028, res:["1k","1.5k","2k"],
+    prices:{"1k":0.028,"1.5k":0.028,"2k":0.043}, ratios:["1:1","2:3","3:2"] },
+  { id:"blackforestlabs/flux-3/klein/edit-image", name:"FLUX.3 Klein Edit", price:0.008,
+    res:["768x768","1024x1024","1536x1536","2048x2048","4096x4096"],
+    prices:{"768x768":0.008,"1024x1024":0.009,"1536x1536":0.011,"2048x2048":0.014,"4096x4096":0.036} },
 ];
 // utilities that aren't a "restyle me" edit — kept out of the picker even though they accept an image
-const NON_RESTYLE = /upscal|cropper|remove-text|seedvr|background-removal/i;
+const NON_RESTYLE = /upscal|cropper|remove-text|seedvr|background-removal|vectorize|depth-pro|rmbg|layer-decomposition|\/sam-\d|image-sr-/i;
 let imgModels = FALLBACK_IMG.slice();
 let imageCatalogLoaded = false;
-let priceById = Object.create(null), resById = Object.create(null);
+let priceById = Object.create(null), resById = Object.create(null), ratiosById = Object.create(null);
 for (const m of FALLBACK_IMG) {
   priceById[m.id] = m.prices || m.price;
   resById[m.id] = m.res;
+  ratiosById[m.id] = m.ratios;
 }
 function imagePrice(id, size) {
   const entry = priceById[id];
@@ -632,7 +647,7 @@ function populateImgSelect(){
   sel.appendChild(g);
   const want = (cur && imgModels.some(m=>m.id===cur)) ? cur : imgModels[0]?.id;
   if(want) sel.value = want;
-  if (modelsTouched.has("imgModel") && cur && sel.value !== cur && !$("imgModelCustom").value) $("imgModelCustom").value = cur;
+  if (cur && sel.value !== cur && !$("imgModelCustom").value) $("imgModelCustom").value = cur;
   applyBootModels();
   updateGo();
 }
@@ -641,7 +656,7 @@ async function loadImageModels(){
     const response = await fetch(IMG_ENDPOINT_MODELS);
     if (!response.ok) return false;
     const { data } = await response.json();
-    const edit = [], prices = Object.create(null), resolutions = Object.create(null);
+    const edit = [], prices = Object.create(null), resolutions = Object.create(null), ratios = Object.create(null);
     for (const m of data.filter(isRestyleEdit)) {
       const id = m.id.trim();
       if (Object.hasOwn(prices, id)) continue;
@@ -649,15 +664,21 @@ async function loadImageModels(){
       const sizes = m.supported_parameters?.resolutions ?? m.resolutions;
       const usable = Array.isArray(sizes) ? sizes.filter(s => typeof s === "string" && s.trim()) : [];
       resolutions[id] = usable.length ? usable : (typeof pricing === "object" ? Object.keys(pricing || {}) : []);
+      const supported = m.supported_parameters?.aspect_ratio ?? m.ratios;
+      if (Array.isArray(supported)) ratios[id] = supported;
       prices[id] = pricing;
       const name = typeof m.name === "string" && m.name.trim() || id;
-      edit.push({id, name, created:m.created || 0, open:!!m.capabilities?.nsfw});
+      const limits = m.supported_parameters?.input_image_constraints ?? m.input_image_constraints;
+      const minimums = [limits?.route, limits?.provider].flatMap(limit => [limit?.min_width, limit?.min_height]);
+      const minSide = Math.max(8, ...minimums.filter(n => Number.isSafeInteger(n) && n > 0));
+      edit.push({id, name, minSide, created:m.created || 0, open:!!m.capabilities?.nsfw});
     }
     if (!edit.length) return false;
     // Replace the whole snapshot. A model dropped by the provider no longer
     // has a known price or shape, even if a preset still names it.
     priceById = prices;
     resById = resolutions;
+    ratiosById = ratios;
     imageCatalogLoaded = true;
     for (const m of edit) m.price = imagePrice(m.id, pickSize(m.id, $("imgSize").value).size);
     edit.sort((a,b) => (b.created - a.created) || ((a.price ?? 9) - (b.price ?? 9)) || a.id.localeCompare(b.id));
@@ -670,12 +691,12 @@ async function loadImageModels(){
 // ---------- fusion-writer (chat) models: also loaded LIVE from /api/v1/models so it stays current ----------
 const CHAT_ENDPOINT_MODELS = `${NANOGPT}/api/v1/models?detailed=true`;
 const FALLBACK_FUSE = [
-  { id:"xiaomi/mimo-v2.6-flash", label:"MiMo V2.6 Flash" },
-  { id:"xiaomi/mimo-v2.6-pro", label:"MiMo V2.6 Pro" },
-  { id:"z-ai/glm-5.3-flash", label:"GLM 5.3 Flash" },
+  { id:"tencent/hy4-flash", label:"Tencent Hy4 Flash" },
+  { id:"qwen/qwen4-35b-a3b", label:"Qwen4 35B A3B" },
+  { id:"thinkingmachines/inkling-2-mini", label:"Inkling 2 Mini" },
 ];
 let fuseModels = FALLBACK_FUSE.slice(), writerCatalogLoaded = false;
-const tokPrice = n => "$" + (n > 0 && n < .01 ? Number(n.toPrecision(3)) : n.toFixed(2));
+const tokPrice = n => "$" + (n < 1 && n !== Number(n.toFixed(2)) ? Number(n.toPrecision(3)) : n.toFixed(2));
 function isTextModel(m){
   if (!m || m.available === false || typeof m.id !== "string" || !m.id.trim()) return false;
   const { input_modalities, output_modalities } = m.architecture || {};
@@ -689,7 +710,7 @@ function populateFuseSelect(){
   sel.appendChild(g);
   const want = (cur && fuseModels.some(m=>m.id===cur)) ? cur : fuseModels[0]?.id;
   if(want) sel.value = want;
-  if (modelsTouched.has("fuseModel") && cur && sel.value !== cur && !$("fuseModelCustom").value) $("fuseModelCustom").value = cur;
+  if (cur && sel.value !== cur && !$("fuseModelCustom").value) $("fuseModelCustom").value = cur;
   applyBootModels();
 }
 async function loadChatModels(){
@@ -824,6 +845,9 @@ async function downscale(file, max=1600){
 // We pick the supported one closest to the chosen orientation, and crop the input to match.
 function parseRatio(r){
   if(typeof r!=="string") return null;
+  const named = /^(portrait|landscape)_(\d+)_(\d+)$/.exec(r);
+  if(named && +named[2] && +named[3]) return named[1]==="portrait" ? named[3]/named[2] : named[2]/named[3];
+  if(/^square(_hd)?$/.test(r)) return 1;
   if(r.includes(":")){ const [a,b]=r.split(":").map(Number); return (a>0&&b>0)?a/b:null; }
   const m=r.match(/(\d+)\s*[x*]\s*(\d+)/i); return m ? (+m[1]/+m[2]) : null;
 }
@@ -831,6 +855,13 @@ const ORIENT_RATIO = { square:1, portrait:2/3, landscape:3/2 };
 function pickSize(modelId, orientation){
   const want = ORIENT_RATIO[orientation] ?? 1;
   const all = resById[modelId] || [];
+  // Some models separate the pixel tier from the aspect ratio. Choose the
+  // smallest listed tier and only request a shape the model advertises.
+  const tiers = all.filter(r => /^\d+(?:\.\d+)?k$/i.test(r)).sort((a,b) => parseFloat(a) - parseFloat(b));
+  if (tiers.length && !all.includes("auto")) {
+    const ratio = { square:"1:1", portrait:"2:3", landscape:"3:2" }[orientation];
+    return { size:tiers[0], aspect:want, ratio:ratiosById[modelId]?.includes(ratio) ? ratio : undefined };
+  }
   if(!all.length || all.includes("auto")) return { size:"auto", aspect:want }; // model matches our cropped input
   let best=null, bestD=Infinity;
   for(const r of all){ const ratio=parseRatio(r); if(ratio==null) continue;
@@ -839,7 +870,9 @@ function pickSize(modelId, orientation){
 }
 // Largest centered crop of src at the target aspect (100% of one axis, centered on the other),
 // scaled so the longest side is <= maxSide. Returns a JPEG data URL.
-function cropToAspect(srcDataUrl, aspect, maxSide=1024){
+function cropToAspect(srcDataUrl, aspect, modelId, maxSide=1024){
+  const minSide = imgModels.find(m => m.id === modelId)?.minSide ||
+    FALLBACK_IMG.find(m => m.id === modelId)?.minSide || 8;
   return new Promise((res,rej)=>{
     const img=new Image();
     img.onload=()=>{
@@ -847,7 +880,13 @@ function cropToAspect(srcDataUrl, aspect, maxSide=1024){
       let cw, ch;
       if(ir>aspect){ ch=ih; cw=ih*aspect; } else { cw=iw; ch=iw/aspect; }
       const sx=(iw-cw)/2, sy=(ih-ch)/2;
-      const s=Math.min(1, maxSide/Math.max(cw,ch));
+      // A 640×360 webcam frame cropped to 2:3 is just 240px wide.
+      // Scale the same visible region to the provider's minimum, keeping its shape.
+      const s=Math.max(minSide/Math.min(cw,ch), Math.min(1, maxSide/Math.max(cw,ch)));
+      if (!Number.isFinite(s) || Math.round(Math.max(cw,ch)*s) > maxSide) {
+        rej(new Error("This model needs a larger input. Choose another image model."));
+        return;
+      }
       const ow=Math.max(1, Math.round(cw*s)), oh=Math.max(1, Math.round(ch*s));
       const c=document.createElement("canvas"); c.width=ow; c.height=oh;
       c.getContext("2d").drawImage(img, sx,sy,cw,ch, 0,0,ow,oh);
@@ -860,10 +899,10 @@ function cropToAspect(srcDataUrl, aspect, maxSide=1024){
 async function prep(){
   const im = imgModel(), key = getKey(), photo = photoDataUrl, revision = photoRevision;
   const signal = runRequest.signal;
-  const { size, aspect } = pickSize(im, $("imgSize").value);
-  const imageData = await cropToAspect(photo, aspect, 1024);
+  const { size, aspect, ratio } = pickSize(im, $("imgSize").value);
+  const imageData = await cropToAspect(photo, aspect, im);
   const current = () => !signal.aborted && key === getKey() && revision === photoRevision && photo === photoDataUrl;
-  return { im, size, imageData, current, key, signal };
+  return { im, size, ratio, imageData, current, key, signal };
 }
 function showPhoto(data){
   startRun();
@@ -1050,7 +1089,9 @@ function updateGo(){
   const next = !photoDataUrl ? "Choose a photo to preview the crop." : !getKey() ? "Sign in or paste a key to render." :
     !n ? "Select a look or describe your own." : hasCustom ? "Clear your description to enable Fuse." :
     chips < 2 ? "Pick at least two looks to use Fuse." : "Fuse also makes a paid text request.";
-  $("priceNote").textContent = next + (model ? " Image model · " + model + (size !== "auto" ? " (" + size + ")" : "") : "");
+  const crop = Math.abs(aspect - ORIENT_RATIO[$("imgSize").value]) > .01
+    ? " This model uses the closest supported crop. Check the preview." : "";
+  $("priceNote").textContent = next + crop + (model ? " Image model · " + model + (size !== "auto" ? " (" + size + ")" : "") : "");
   $("fuse").textContent = (chips >= 2 && !hasCustom)
     ? "🧬 Fuse " + chips + " → " + fuseCount + (fuseCount === 1 ? " take" : " takes") + " · " + estimate(fuseCount) + " + writing"
     : "🧬 Fuse selected";
@@ -1070,6 +1111,7 @@ async function genEdit(prompt, job) {
   const {im:model, size, imageData:imageDataUrl, signal, key} = job;
   const body = {model, prompt, imageDataUrl, n:1, response_format:"b64_json"};
   if (size && size !== "auto") body.size = size;
+  if (job.ratio) body.aspect_ratio = job.ratio;
   const response = await fetch(IMG_ENDPOINT, {
     method:"POST", signal, headers:{Authorization:"Bearer " + key, "Content-Type":"application/json"}, body:JSON.stringify(body),
   });

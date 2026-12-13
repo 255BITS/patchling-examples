@@ -2,7 +2,7 @@ import { buildEnvironment, generateDiff, parseDiffPerFile, smartapply } from "pa
 import { strToU8, zipSync } from "fflate";
 
 export const sampleGoal = "Add a pricing page linked from the nav";
-const model = "xiaomi/mimo-v2.6-flash";
+const model = "tencent/hy4-flash";
 const baseUrl = "https://nano-gpt.com/api/v1";
 
 export function checkName(name) {

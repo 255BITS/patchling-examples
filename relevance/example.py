@@ -48,7 +48,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--task", help="task id inside that project")
     parser.add_argument("--dry-run", action="store_true", help="print the yes/no prompt for the first file and exit")
     parser.add_argument("--apply", action="store_true", help="generate_diff + smartapply in memory on kept files (additional charges possible)")
-    parser.add_argument("--model", help=f"cheap filter model (default {CHEAP_MODEL}, 1024 output tokens, MiMo 2.6 effort none)")
+    parser.add_argument("--model", help=f"cheap filter model (default {CHEAP_MODEL}, 1024 output tokens, Hy4 Flash effort none)")
     parser.add_argument("--diff-model", default=None, help="model for generate_diff / smartapply")
     parser.add_argument("--out", help="write {project, task, decisions} JSON a benchmark can score")
     args = parser.parse_args(argv)

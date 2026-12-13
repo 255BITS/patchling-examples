@@ -12,10 +12,10 @@ Both languages use the same defaults.
 
 | Setting | Default |
 | --- | --- |
-| model | `xiaomi/mimo-v2.6-flash` |
+| model | `tencent/hy4-flash` |
 | prompt | version 4 (system instructions and a user message with path, task and content) |
 | output tokens | 1024 |
-| reasoning effort | `none` for MiMo 2.6 Flash and Pro, `low` for other IDs |
+| reasoning effort | `none` for Hy4 Flash and MiMo 2.6 Flash and Pro, `low` for other IDs |
 | concurrency | 8 |
 | max bytes | 200000, cut on a code-point boundary |
 | input tokens | 12000, counted as ceil(Unicode code points / 4) |
@@ -55,10 +55,10 @@ and any paths the patch creates. Keep the other project files separately.
 import { buildEnvironment, generateDiff, smartapply } from "patchling";
 import { filterRelevant, postChat } from "./filterRelevant.js";
 
-const opts = { apiKey, baseUrl, model: "xiaomi/mimo-v2.6-flash" };
+const opts = { apiKey, baseUrl, model: "tencent/hy4-flash" };
 if (!apiKey?.trim()) throw new Error("Set an API key before filtering.");
 const filtered = await filterRelevant(files, task, {
-  model: "xiaomi/mimo-v2.6-flash",
+  model: "tencent/hy4-flash",
   maxOutputTokens: 1024,
   reasoningEffort: "none",
   callLlm: (req) => postChat(req, { apiKey, baseUrl }),
@@ -74,7 +74,7 @@ const updated = await smartapply(diff, filtered.relevant, opts);
 from patchling import build_environment, generate_diff, smartapply
 from filter_relevant import filter_relevant, post_chat
 
-options = dict(api_key=api_key, base_url=base_url, model="xiaomi/mimo-v2.6-flash")
+options = dict(api_key=api_key, base_url=base_url, model="tencent/hy4-flash")
 if not api_key or not api_key.strip():
     raise ValueError("Set an API key before filtering.")
 filtered = filter_relevant(
@@ -83,7 +83,7 @@ filtered = filter_relevant(
     call_llm=post_chat,
     api_key=api_key,
     base_url=base_url,
-    model="xiaomi/mimo-v2.6-flash",
+    model="tencent/hy4-flash",
     max_output_tokens=1024,
     reasoning_effort="none",
 )

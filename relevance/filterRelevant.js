@@ -22,7 +22,7 @@
 export const FILTER_PROMPT_VERSION = 4;
 
 /** Cheap default for the yes/no call. */
-export const DEFAULT_FILTER_MODEL = "xiaomi/mimo-v2.6-flash";
+export const DEFAULT_FILTER_MODEL = "tencent/hy4-flash";
 
 /** Alias kept for the walkthrough page. */
 export const CHEAP_MODEL = DEFAULT_FILTER_MODEL;
@@ -83,7 +83,7 @@ export const PROMPT_INSTRUCTIONS = [
 
 function resolveEffort(model, effort) {
   if (effort === undefined) {
-    return model === DEFAULT_FILTER_MODEL || model === "xiaomi/mimo-v2.6-pro"
+    return model === DEFAULT_FILTER_MODEL || model === "xiaomi/mimo-v2.6-flash" || model === "xiaomi/mimo-v2.6-pro"
       ? DEFAULT_FILTER_REASONING_EFFORT : "low";
   }
   if (effort !== null && typeof effort !== "string") throw new TypeError("reasoningEffort must be a string or null");
@@ -563,8 +563,9 @@ export function chatRequestBody(req) {
   const body = {
     model: req.model,
     messages: req.messages,
-    max_tokens: req.maxTokens,
-    temperature: req.temperature ?? 0,
+    ...(/^gpt-6(?:[.-]|$)/.test(req.model) && /^https:\/\/api\.openai\.com(?::443)?(?:\/|$)/i.test(req.baseUrl)
+      ? { max_completion_tokens: req.maxTokens }
+      : { max_tokens: req.maxTokens, temperature: req.temperature ?? 0 }),
   };
   if (req.reasoningEffort) body.reasoning_effort = req.reasoningEffort;
   return body;
@@ -588,7 +589,7 @@ export async function postChat(req, auth = {}) {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(chatRequestBody(req)),
+    body: JSON.stringify(chatRequestBody({ ...req, baseUrl: root })),
   });
   if (!response.ok) {
     const text = await response.text();

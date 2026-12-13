@@ -64,7 +64,7 @@ Options:
   --dry-run          print the yes/no prompt for the first file and exit
   --apply            generateDiff + smartapply in memory on kept files (additional charges possible)
   --model ID         cheap filter model (default ${CHEAP_MODEL})
-                     prompt v4, 1024 output tokens, MiMo 2.6 effort none
+                     prompt v4, 1024 output tokens, Hy4 Flash effort none
   --diff-model ID    model for generateDiff / smartapply
   --out FILE         write { project, task, decisions } JSON a benchmark can score
   --help             show this help

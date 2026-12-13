@@ -857,7 +857,7 @@ print(json.dumps({
 });
 
 const FIXTURE_PATH = join(REPO_ROOT, "relevance/fixtures/parity/relevance.json");
-const FIXTURE_SHA256 = "8dc03a2e48d702c3a86591bd743965db0c6ca30557af232ad2fa64ee246e8d37";
+const FIXTURE_SHA256 = "a40df523ae20b1a6af9c7c2b935225ccc2ee34bead1911278ca8db2bdc666183";
 
 test("parity fixture matches the canonical sha256 and this filter", async () => {
   const raw = readFileSync(FIXTURE_PATH);
@@ -1082,4 +1082,13 @@ test("a length-limited no keeps the file until a fresh complete decision", async
   assert.equal((await filterRelevant(files, TASK, opts)).failedOpen, 1);
   assert.equal((await filterRelevant(files, TASK, opts)).dropped["a.js"], "text");
   assert.equal(calls, 2);
+});
+
+test("only direct GPT-6 requests use the OpenAI completion budget without temperature", () => {
+  const req = { model: "gpt-6.3-astra", messages: [], maxTokens: 1024, reasoningEffort: "low" };
+  const common = { model: req.model, messages: [], reasoning_effort: "low" };
+  assert.deepEqual(chatRequestBody({ ...req, baseUrl: "https://API.OPENAI.COM:443/v1" }),
+    { ...common, max_completion_tokens: 1024 });
+  assert.deepEqual(chatRequestBody({ ...req, baseUrl: "https://proxy.test/api.openai.com/v1" }),
+    { ...common, max_tokens: 1024, temperature: 0 });
 });

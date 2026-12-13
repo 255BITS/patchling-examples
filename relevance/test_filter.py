@@ -128,6 +128,14 @@ class ParseTests(unittest.TestCase):
 
 
 class FilterTests(unittest.TestCase):
+    def test_only_direct_gpt6_requests_use_the_openai_completion_budget(self):
+        common = {"model": "gpt-6.3-astra", "messages": [], "reasoning_effort": "low"}
+        options = dict(**common, max_tokens=1024, temperature=0)
+        direct = chat_request_body(**options, base_url="https://API.OPENAI.COM:443/v1")
+        self.assertEqual(direct, dict(**common, max_completion_tokens=1024))
+        proxy = chat_request_body(**options, base_url="https://proxy.test/api.openai.com/v1")
+        self.assertEqual(proxy, options)
+
     def test_relevance_post_requires_a_nonblank_key(self):
         with patch("urllib.request.urlopen") as send:
             for key in (None, "", "   "):
@@ -814,7 +822,7 @@ class CorpusTests(unittest.TestCase):
 
 
 class ParityFixtureTests(unittest.TestCase):
-    FIXTURE_SHA256 = "8dc03a2e48d702c3a86591bd743965db0c6ca30557af232ad2fa64ee246e8d37"
+    FIXTURE_SHA256 = "a40df523ae20b1a6af9c7c2b935225ccc2ee34bead1911278ca8db2bdc666183"
 
     @classmethod
     def setUpClass(cls):

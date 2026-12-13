@@ -21,7 +21,7 @@ class DemoModelOptions(unittest.TestCase):
         )
         env = {"PATCHLING_LLM_API_KEY": "test-key", "PATCHLING_LLM_BASE_URL": "https://example.test/v1/"}
         reply = {"choices": [{"message": {"content": "yes"}}]}
-        for model, effort in [(example.CHEAP_MODEL, "none"), ("xiaomi/mimo-v2.6-pro", "none"), ("my/custom-model", "low")]:
+        for model, effort in [(example.CHEAP_MODEL, "none"), ("xiaomi/mimo-v2.6-flash", "none"), ("xiaomi/mimo-v2.6-pro", "none"), ("my/custom-model", "low")]:
             with self.subTest(model=model), patch.dict("sys.modules", {"patchling": provider}), patch.dict(
                 os.environ, env, clear=True
             ), patch.object(example, "post_chat", return_value=reply) as chat:

@@ -1,6 +1,6 @@
 import { applyDiff, applyPatchToFile, callLlmForApply, parseDiffPerFile, smartapply } from 'patchling';
 
-export const model = 'xiaomi/mimo-v2.6-flash';
+export const model = 'tencent/hy4-flash';
 
 function outcome(files, path, original) {
   if (!Object.hasOwn(files, path)) return { status: 'Deleted file', output: null };

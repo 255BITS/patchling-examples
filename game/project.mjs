@@ -57,7 +57,7 @@ export function readProject(files) {
 }
 
 export async function applyGoal(engine, files, { goal, key, sampleDiff, signal }) {
-  const options = { apiKey: key, baseUrl: 'https://nano-gpt.com/api/v1', model: 'xiaomi/mimo-v2.6-flash', signal };
+  const options = { apiKey: key, baseUrl: 'https://nano-gpt.com/api/v1', model: 'tencent/hy4-flash', signal };
   const diff = sampleDiff ?? await engine.generateDiff(engine.buildEnvironment(files), goal, {
     ...options,
     prepend: 'Edit only level.json and rules.json. Keep their schema. The canvas is 480 by 240. ' +
