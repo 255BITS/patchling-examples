@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Résumé editor · patchling examples</title>
+<title>Résumé editor · Patchling examples</title>
 <style>
   :root { color-scheme: light; font: 100%/1.45 "Inter", system-ui, sans-serif; color: #20392f; background: #f8f8f4; }
   * { box-sizing: border-box; }
@@ -49,10 +49,20 @@
     iframe { width: calc(100% - 16px); margin: 8px; }
   }
 </style>
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
 </head>
-<body>
+<body class="resume-demo">
 <main class="shell">
-  <nav aria-label="Breadcrumb"><a href="https://patchling.app">patchling</a><span aria-hidden="true">/</span><a href="index.html">Examples</a></nav>
+  <nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
   <header>
     <div><h1>Résumé editor</h1><p>Edit the Markdown and CSS, or describe a change.</p></div>
     <button type="button" id="print" disabled>Print / Save PDF</button>

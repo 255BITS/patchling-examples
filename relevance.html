@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>patchling · relevance filter</title>
+<title>Relevance filter · Patchling examples</title>
 <style>
   :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 980px; margin: 1.5rem auto; padding: 0 1rem; }
@@ -46,9 +46,6 @@
   #key { display: none; margin-top: .5rem; }
   #key input { max-width: 420px; display: inline-block; width: auto; }
   #progress { display: none; margin-top: .8rem; padding: .7rem .9rem; border: 1px solid #8884; border-radius: .5rem; background: #8881; font-size: 13px; }
-  #banner { font-size: .8rem; text-align: center; padding: .5rem 1rem; margin: -1.5rem -1rem 1.2rem; border-bottom: 1px solid #8883; background: #8881; }
-  #banner a { font-size: inherit; }
-  #banner .sep { opacity: .4; margin: 0 .5rem; }
   .grade { font-family: ui-monospace, monospace; font-size: 13px; margin-top: .6rem; }
 #misses { white-space: pre-wrap; }
   @media (max-width: 760px) {
@@ -58,15 +55,22 @@
   #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 <link rel="stylesheet" href="account-controls.css" />
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
 </head>
-<body>
-<div id="banner">
-  <a href="https://patchling.app" target="_blank" rel="noopener">patchling</a> — run patchling in the browser, no command line
-  <span class="sep">·</span>
-  <a href="https://github.com/255BITS/patchling-examples" target="_blank" rel="noopener">more examples</a>
-</div>
+<body class="tool relevance">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
+<main>
 <header>
-  <h1>patchling · relevance filter</h1>
+  <h1>Relevance filter</h1>
   <span id="status" role="status" tabindex="-1">checking…</span>
   <span id="storage-alert" role="status"></span>
   <span id="authnote" role="status"></span>
@@ -80,17 +84,16 @@
   <span class="muted">Get a key from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
-<p>
-  Opt-in. <code>generateDiff</code> / <code>smartapply</code> still see whatever map you hand them.
-  <code>filterRelevant</code> (JavaScript) and <code>filter_relevant</code> (Python) ask a cheap model,
-  “is this file relevant to the task?” A clear “no” drops the file. A “yes” keeps it.
-  An unclear or missing answer keeps the file too, marked <b>keep?</b> for review.
-</p>
+<p class="intro">Ask a model which files matter for a task. It drops clear “no” answers and keeps the rest. Review uncertain answers marked <b>keep?</b> before editing.</p>
+<details class="filter-notes">
+  <summary>Model, limits and decision rules</summary>
+  <p>JavaScript’s <code>filterRelevant</code> and Python’s <code>filter_relevant</code> are optional. You decide which files to pass on for generation and application.</p>
 <p class="muted">
-  The default model is <code>xiaomi/mimo-v2.6-flash</code>. The filter uses prompt version 4 and up to 1,024 output tokens. MiMo 2.6 Flash and Pro use <code>none</code> reasoning effort. Other models use <code>low</code>.
+  The default model is <code>tencent/hy4-flash</code>. The filter uses prompt version 4 and up to 1,024 output tokens. Hy4 Flash and MiMo 2.6 Flash and Pro use <code>none</code> reasoning effort. Other models use <code>low</code>.
   Files with the same text at different paths are judged separately.
   Check the missed files against the labels before editing the filtered subset.
 </p>
+</details>
 <div class="steps">
   <div class="step"><b>1 · files</b><span>The whole project, as a path → text map.</span></div>
   <div class="step"><b>2 · yes / no</b><span>One short call per file on a cheap model.</span></div>
@@ -165,7 +168,7 @@ import "https://esm.sh/patchling@0.3.4/element";
 
 if (!apiKey?.trim()) throw new Error("Set an API key before filtering.");
 const filtered = await filterRelevant(files, task, {
-  model: "xiaomi/mimo-v2.6-flash",
+  model: "tencent/hy4-flash",
   maxOutputTokens: 1024,
   reasoningEffort: "none",
   callLlm: (req) => postChat(req, { apiKey, baseUrl }),
@@ -177,7 +180,7 @@ if (!Object.keys(filtered.relevant).length) throw new Error("No files selected."
 const editor = document.querySelector("describe-change");
 editor.files = filtered.relevant;
 editor.goal = task;
-editor.options = { apiKey, baseUrl, model: "xiaomi/mimo-v2.6-flash" };
+editor.options = { apiKey, baseUrl, model: "tencent/hy4-flash" };
 editor.addEventListener("patchling-change", ({ detail }) =&gt; {
   filtered.relevant = detail.files; // approved map, or the previous map after Undo
 });</pre>
@@ -196,7 +199,7 @@ filtered = filter_relevant(
     call_llm=post_chat,
     api_key=api_key,
     base_url=base_url,
-    model="xiaomi/mimo-v2.6-flash",
+    model="tencent/hy4-flash",
     max_output_tokens=1024,
     reasoning_effort="none",
 )
@@ -206,7 +209,7 @@ if filtered["failed_open"]:
     raise ValueError("Review uncertain decisions first.")
 if not filtered["relevant"]:
     raise ValueError("No files selected.")
-options = dict(api_key=api_key, base_url=base_url, model="xiaomi/mimo-v2.6-flash")
+options = dict(api_key=api_key, base_url=base_url, model="tencent/hy4-flash")
 diff = generate_diff(build_environment(filtered["relevant"]), task, **options)
 updated = smartapply(diff, filtered["relevant"], **options)</pre>
 <p class="muted"><code>python relevance/example.py --check</code> is the same check. <code>--score run.json</code> reports precision and recall against the hand labels. The decisions JSON is what <code>--out</code> writes.</p>
@@ -219,8 +222,11 @@ updated = smartapply(diff, filtered["relevant"], **options)</pre>
   That is the positive class a benchmark should score. Every other file under the project root is a negative.
 </p>
 
-<footer style="margin-top:2rem;padding-top:1rem;border-top:1px solid #8883;font-size:.85rem">
-  <b>Other examples</b> · <a href="index.html">patchling · diff → smartapply</a> · <a href="overlay.html">🎬 realtime video overlay</a> · <a href="object3d.html">🧊 3d object studio</a> · <a href="comic.html">📖 AI-liftoff comic</a> · <a href="marvis.html">🤖 MARVIS</a> · <a href="pictureme.html">🪞 picture me as…</a> · <a href="count.html">🔢 count to 100</a>
+</main>
+<footer class="related">
+  <a href="gallery.html">All examples</a>
+  <a href="https://patchling.app/#how">How it works</a>
+  <a href="https://github.com/255BITS/patchling-examples">Source &amp; setup ↗</a>
 </footer>
 
 <script src="request-focus.js"></script>

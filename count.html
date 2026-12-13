@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>patchling · count to 100</title>
+<title>Count to 100 · Patchling examples</title>
 <style>
   :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; }
@@ -36,7 +36,7 @@
   .verdict { font-size: .95rem; text-align: center; min-height: 1.4em; max-width: 560px; }
   .verdict.ok { color: #1a7f37; font-weight: 600; }
   .verdict.bad { color: #cf222e; font-weight: 600; }
-  .verdict.stop { color: #b45309; font-weight: 600; }
+  .verdict.stop { color: #914208; font-weight: 600; }
 
   #progress { display: none; margin-top: .9rem; padding: .7rem .9rem; border: 1px solid #8884; border-radius: .5rem; background: #8881; font-size: 13px; }
   #progress .metrics { font-family: ui-monospace, monospace; margin-top: .25rem; }
@@ -47,7 +47,7 @@
   pre { font-family: ui-monospace, monospace; font-size: 12.5px; white-space: pre-wrap; word-break: break-word;
         background: #8881; border-radius: .5rem; padding: .8rem; min-height: 3rem; max-height: 320px; overflow: auto; margin: 0; }
   .diff .add { color: #1a7f37; } .diff .del { color: #cf222e; } .diff .hdr { opacity: .6; }
-  #log .ok { color: #1a7f37; } #log .bad { color: #cf222e; } #log .stop { color: #b45309; }
+  #log .ok { color: #1a7f37; } #log .bad { color: #cf222e; } #log .stop { color: #914208; }
 
   #key { display: none; margin-top: .5rem; }
   #key input { max-width: 420px; display: inline-block; width: auto; }
@@ -78,13 +78,12 @@
   #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 <link rel="stylesheet" href="account-controls.css" />
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
 </head>
-<body>
+<body class="tool count">
 <style>
-  #banner { font-size: .8rem; text-align: center; padding: .5rem 1rem; margin: -1.5rem -1rem 1.2rem;
-            border-bottom: 1px solid #8883; background: #8881; }
-  #banner a { font-size: inherit; }
-  #banner .sep { opacity: .4; margin: 0 .5rem; }
   @media (prefers-color-scheme: dark) {
     a, button.link, .tag.priv { color: #92b8ff; }
     .tag.closed, .verdict.stop, #log .stop { color: #ffce81; }
@@ -92,13 +91,17 @@
     .diff .del, .num.bad, .verdict.bad, #log .bad { color: #ff9ca6; }
   }
 </style>
-<div id="banner">
-  <a href="https://patchling.app" target="_blank" rel="noopener">patchling</a> — run patchling in the browser, no command line
-  <span class="sep">·</span>
-  <a href="https://github.com/255BITS/patchling-examples" target="_blank" rel="noopener">more examples</a>
-</div>
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
+<main>
 <header>
-  <h1>patchling · count to 100</h1>
+  <h1>Count to 100</h1>
   <span id="status" role="status" tabindex="-1">checking…</span>
   <span id="storage-alert" role="status"></span>
   <span id="authnote" role="status"></span>
@@ -108,12 +111,7 @@
 </header>
 <div id="engine-alert" role="status">Loading Patchling…</div>
 
-<p class="dim" style="font-size:.88rem;margin:.3rem 0 0">
-  A reliability loop. One uneditable file — <b><code>count</code></b> — holding a single number. Each step,
-  patchling is asked to <b>add 1</b>, the diff is applied, and the result is <b>verified</b> to be exactly the
-  previous number plus one. The <code>for</code> loop starts, steps, and stops: it <b>passes</b> when it reaches
-  100, <b>fails</b> the instant a step doesn't land on n+1, or <b>stops</b> when you press Stop.
-</p>
+<p class="intro">Ask a model to add one to a file at each step. Patchling verifies every change and stops at 100, on a wrong answer or when you press Stop.</p>
 
 <div id="key">
   <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
@@ -121,8 +119,10 @@
   <span class="dim" style="font-size:.78rem">Get a key from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
-<div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
-<div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
+<div class="model-settings">
+<div id="modelrow" class="modelrow"><span class="role">Diff model</span> <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">Change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
+<div id="modelrow-apply" class="modelrow"><span class="role">Apply model</span> <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">Change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
+</div>
 <div id="modelpicker">
   <div class="pickerhead"><b id="pickertarget"></b><button type="button" id="modelcancel" class="link">Cancel</button></div>
   <input id="modelsearch" aria-label="Search models or enter a model ID" placeholder="Search or enter ID" autocomplete="off" />
@@ -157,8 +157,11 @@
   <div><label>Step log</label><pre id="log" tabindex="0" role="region" aria-label="Step log"></pre></div>
 </div>
 
-<footer style="margin-top:2rem;padding-top:1rem;border-top:1px solid #8883;font-size:.85rem">
-  <b>Other examples</b> · <a href="index.html">patchling · diff → smartapply</a> · <a href="overlay.html">🎬 realtime video overlay</a> · <a href="object3d.html">🧊 3d object studio</a> · <a href="comic.html">📖 AI-liftoff comic</a> · <a href="marvis.html">🤖 MARVIS</a> · <a href="relevance.html">relevance filter</a>
+</main>
+<footer class="related">
+  <a href="gallery.html">All examples</a>
+  <a href="https://patchling.app/#how">How it works</a>
+  <a href="https://github.com/255BITS/patchling-examples">Source &amp; setup ↗</a>
 </footer>
 
 <script src="request-focus.js"></script>
@@ -169,7 +172,7 @@ const pageSettings = window.PatchlingSettings || window.localStorage;
 let buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply;
 const engineReady = import("https://esm.sh/patchling@0.3.4").catch(() => ({}));
 
-const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
+const DEFAULT_MODEL = "tencent/hy4-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL; // smartapply default (fast, mechanical)
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
@@ -244,20 +247,22 @@ let topOrder = new Map(); // id -> rank for the curated top list; everything els
 
 // Top list = each frontier lab's latest flagship (newest release matching the lab's
 // flagship line), excluding small/cheap variants. Only the major labs.
+// The inexpensive presets stay first. Follow with each publisher's newest
+// full-size model in the current catalog. All other IDs remain searchable.
+const PINNED = [DEFAULT_MODEL, "qwen/qwen4-35b-a3b", "thinkingmachines/inkling-2-mini"];
 const LABS = [
-  ["OpenAI", /^openai\/(gpt-[0-9]|o[1-9])/i],
-  ["Anthropic", /claude-(opus|sonnet)/i],
-  ["Google", /gemini[0-9.\-]*-pro|gemini-pro/i],
-  ["xAI", /grok-[0-9]/i],
-  ["DeepSeek", /deepseek-(r1|v3|v4|chat)/i],
-  ["Qwen", /qwen[0-9.]*-max/i],
-  ["Mistral", /mistral-large/i],
+  ["OpenAI", /^openai\/(gpt-\d|o[1-9])/i],
+  ["Anthropic", /^anthropic\/claude-(opus|sonnet|fable)/i],
+  ["Google", /^google\/gemini-[\d.]+-(pro|neon)/i],
+  ["xAI", /^x-ai\/grok-\d/i],
+  ["DeepSeek", /^deepseek\/deepseek-(r1|v\d|chat)/i],
+  ["Qwen", /^qwen\/qwen[\d.]*-max/i],
+  ["Z.ai", /^z-ai\/glm-\d/i],
+  ["MiniMax", /^minimax\/minimax-m\d/i],
+  ["Mistral", /^mistralai\/mistral-large/i],
 ];
-// Always pinned at the very top, in this order (default first).
-const PINNED = [DEFAULT_MODEL, "xiaomi/mimo-v2.6-pro", "z-ai/glm-5.3-flash"];
-// Exclude small/cheap/variant rows. \bmini\b avoids matching "geMINI".
-const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:(low|medium|high|thinking)|cheaper|multi-agent|-\d+b\b|a\d+b\b|^tee\//i;
-const px = (x) => x > 0 && x < .01 ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
+const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:|cheaper|multi-agent|-\d+b\b|a\d+b\b/i;
+const px = (x) => x < 1 && x !== Number(x.toFixed(2)) ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
 const priceOf = (id) => (allModels || []).find((m) => m.id === id);
 
 function computeTop() {

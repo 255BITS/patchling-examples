@@ -30,6 +30,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
@@ -37,7 +38,7 @@ from typing import Any, Callable
 FILTER_PROMPT_VERSION = 4
 PROMPT_VERSION = FILTER_PROMPT_VERSION
 
-DEFAULT_FILTER_MODEL = "xiaomi/mimo-v2.6-flash"
+DEFAULT_FILTER_MODEL = "tencent/hy4-flash"
 CHEAP_MODEL = DEFAULT_FILTER_MODEL
 
 DEFAULT_FILTER_CONCURRENCY = 8
@@ -280,7 +281,7 @@ def _resolve_ignore(ignore: Any) -> list[str]:
 
 def _resolve_effort(model: str, effort: object) -> str | None:
     if effort is _AUTO_EFFORT:
-        if model in (DEFAULT_FILTER_MODEL, "xiaomi/mimo-v2.6-pro"):
+        if model in (DEFAULT_FILTER_MODEL, "xiaomi/mimo-v2.6-flash", "xiaomi/mimo-v2.6-pro"):
             return DEFAULT_FILTER_REASONING_EFFORT
         return "low"
     if effort is not None and not isinstance(effort, str):
@@ -483,14 +484,17 @@ def chat_request_body(
     max_tokens: int | None,
     temperature: float,
     reasoning_effort: str | None = None,
+    *,
+    base_url: str | None = None,
 ) -> dict[str, Any]:
     """Wire body. Includes reasoning_effort when the filter asked for it."""
-    body: dict[str, Any] = {
-        "model": model,
-        "messages": messages,
-        "max_tokens": max_tokens,
-        "temperature": temperature,
-    }
+    body: dict[str, Any] = {"model": model, "messages": messages}
+    endpoint = urllib.parse.urlparse(base_url or "")
+    if (endpoint.scheme == "https" and endpoint.hostname == "api.openai.com"
+            and endpoint.port in (None, 443) and re.match(r"^gpt-6(?:[.-]|$)", model)):
+        body["max_completion_tokens"] = max_tokens
+    else:
+        body.update(max_tokens=max_tokens, temperature=temperature)
     if reasoning_effort:
         body["reasoning_effort"] = reasoning_effort
     return body
@@ -510,7 +514,7 @@ def post_chat(
     if not isinstance(api_key, str) or not api_key.strip():
         raise ValueError("Set an API key before sending files to the relevance model.")
     root = (base_url or "https://nano-gpt.com/api/v1/").rstrip("/")
-    payload = chat_request_body(model, messages, max_tokens, temperature, reasoning_effort)
+    payload = chat_request_body(model, messages, max_tokens, temperature, reasoning_effort, base_url=root)
     request = urllib.request.Request(
         f"{root}/chat/completions",
         data=json.dumps(payload).encode("utf-8"),

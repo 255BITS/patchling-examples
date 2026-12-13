@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>patchling · AI-liftoff comic</title>
+<title>Comic studio · Patchling examples</title>
 <style>
   button.link[data-request-status] { min-height: 2.75rem; padding: .35rem .8rem; border: 1px solid currentColor; border-radius: .5rem; font-weight: 600; }
   :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
@@ -123,21 +123,22 @@
   #authnote, #storage-alert { order: 1; flex-basis: 100%; font-size: .85rem; overflow-wrap: anywhere; }
 </style>
 <link rel="stylesheet" href="account-controls.css" />
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
 </head>
-<body>
-<style>
-  #banner { font-size: .8rem; text-align: center; padding: .5rem 1rem; margin: -1.2rem -1rem 1.2rem;
-            border-bottom: 1px solid #8883; background: #8881; }
-  #banner a { font-size: inherit; }
-  #banner .sep { opacity: .4; margin: 0 .5rem; }
-</style>
-<div id="banner">
-  <a href="https://patchling.app" target="_blank" rel="noopener">patchling</a> — run patchling in the browser, no command line
-  <span class="sep">·</span>
-  <a href="https://github.com/255BITS/patchling-examples" target="_blank" rel="noopener">more examples</a>
-</div>
+<body class="tool comic">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
+<main>
 <header>
-  <h1>patchling · AI-liftoff comic</h1>
+  <h1>Comic studio</h1>
   <span id="status" role="status" tabindex="-1">checking…</span>
   <span id="storage-alert" role="status"></span>
   <span id="authnote" role="status"></span>
@@ -147,11 +148,7 @@
 </header>
 <div id="engine-alert" role="status">Loading Patchling…</div>
 
-<p class="dim" style="font-size:.85rem;margin:.3rem 0 0">
-  Edit <code>config.json</code> and the panels in this tab, then review the combined prompt.
-  <b>Render page</b> sends one image request for the whole page. Export the result as a PNG.
-  A custom goal sends your files and instructions to NanoGPT and can incur charges.
-</p>
+<p class="intro">Write each panel and review the full prompt. Render page sends one paid image request for the entire comic. Download the result as a PNG.</p>
 
 <div id="key">
   <input id="keyinput" type="password" autocomplete="off" aria-label="NanoGPT API key" placeholder="sk-nano-…" />
@@ -159,8 +156,10 @@
   <span class="dim" style="font-size:.78rem">Get a key from <a href="https://nano-gpt.com/r/FXrrGWE4" target="_blank" rel="noopener">nano-gpt.com</a> → Settings → API</span>
 </div>
 
-<div id="modelrow" class="modelrow">Diff model: <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
-<div id="modelrow-apply" class="modelrow">Apply model: <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
+<div class="model-settings">
+<div id="modelrow" class="modelrow"><span class="role">Diff model</span> <b id="modelname-diff">…</b> <button class="link modelchange" data-target="diff" aria-label="Change diff model" aria-expanded="false" aria-controls="modelpicker">Change</button> <span id="modeltags-diff"></span> <span id="modelprice-diff"></span></div>
+<div id="modelrow-apply" class="modelrow"><span class="role">Apply model</span> <b id="modelname-apply">…</b> <button class="link modelchange" data-target="apply" aria-label="Change apply model" aria-expanded="false" aria-controls="modelpicker">Change</button> <span id="modeltags-apply"></span> <span id="modelprice-apply"></span></div>
+</div>
 <div id="modelpicker">
   <div class="pickerhead"><b id="pickertarget"></b><button type="button" id="modelcancel" class="link">Cancel</button></div>
   <input id="modelsearch" aria-label="Search models or enter a model ID" placeholder="Search or enter ID" autocomplete="off" />
@@ -207,17 +206,18 @@
   <div id="preview-panel" tabindex="-1" role="region" aria-label="Project preview">
     <button class="link jump" data-jump="project-panel">↑ Project files</button>
     <div class="pvtools">
-      <span class="grow" style="font-size:.85rem;font-weight:600">Comic page · one image render</span>
+      <span class="grow" style="font-size:.85rem;font-weight:600">Page preview</span>
       <label class="toggle"><input type="checkbox" id="liveedit" /> auto-render (paid)</label>
-      <button id="render" class="link">🎨 render page</button>
-      <button id="newtake" class="link">🎲 new take</button>
+      <button id="render" class="link">Render page</button>
+      <button id="newtake" class="link">New take</button>
       <button id="stop-render" data-request-status="imgbar" class="link" hidden>Stop render</button>
-      <button id="export" class="link" disabled>⬇ export PNG</button>
+      <button id="export" class="link" disabled>Export PNG</button>
     </div>
-    <p class="hint">Rendering sends the page prompt to NanoGPT. New take always requests another image. Auto-render can charge after a goal or, once you have rendered, after edits and undo.</p>
+    <p class="hint">Edit panels locally. Render sends the prompt to NanoGPT. New take always requests another image. Auto-render may charge after a goal or, once you’ve rendered, after edits and undo.</p>
+    <p id="render-cost"></p>
     <div class="stagewrap">
       <img id="page" alt="Open rendered comic page" role="button" tabindex="0" title="click to view full size" />
-      <div id="ph">Choose <b>render page</b> to draw the comic. Review the page prompt below before spending.</div>
+      <div id="ph"></div>
       <div id="loading" aria-hidden="true"><span class="spin">◐</span> <span id="loadtext">drawing…</span></div>
     </div>
     <div id="imgbar" role="status" class="dim"></div>
@@ -240,8 +240,11 @@
 </div>
 <button id="zoomclose" style="display:none">✕ close</button>
 
-<footer style="margin-top:2rem;padding-top:1rem;border-top:1px solid #8883;font-size:.85rem">
-  <b>Other examples</b> · <a href="index.html">patchling · diff → smartapply</a> · <a href="overlay.html">🎬 realtime video overlay</a> · <a href="object3d.html">🧊 3d object studio</a> · <a href="marvis.html">🤖 MARVIS</a> · <a href="relevance.html">relevance filter</a> · <a href="count.html">🔢 count to 100</a>
+</main>
+<footer class="related">
+  <a href="gallery.html">All examples</a>
+  <a href="https://patchling.app/#how">How it works</a>
+  <a href="https://github.com/255BITS/patchling-examples">Source &amp; setup ↗</a>
 </footer>
 
 <script src="project-share.js"></script>
@@ -253,7 +256,7 @@ const pageSettings = window.PatchlingSettings || window.localStorage;
 let buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply;
 const engineReady = import("https://esm.sh/patchling@0.3.4").catch(() => ({}));
 
-const DEFAULT_MODEL = "xiaomi/mimo-v2.6-flash";
+const DEFAULT_MODEL = "tencent/hy4-flash";
 const APPLY_DEFAULT = DEFAULT_MODEL;
 // Replace the previous factory default while preserving custom saved choices.
 const storedModel = (key, fallback) => {
@@ -262,8 +265,8 @@ const storedModel = (key, fallback) => {
 };
 const NANOGPT = "https://nano-gpt.com";
 const IMG_ENDPOINT = `${NANOGPT}/v1/images/generations`;
-const DEFAULT_MODEL_IMG = "ideogram:4@0"; // image model that draws the page (overridable in config.json)
-const DEFAULT_SIZE = "1664x2496"; // portrait comic page
+const DEFAULT_MODEL_IMG = "ideogram/v4.6"; // image model that draws the page (overridable in config.json)
+const DEFAULT_SIZE = "portrait_4_3"; // portrait comic page
 const IMG_PRICE_EST = 0.06; // test/fixtures/demo-models.json, default model and size only
 const $ = (id) => document.getElementById(id);
 // A shared project uses the URL fragment, so navigate within the page without touching it.
@@ -341,18 +344,22 @@ $("signout").addEventListener("click", () => { setKey(null); renderAuth(); $("st
 // ---------- model selection ----------
 let allModels = null, topOrder = new Map();
 let modelsLoaded = false, modelsKey = null, modelsRequest = null;
+// The inexpensive presets stay first. Follow with each publisher's newest
+// full-size model in the current catalog. All other IDs remain searchable.
+const PINNED = [DEFAULT_MODEL, "qwen/qwen4-35b-a3b", "thinkingmachines/inkling-2-mini"];
 const LABS = [
-  ["OpenAI", /^openai\/(gpt-[0-9]|o[1-9])/i],
-  ["Anthropic", /claude-(opus|sonnet)/i],
-  ["Google", /gemini[0-9.\-]*-pro|gemini-pro/i],
-  ["xAI", /grok-[0-9]/i],
-  ["DeepSeek", /deepseek-(r1|v3|v4|chat)/i],
-  ["Qwen", /qwen[0-9.]*-max/i],
-  ["Mistral", /mistral-large/i],
+  ["OpenAI", /^openai\/(gpt-\d|o[1-9])/i],
+  ["Anthropic", /^anthropic\/claude-(opus|sonnet|fable)/i],
+  ["Google", /^google\/gemini-[\d.]+-(pro|neon)/i],
+  ["xAI", /^x-ai\/grok-\d/i],
+  ["DeepSeek", /^deepseek\/deepseek-(r1|v\d|chat)/i],
+  ["Qwen", /^qwen\/qwen[\d.]*-max/i],
+  ["Z.ai", /^z-ai\/glm-\d/i],
+  ["MiniMax", /^minimax\/minimax-m\d/i],
+  ["Mistral", /^mistralai\/mistral-large/i],
 ];
-const PINNED = [DEFAULT_MODEL, "xiaomi/mimo-v2.6-pro", "z-ai/glm-5.3-flash"];
-const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:(low|medium|high|thinking)|cheaper|multi-agent|-\d+b\b|a\d+b\b|^tee\//i;
-const px = (x) => x > 0 && x < .01 ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
+const SMALL = /flash|nano|\blite\b|\bmini\b|-mini|\bsmall\b|tiny|oss|guard|preview|search|codex|:|cheaper|multi-agent|-\d+b\b|a\d+b\b/i;
+const px = (x) => x < 1 && x !== Number(x.toFixed(2)) ? "$" + Number(x.toPrecision(3)) : "$" + x.toFixed(2);
 const priceOf = (id) => (allModels || []).find((m) => m.id === id);
 function computeTop() {
   const ids = new Set(allModels.map((m) => m.id));
@@ -732,8 +739,8 @@ const EMBEDDED_SEED = {
   "config.json": `{
   "title": "LIFTOFF",
   "issue": "ISSUE #1 · THE FORK",
-  "model": "ideogram:4@0",
-  "size": "1664x2496",
+  "model": "ideogram/v4.6",
+  "size": "portrait_4_3",
   "style": "gritty neon-noir comic book art, heavy black ink, dramatic chiaroscuro, halftone shading, bold dynamic action lines, cinematic, high contrast",
   "palette": "electric cyan and hot magenta light slicing through deep blacks, hazard-orange sparks",
   "characters": {
@@ -909,7 +916,7 @@ $("editor").addEventListener("input", () => { if (active != null) { commitEditor
 
 // ---------- compose every panel into one image prompt ("organize") ----------
 const SIZE_HINT = { full: "wide", wide: "wide", half: "med", third: "small", tall: "tall" };
-const PROMPT_LIMIT = 3000; // ideogram caps prompts at 3000 chars; keep the composed page prompt under it
+const PROMPT_LIMIT = 10000; // Ideogram 4.6 counts trimmed UTF-16 code units.
 function readObject(path) {
   if (!Object.hasOwn(files, path)) throw new Error("Missing " + path + ".");
   let data;
@@ -957,22 +964,61 @@ function composePagePrompt(cfg, panels) {
   return lines.join("\n");
 }
 function checkLength(prompt) {
-  const over = prompt.length - PROMPT_LIMIT;
+  const over = prompt.trim().length - PROMPT_LIMIT;
   if (over > 0) throw new Error("Shorten the prompt by " + over + " characters to include all panels.");
+}
+// Build a local, selectable outline from the same panels used for the paid
+// request. Imported titles and dialogue are text, never executable markup.
+function drawStoryboard(cfg, panels) {
+  const host = $("ph");
+  const title = document.createElement("h2");
+  title.textContent = cfg.title || "Comic";
+  const grid = document.createElement("div");
+  grid.className = "storyboard";
+  const paths = panelFiles();
+  panels.forEach((panel, index) => {
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.dataset.span = panel.span || "half";
+    cell.title = "Edit panel " + (index + 1) + ", " + paths[index];
+    const caption = document.createElement("b");
+    caption.textContent = panel.caption || panel.shot || "Panel " + (index + 1);
+    const text = document.createElement("span");
+    text.textContent = (panel.dialogue || []).map(line => line.text).join(" ") || panel.scene || "Add a scene";
+    cell.append(caption, text);
+    cell.setAttribute("aria-description", cell.title);
+    cell.addEventListener("click", () => {
+      selectFile(paths[index]);
+      $("editor").focus();
+    });
+    grid.appendChild(cell);
+  });
+  host.replaceChildren(title, grid);
 }
 function refreshPromptPreview() {
   commitEditor();
   cancelRender();
   $("export").disabled = true;
   $("pagePrompt").textContent = "";
+  $("render-cost").textContent = "";
+  $("ph").style.display = "";
+  $("page").style.display = "none";
   try {
-    const { prompt } = readPage();
-    $("pagePrompt").textContent = prompt + "\n\n[" + prompt.length + "/" + PROMPT_LIMIT + " characters]";
+    const { cfg, panels, prompt } = readPage();
+    drawStoryboard(cfg, panels);
+    const model = cfg.model || DEFAULT_MODEL_IMG, size = cfg.size || DEFAULT_SIZE;
+    const estimate = model === DEFAULT_MODEL_IMG && size === DEFAULT_SIZE
+      ? "About $" + IMG_PRICE_EST.toFixed(2) + " per new image" : "Check the custom rate before rendering";
+    $("render-cost").textContent = estimate + " · " + model + " · " + size;
+    $("pagePrompt").textContent = prompt + "\n\n[" + prompt.trim().length + "/" + PROMPT_LIMIT + " characters]";
     checkLength(prompt);
-    if (currentImage) setImgStatus("Showing a previous render. Render the edited page to update it.", "dim");
+    if (currentImage) setImgStatus("Storyboard updated. Render the edited page to export it.", "dim");
     else idleImgStatus();
   } catch (error) {
-    if (!$("pagePrompt").textContent) $("pagePrompt").textContent = error.message;
+    if (!$("pagePrompt").textContent) {
+      $("pagePrompt").textContent = error.message;
+      $("ph").textContent = error.message;
+    }
     $("imgbar").className = "err";
     $("imgbar").textContent = error.message;
   }
@@ -990,7 +1036,7 @@ let takeNonce = 0;                  // bumped by "new take" to force a fresh, un
 
 function setImgStatus(html, cls) { $("imgbar").className = cls || ""; $("imgbar").innerHTML = html; }
 function idleImgStatus() {
-  if (!imgStats.count) { setImgStatus(`Hit <b>🎨 render page</b> to draw the whole comic in one image render.`, "dim"); return; }
+  if (!imgStats.count) { setImgStatus(`Local storyboard · Select a panel to edit its file.`, "dim"); return; }
   const money = !Number.isFinite(imgStats.cost) ? "Cost unavailable" : `${imgStats.exact ? "" : "~"}$${imgStats.cost.toFixed(5)}`;
   const bal = lastBalance != null ? ` <span class="dim">· balance $${lastBalance.toFixed(2)}</span>` : "";
   setImgStatus(`🖼 ${imgStats.count} render${imgStats.count === 1 ? "" : "s"} this session · ${money}${bal} <span class="dim">· cached, so an unchanged page is free</span>`);

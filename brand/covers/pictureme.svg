@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 144" fill="none">
+  <path fill="#e0dafa" d="M0 0h360v144H0z"/>
+  <g transform="rotate(-12 166 65)" stroke="#252f44" stroke-width="2">
+    <rect x="90" y="8" width="104" height="133" rx="5" fill="#fff9de"/>
+    <path fill="#4aa6ad" d="M99 18h86v96H99Z"/>
+    <circle cx="140" cy="56" r="21" fill="#ffe48b"/>
+    <path d="M99 114V85l18-13 24 13 44-31v60Z" fill="#184451"/>
+  </g>
+  <g transform="rotate(8 211 66)" stroke="#252f44" stroke-width="2.5">
+    <rect x="161" y="11" width="104" height="124" rx="4" fill="#fffaf1"/>
+    <path fill="#ffba6d" d="M170 21h86v91h-86z"/>
+    <path fill="#794fb3" d="M188 112q-5-27 7-38 10-13 32 0l15 38Z"/>
+    <path fill="#864631" d="M195 54q0-22 20-22 18 0 16 21-1 15-12 17v10q-13 9-19-1v-9Z"/>
+    <path fill="#38283f" d="M186 54q-6-7 1-16 1-11 14-10 9-6 17-1 14-3 18 9 5 9-4 13-9 1-18-11-3 14-15 14l1 12q-13 2-14-10Z"/>
+    <path d="M213 54v3m11-3v3" stroke-linecap="round"/><path d="M216 63q3 2 6 0" stroke="#f1c6aa"/>
+  </g>
+  <path fill="#7642b7" d="m63 32 4 15 15 4-15 4-4 15-4-15-15-4 15-4Zm229 41 3 11 11 3-11 3-3 11-3-11-11-3 11-3Z"/>
+</svg>

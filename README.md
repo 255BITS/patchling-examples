@@ -1,5 +1,7 @@
 # Patchling examples
 
+[Browse all twelve examples](https://255bits.github.io/patchling-examples/gallery.html) by what you can do locally and which actions use a model.
+
 [Try the single-file editor](https://255bits.github.io/patchling-examples/) and choose **Apply sample · no key**. The page runs a saved unified diff through Patchling, adds a reset button and win message to a puzzle, then shows the updated HTML. Press **Play this file** and try +3 four times, then +5. Select **v0** to restore the original.
 
 The browser editors load [Patchling](https://github.com/255BITS/patchling) 0.3.4 from esm.sh. Recorded samples run locally once the modules load. Custom goals send the goal and files to NanoGPT. Generation, relevance checks, repairs, chat and images can each incur charges.
@@ -40,10 +42,12 @@ For a case that needs a model, choose **Stale CSS border**. **Run with NanoGPT**
 The **Apply sample** button works on the original `index.html` even when signed out. It refuses model-assisted repair. Manual changes are saved with their path in the version strip when you switch versions or apply a new edit. History lasts until you close or reload the page. A generated patch that adds or removes files is rejected by this single-file editor.
 
 The model pickers in the single-file, overlay, 3D, comic, MARVIS and counting demos
-use MiMo 2.6 Flash by default and offer MiMo 2.6 Pro
-and GLM 5.3 Flash as alternatives. Previous factory defaults saved in the
-browser are replaced. Custom choices are preserved. Picture Me starts with
-`flux-2-klein-base-4b/edit` for images and MiMo 2.6 Flash for prompt writing.
+use [Hy4 Flash](https://nano-gpt.com/models/text/tencent/hy4-flash) (`tencent/hy4-flash`) by default. Qwen4 35B A3B and Inkling 2 Mini
+are the other presets. Saved choices stay selected, including MiMo 2.6.
+The retired MiMo 2.5 Pro Ultraspeed setting returns to the default.
+Picture Me starts with FLUX 3.1 Image at 1K and uses Hy4 Flash for prompt writing.
+Check the displayed estimate each time you change the model or crop.
+
 In the text pickers, choose **change** beside a model to search. Prices show input and output rates in
 USD per million tokens. Select a result or enter a complete ID and press Enter.
 **Cancel** or Escape keeps the previous choice. The diff model writes the patch.
@@ -257,14 +261,14 @@ liftoff — built from a multi-file project: a JSON art-direction `config.json` 
 
 Change a caption by hand or use **Diff & apply** to edit the panel files with a model.
 Inspect the composed prompt below the preview. It includes the style, character descriptions
-and panels in reading order. Fix invalid JSON or shorten a prompt over 3,000 characters
+and panels in reading order. Fix invalid JSON or shorten a prompt over 10,000 UTF-16 code units
 before rendering. **Render page** sends the whole prompt in one image request. The image
 model handles panel layout, gutters and lettering.
 
 ```
 POST https://nano-gpt.com/v1/images/generations
-{ "model": "ideogram:4@0", "prompt": <one prompt for the entire page>, "n": 1,
-  "size": "1664x2496", "response_format": "b64_json" }   ──▶  { data: [{ b64_json }], cost }
+{ "model": "ideogram/v4.6", "prompt": <one prompt for the entire page>, "n": 1,
+  "size": "portrait_4_3", "response_format": "b64_json" }   ──▶  { data: [{ b64_json }], cost }
 ```
 
 The page caches successful images by prompt, model and size in this tab. **Render page**
@@ -289,7 +293,7 @@ Choose **Send** for a chat reply. MARVIS previews the reply as it arrives and ad
 
 Open **under the hood** to edit the files by hand or give a direction such as “Make the assistant more concise and change the theme to blue.” **Apply** sends the personality files and up to 40 recent chat lines to the model. An empty direction uses the default mood and memory prompt. Patchling treats `chat.md` and `talkingto.md` as read-only for this pass. Undoing a personality change keeps the conversation. Fix invalid `config.json` before asking for new replies, changes or images.
 
-Updating `portrait.md` changes the prompt. Choose **render face** to request an image from NanoGPT. The default is `hidream-i1-fast` at 768×1024. The page reuses matching images and **new look** requests a fresh one. New images can incur charges.
+Updating `portrait.md` changes the prompt. Choose **render face** to request an image from NanoGPT. The default is `recraft/v4.1/flash/v2/text-to-image` at 768×1024. The page reuses matching images and **new look** requests a fresh one. New images can incur charges.
 
 - **Save** downloads the files and current portrait as `marvis.json`. **Load** restores the snapshot.
 - **Share link** makes a compressed URL with the character files, mood and theme. By default the link uses the starter chat and memory. Check **include chat & memory** only if you want to share yours. Review the other files for private details. Anyone with the link can read them. The link omits the portrait image and key.
@@ -362,7 +366,7 @@ An opt-in step in front of diff and apply. `filterRelevant` (JavaScript) and
 is relevant to the task. A clear “no” drops a file. A “yes” keeps it. An
 unclear or missing answer also keeps it, marked **keep?** for review.
 The default request uses prompt version 4, model
-`xiaomi/mimo-v2.6-flash`, up to 1,024 output tokens and reasoning effort `none`.
+`tencent/hy4-flash`, up to 1,024 output tokens and reasoning effort `none`.
 The cache key includes the file path, model and effort. Compare the kept files
 with the hand labels and inspect any misses before requesting an edit.
 
@@ -406,9 +410,9 @@ npx serve .      # then open http://localhost:3000/relevance.html
 - `overlay/` — the seed overlay project (SVG layers, GSAP timeline, JSON config, preview).
 - `object3d.html` — the multi-file 3D object studio (Three.js preview + drag-to-orbit + `.glb`/`.obj` export).
 - `object3d/` — the seed 3D project (`object.js` geometry, `material.js`, `texture.svg`, `effects.js`, `scene.json`, preview).
-- `comic.html` — the AI-liftoff comic; the whole page is drawn in one `ideogram:4@0` render via NanoGPT.
+- `comic.html` — the AI-liftoff comic; the whole page is drawn in one `ideogram/v4.6` render via NanoGPT.
 - `comic/` — the seed comic project (`config.json` art direction + `panels/*.json`).
-- `marvis.html` — chat with MARVIS, edit its personality and theme, draw a portrait with `hidream-i1-fast`, or save and share a snapshot.
+- `marvis.html` — chat with MARVIS, edit its personality and theme, draw a portrait with `recraft/v4.1/flash/v2/text-to-image`, or save and share a snapshot.
 - `marvis/` — the seed MARVIS project: story files (`soul.md`, `mood.md`, `memory.md`, `portrait.md`, `talkingto.md`, `chat.md`) + config files (`config.json`, `brief.md`, `style.css`) that drive name/copy, the prompt, and the page theme.
 - `pictureme.html` — the single-file "picture me as…" image toy: drop one photo, restyle it across a grid of looks (or fuse them), live model pickers from NanoGPT, share-by-URL looks palette.
 - `count.html` — the count-to-100 reliability loop (diff → apply → verify n+1, pass / fail / stop).

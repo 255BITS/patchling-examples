@@ -122,7 +122,7 @@ test("Picture Me restores both choices through a delayed catalog, crop change an
     const data = rows(url.pathname.includes("image-models") ? catalog.images : catalog.text);
     return { json: { data: [...data, { ...data[0], id: " " + data[0].id + " ", pricing: null }] } };
   });
-  const choices = { img: "gpt-image-2", fuse: "xiaomi/mimo-v2.6-pro" };
+  const choices = { img: "bytedance/seedream-v5.5/edit", fuse: "qwen/qwen4-35b-a3b" };
   try {
     await page.locator("details.adv summary").click();
     for (const [key, id] of Object.entries(choices)) {
@@ -140,7 +140,7 @@ test("Picture Me restores both choices through a delayed catalog, crop change an
     await page.locator("#" + key + "ModelCustom").fill("");
     assert.equal(await select.inputValue(), id);
   }
-  assert.match(await page.locator("#imgChoice").textContent(), /0\.066/);
+  assert.match(await page.locator("#imgChoice").textContent(), /0\.028/);
   assert.match(await page.locator("#fuseChoice").textContent(), /input.*output/);
   await page.reload();
   await page.waitForFunction(() => document.querySelector("#catalogState").textContent === "");
@@ -192,4 +192,48 @@ test("Picture Me keeps a canceled look draft without repeating a paid request", 
   assert.equal(await added.count(), 1);
   assert.equal(await added.getAttribute("title"), "neon and chrome");
   assert.equal(calls, 1);
+});
+
+test("gallery links cover every editor and each one links back to the gallery", async t => {
+  const page = await openDemo(t, "gallery", () => {});
+  const projects = page.locator(".project-link");
+  const names = await projects.evaluateAll(cards => cards.map(card => card.getAttribute("href")));
+  assert.deepEqual([...names].sort(), [
+    "comic", "count", "game", "index", "marvis", "object3d", "overlay",
+    "patch-rescue", "pictureme", "relevance", "resume", "static-site",
+  ].map(name => name + ".html"));
+  for (const [i, name] of names.entries()) {
+    const source = await readFile(new URL("../../" + name, import.meta.url), "utf8");
+    assert.match(source, /class="ps-index" href="gallery\.html"/);
+    const image = projects.nth(i).locator("img");
+    await image.scrollIntoViewIfNeeded();
+    await image.evaluate(img => img.decode());
+    assert.ok(await image.evaluate(img => img.naturalWidth > 0));
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test("the local comic storyboard follows the draft, including invalid JSON and plain-text dialogue", async t => {
+  const page = await openDemo(t, "comic", url => {
+    if (url.hostname === "esm.sh") return { contentType: "text/javascript", body: "export {}" };
+    if (url.pathname.endsWith("/v1/models")) return { json: { data: rows(catalog.text) } };
+  });
+  const first = page.locator("#ph .storyboard button").first();
+  await first.waitFor();
+  assert.match(await page.innerText("#render-cost"), /0\.06.*ideogram\/v4\.6/);
+  assert.equal(await page.isChecked("#liveedit"), false);
+  assert.equal(await page.isDisabled("#export"), true);
+  await first.click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), "editor");
+  assert.match(await page.innerText("#activelabel"), /01-ignition/);
+  const text = "<img src=x> No markup";
+  await page.fill("#editor", JSON.stringify({ caption: "New scene", dialogue: [{ text }] }));
+  assert.match(await first.innerText(), /No markup/);
+  assert.equal(await first.locator("img").count(), 0);
+  await page.locator("#preview-panel details:has(#pagePrompt) summary").click();
+  assert.ok((await page.innerText("#pagePrompt")).includes(text));
+  await page.fill("#editor", "{");
+  assert.equal(await first.count(), 0);
+  assert.match(await page.innerText("#ph"), /invalid JSON/i);
+  assert.equal(await page.innerText("#render-cost"), "");
 });

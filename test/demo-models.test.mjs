@@ -28,7 +28,7 @@ for (const page of pages) {
         assert.equal(config.APPLY, saved);
         continue;
       }
-      assert.equal(config.MODEL, 'xiaomi/mimo-v2.6-flash');
+      assert.equal(config.MODEL, 'tencent/hy4-flash');
       assert.equal(config.APPLY, config.MODEL);
       assert.equal(new Set(config.PINNED).size, config.PINNED.length);
       for (const id of [config.MODEL, config.APPLY, ...config.PINNED]) {
@@ -74,6 +74,9 @@ test('Picture Me fallbacks use current image-edit and text models with valid siz
       assert.ok(model.resolutions.includes(size), `${fallback.id}: ${size}`);
       assert.equal(fallback.prices?.[size] ?? fallback.price, model.pricing.per_image[size]);
     }
+    const limits = model.input_image_constraints?.provider;
+    if (limits?.min_width) assert.equal(fallback.minSide, Math.max(limits.min_width, limits.min_height));
+    for (const ratio of fallback.ratios || []) assert.ok(model.ratios.includes(ratio));
     assert.equal(fallback.price, model.pricing.per_image[fallback.res[0]]);
   }
   for (const fallback of config.FALLBACK_FUSE) assert.ok(catalog.text[fallback.id]);
@@ -92,7 +95,47 @@ test('comic keeps its current typography model and a supported portrait size', (
   const html = read('comic.html');
   const config = runInNewContext(`${declaration(html, 'DEFAULT_MODEL_IMG')}\n${declaration(html, 'DEFAULT_SIZE')}\n({ model: DEFAULT_MODEL_IMG, size: DEFAULT_SIZE })`);
   const disk = JSON.parse(read('comic/config.json'));
+  const limit = runInNewContext(declaration(html, 'PROMPT_LIMIT') + ' PROMPT_LIMIT');
+  assert.equal(limit, catalog.images[config.model].max_prompt_characters);
   assert.deepEqual({ ...config }, { model: disk.model, size: disk.size });
   assert.equal(runInNewContext(declaration(html, 'IMG_PRICE_EST') + ' IMG_PRICE_EST'), catalog.images[config.model].pricing.per_image[config.size]);
   assert.ok(catalog.images[config.model].resolutions.includes(config.size));
+});
+
+test('each editor uses the shared current preset, and displayed rates preserve fractions of a cent', () => {
+  const id = settings(read('index.html'), null).MODEL;
+  for (const file of ['resume.js', 'patch-rescue/demo.mjs', 'static-site/project.mjs', 'game/project.mjs']) {
+    assert.ok(read(file).includes(id), file);
+  }
+  for (const page of pages) {
+    const price = runInNewContext(declaration(read(page + '.html'), 'px') + ' px');
+    assert.equal(price(0.0225), '$0.0225');
+    assert.equal(price(0.281), '$0.281');
+    assert.equal(price(1), '$1.00');
+  }
+});
+
+test('all three Picture Me orientations use advertised sizes, ratios and prices', () => {
+  const html = read('pictureme.html');
+  const api = runInNewContext([
+    declaration(html, 'FALLBACK_IMG'),
+    html.slice(html.indexOf('let priceById ='), html.indexOf('function isRestyleEdit')),
+    html.slice(html.indexOf('function parseRatio('), html.indexOf('// Largest centered crop')),
+    '({ FALLBACK_IMG, pickSize, imagePrice })',
+  ].join('\n'));
+  for (const fallback of api.FALLBACK_IMG) {
+    const item = catalog.images[fallback.id];
+    for (const [shape, ratio] of Object.entries({ square: '1:1', portrait: '2:3', landscape: '3:2' })) {
+      const result = api.pickSize(fallback.id, shape);
+      assert.ok(item.resolutions.includes(result.size));
+      assert.equal(api.imagePrice(fallback.id, result.size), item.pricing.per_image[result.size]);
+      if (item.ratios?.includes(ratio)) {
+        assert.equal(result.ratio, ratio);
+        assert.equal(result.size, '1k');
+      } else {
+        assert.equal(result.ratio, undefined);
+        assert.equal(result.aspect, 1);
+      }
+    }
+  }
 });
