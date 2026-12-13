@@ -443,7 +443,7 @@ $("theme").textContent = EMBEDDED_SEED["style.css"];
 // ---------- patchling (dynamic import so the theme above paints first) ----------
 // Loading the patch engine must not block account, editor or preview controls.
 let buildEnvironment, generateDiff, smartapply, parseDiffPerFile, callLlmForApply;
-const engineReady = import("https://esm.sh/patchling@0.3.4").catch(() => ({}));
+const engineReady = import("https://esm.sh/patchling@0.3.5").catch(() => ({}));
 
 // ---------- endpoints + runtime config (filled by applyConfig) ----------
 const DEFAULT_MODEL = "tencent/hy4-flash";

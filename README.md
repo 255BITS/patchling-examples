@@ -4,7 +4,7 @@
 
 [Try the single-file editor](https://255bits.github.io/patchling-examples/) and choose **Apply sample · no key**. The page runs a saved unified diff through Patchling, adds a reset button and win message to a puzzle, then shows the updated HTML. Press **Play this file** and try +3 four times, then +5. Select **v0** to restore the original.
 
-The browser editors load [Patchling](https://github.com/255BITS/patchling) 0.3.4 from esm.sh. Recorded samples run locally once the modules load. Custom goals send the goal and files to NanoGPT. Generation, relevance checks, repairs, chat and images can each incur charges.
+The browser editors load [Patchling](https://github.com/255BITS/patchling) 0.3.5 from esm.sh. Recorded samples run locally once the modules load. Custom goals send the goal and files to NanoGPT. Generation, relevance checks, repairs, chat and images can each incur charges.
 
 While a request runs, **Stop** cancels the pending work. Requests already sent may still be billed. If you use the keyboard to start a run, focus moves to **Stop**, then to the result unless you've moved on to another field.
 
@@ -33,7 +33,7 @@ Find the libraries in [Python](https://github.com/255BITS/patchling-py), [JavaSc
 
 Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load one of eight examples that fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original. Seven examples match the expected file locally for $0. If the output differs, the demo shows the first differing line.
 
-Try **Pointer name drift in C**. The patch changes the declaration to `input_ptr` but leaves the loop using `input`. Patchling 0.3.4 preserves that exact edit. The result matches the expected text and still needs a fix before it will compile. Always run project checks. The four G04 examples use Qwen2.5-Coder 7B patches from the [llm-patch archive](https://github.com/trickl/llm-patch/tree/8099f70cf5e5c6bd7e552431022915ecdbe8100b) under its [MIT license](patch-rescue/llm-patch-LICENSE.txt).
+Try **Pointer name drift in C**. The patch changes the declaration to `input_ptr` but leaves the loop using `input`. Patchling 0.3.5 preserves that exact edit. The result matches the expected text and still needs a fix before it will compile. Always run project checks. The four G04 examples use Qwen2.5-Coder 7B patches from the [llm-patch archive](https://github.com/trickl/llm-patch/tree/8099f70cf5e5c6bd7e552431022915ecdbe8100b) under its [MIT license](patch-rescue/llm-patch-LICENSE.txt).
 
 For a case that needs a model, choose **Stale CSS border**. **Run with NanoGPT** sends the file and patch for at most one model call. The page clears the key after the attempt and displays reported usage and cost when available. Stop leaves the inputs ready to retry. To check the fixtures and fallback locally, use `cd patch-rescue && npm ci && npm test`.
 
@@ -65,12 +65,22 @@ fails during repair, you can still inspect the proposed diff. The clients
 release their response readers and do not replay partial requests. These
 checks are inline so each demo retains its standalone `file://` behavior.
 
-IDs, capabilities, prices, and image sizes were verified on 2026-10-13 using
-NanoGPT's [text catalog](https://nano-gpt.com/api/v1/models?detailed=true) and
-[image catalog](https://nano-gpt.com/api/v1/image-models). The offline snapshot
-is [test/fixtures/demo-models.json](test/fixtures/demo-models.json). It records
-historical prices. The meters mark estimates with `~` and display “Cost unavailable”
-when neither a USD charge nor usable rates are available.
+### What an image request costs
+
+The [catalog snapshot](test/fixtures/demo-models.json) records rates from 2026-12-13.
+Check the [image catalog](https://nano-gpt.com/api/v1/image-models) and
+[text catalog](https://nano-gpt.com/api/v1/models?detailed=true) for current prices.
+
+| Action | Model and size | Estimated USD per image |
+| --- | --- | ---: |
+| Transform a look in Picture Me | FLUX 3.1 Image, 1K | $0.03 |
+| Render a comic page | Ideogram 4.6, portrait (3:4) | $0.06 |
+| Render a MARVIS portrait | Recraft V4.1 Flash V2, 768×1024 | $0.007 |
+
+Three looks in Picture Me request three images. To try a lower price, open
+**Models & options** and select **FLUX.3 Image Klein Edit** ($0.008 at 768×768).
+**Fuse** also makes a text request. The meters mark estimates with `~` and
+display “Cost unavailable” when there is no reported charge or usable rate.
 
 ## Run the checks
 
@@ -88,7 +98,7 @@ To test the pinned browser engine, ZIP export and notebook, install these depend
 ```bash
 npm ci --prefix patch-rescue
 npm ci --prefix static-site
-python -m pip install patchling==0.9.7
+python -m pip install patchling==0.9.8
 npm test --prefix patch-rescue
 npm test --prefix static-site
 python notebooks/check_catalog.py
@@ -98,7 +108,7 @@ For the optional browser tests, set `CHROME_BIN` to a Chromium executable.
 The tests use local fixtures for model lists, generation and failures.
 
 ```bash
-npm install --no-save --package-lock=false playwright-core patchling@0.3.4
+npm install --no-save --package-lock=false playwright-core patchling@0.3.5
 node --test test/browser/*.mjs
 ```
 
@@ -259,7 +269,8 @@ liftoff — built from a multi-file project: a JSON art-direction `config.json` 
 + **palette** + a **character bible**) and one JSON file per **panel** under `panels/`
 (`span`, `shot`, `cast`, `scene`, `caption`, `dialogue`, `fx`).
 
-Change a caption by hand or use **Diff & apply** to edit the panel files with a model.
+Select a storyboard panel to edit its caption for free. The storyboard follows
+your draft. Use **Diff & apply** to edit the panel files with a model.
 Inspect the composed prompt below the preview. It includes the style, character descriptions
 and panels in reading order. Fix invalid JSON or shorten a prompt over 10,000 UTF-16 code units
 before rendering. **Render page** sends the whole prompt in one image request. The image
