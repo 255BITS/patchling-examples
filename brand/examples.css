@@ -64,6 +64,7 @@
 /* Text and graphics editors */
 :root:has(.tool, .site-demo, .resume-demo) { background: var(--bg); color: var(--ink); }
 body.tool, body.directory { overflow-wrap: anywhere; }
+.directory .versions { flex-basis: 100%; margin: .25rem 0; color: var(--muted); font-size: .92rem; line-height: 1.85; }
 body.tool {
   width: min(1160px, 100% - clamp(2rem, 7vw, 7rem));
   max-width: none;
