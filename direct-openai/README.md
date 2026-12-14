@@ -10,7 +10,7 @@ Use this source revision for the new options. Run from the examples repository r
 with a virtual environment active.
 
 ```sh
-python -m pip install "patchling @ https://github.com/255BITS/patchling-py/archive/3c22bf22e272d02f6951f2c528b540a4a16eb677.tar.gz"
+python -m pip install "patchling @ https://github.com/255BITS/patchling-py/archive/4a0e3f89fa6d6236954ccb8a2f14b7c816514c3d.tar.gz"
 python direct-openai/walkthrough.py
 ```
 
@@ -74,16 +74,26 @@ missing edit. Use only files that may go to OpenAI.
 
 In a larger project, pin required files and set `--filter-budget-bytes N`
 to limit the source text sent to generation, including file headers.
-The filter reserves room for required files and uncertain answers first.
+Use `--filter-task "Find the score rule and its settings"` to give the
+classifier a short question while generation still sees the complete task.
+With `--filter-skip-over-budget`, an optional file that could never fit
+alongside the required files can skip classification. The filter reserves
+room for required files and uncertain answers first.
 Instructions, images, classification and output can still incur charges.
-See the [comparison with chat](https://github.com/255BITS/patchling-py/tree/3c22bf22e272d02f6951f2c528b540a4a16eb677/bench/relevance#compare-openai-file-selection)
+See the [comparison with chat](https://github.com/255BITS/patchling-py/tree/4a0e3f89fa6d6236954ccb8a2f14b7c816514c3d/bench/relevance#compare-openai-file-selection)
 before choosing a threshold. To keep a record in your project add
 `--filter-decisions ../selection.json` and `--filter-cache ../scores.json`.
 JavaScript and Python can reuse the same scores offline.
 
+## When a validator identifies the file
+
+Suppose a browser reports an identifier declared twice in one function.
+[Try a single-file repair](parse-error.md) before scoring the whole project.
+The example shows how to verify the result and when to widen the search.
+
 ## Use the same provider in application code
 
-- [Python](https://github.com/255BITS/patchling-py/blob/3c22bf22e272d02f6951f2c528b540a4a16eb677/docs/api.md#openai_options) accepts `**openai_options(model="gpt-6.3-astra", reasoning_effort="xhigh")` for generation and `**openai_options(reasoning_effort="none")` for repairs.
+- [Python](https://github.com/255BITS/patchling-py/blob/4a0e3f89fa6d6236954ccb8a2f14b7c816514c3d/docs/api.md#openai_options) accepts `**openai_options(model="gpt-6.3-astra", reasoning_effort="xhigh")` for generation and `**openai_options(reasoning_effort="none")` for repairs.
 - [Node](https://github.com/255BITS/patchling/blob/bbaf07b9092c124047cfa0551bf7cc33bfb89181/README.md#direct-openai-from-node) accepts `openAIOptions({ model: 'gpt-6.3-astra', reasoningEffort: 'xhigh' })` and `openAIOptions({ reasoningEffort: 'none' })` on separate calls.
 - [Rust](https://github.com/255BITS/patchling/blob/bbaf07b9092c124047cfa0551bf7cc33bfb89181/rust/MODELS.md#direct-openai) offers `model::openai_completion` with `ChatOptions` and the optional `http` feature. The native generation example accepts `--live --openai`.
 
