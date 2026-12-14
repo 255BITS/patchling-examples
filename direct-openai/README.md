@@ -85,6 +85,36 @@ before choosing a threshold. To keep a record in your project add
 `--filter-decisions ../selection.json` and `--filter-cache ../scores.json`.
 JavaScript and Python can reuse the same scores offline.
 
+## When to split a change
+
+Try the same edit in two steps. The [walkthrough](walkthrough.py) checks
+the new target in `goal.json` before passing that number and `rules.txt`
+to the display step. Each step gets one input and a fresh copy of the last
+verified project. A successful exit still needs a content check. An edit
+that touches the wrong file stops the run.
+
+```sh
+python direct-openai/walkthrough.py --staged
+```
+
+Add `--live` to pay for **two generations**, plus any model repairs.
+Each live step saves its own proposal and reports its token counts. All
+copies, including the proposals, disappear when the example exits.
+`--decisions` applies only to the joint live run. Each staged step already
+knows which single file it needs.
+
+For these two short files, one joint request is usually simpler. In one
+live trial both approaches produced identical files. Splitting the edit
+used 339 input and 141 output tokens across the two generations. The joint
+request used 183 input and 104 output tokens. Neither needed a repair.
+
+Use a separate pass when you can learn something useful between edits.
+For example, after changing a browser game, measure the real layout of the
+new controls on a phone. Give the next call the clipped labels, a screenshot
+and just the relevant view and style files. Verify the new layout and run
+the full game tests before publishing. For longer runs, keep the last
+verified copy and the next step together so a failure can resume there.
+
 ## When a validator identifies the file
 
 Suppose a browser reports an identifier declared twice in one function.
