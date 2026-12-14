@@ -29,6 +29,8 @@ For the Python walkthrough, [open the catalog notebook in Colab](https://colab.r
 
 Find the libraries in [Python](https://github.com/255BITS/patchling-py), [JavaScript](https://github.com/255BITS/patchling) and [Rust](https://github.com/255BITS/patchling/tree/main/rust). The Rust example runs with `cargo run --example apply` from the source tree's `rust/` directory.
 
+For a terminal walkthrough, [try the Patchling CLI with direct OpenAI](direct-openai/README.md). The default run applies a recorded patch offline. The optional live run selects separate models and reasoning levels for generation and repair.
+
 ## Rescue a broken patch
 
 Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load one of eight examples that fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original. Seven examples match the expected file locally for $0. If the output differs, the demo shows the first differing line.
