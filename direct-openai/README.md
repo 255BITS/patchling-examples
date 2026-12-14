@@ -10,7 +10,7 @@ Use this source revision for the new options. Run from the examples repository r
 with a virtual environment active.
 
 ```sh
-python -m pip install "patchling @ https://github.com/255BITS/patchling-py/archive/30d16610749e791c1b0300e56b804722920ad56c.tar.gz"
+python -m pip install "patchling @ https://github.com/255BITS/patchling-py/archive/3c22bf22e272d02f6951f2c528b540a4a16eb677.tar.gz"
 python direct-openai/walkthrough.py
 ```
 
@@ -40,7 +40,7 @@ temporary directory on exit. To retain your own patch, run the equivalent
 command in a disposable project with a fresh output path.
 
 ```sh
-patchling --openai --apply --nobeep --local-first --save-diff ../attempt.patch \
+patchling --openai --apply --apply-json --nobeep --local-first --save-diff ../attempt.patch \
   --model gpt-6.3-astra --reasoning-effort xhigh \
   --applymodel gpt-6-luna --apply-reasoning-effort none \
   --max_tokens 12000 \
@@ -48,24 +48,42 @@ patchling --openai --apply --nobeep --local-first --save-diff ../attempt.patch \
   rules.txt goal.json
 ```
 
+`--apply-json` writes an application report to standard output. Check the
+exit status, `ok` and `apply.failed` before trusting the files. The example
+prints the reported input and output token counts for each stage. A repair
+count of zero means all edits matched locally. Requests without usage data
+can leave gaps. Refer to the provider for billing.
+
+To test the original proposal offline, run
+`patchling-apply --check --smart-match ../attempt.patch` in a clean copy
+of the starting files. This uses the matching rules from `--local-first`.
+The proposal excludes any later model repairs. Keep the applied files if
+you need to reproduce the exact result.
+
 ## Try scored file selection
 
 ```sh
 python direct-openai/walkthrough.py --live --decisions
 ```
 
-This adds `--filter-relevant --filter-api decisions --filter-threshold 0.1`.
-Each candidate goes to GPT-6 Luna for a separate paid check. Select only files
-that may go to OpenAI. The sample deliberately needs both files. A larger
-project can save generation context by dropping files below the threshold.
-See the [comparison with chat](https://github.com/255BITS/patchling-py/tree/30d16610749e791c1b0300e56b804722920ad56c/bench/relevance#compare-openai-file-selection)
+This adds `--filter-relevant --filter-api decisions --filter-threshold 0.1`
+and `--filter-keep goal.json --filter-no-score-kept`. GPT-6 Luna scores
+`rules.txt`. The required setting `goal.json` goes straight to generation.
+If the classifier misses the rule, the final content check can catch the
+missing edit. Use only files that may go to OpenAI.
+
+In a larger project, pin required files and set `--filter-budget-bytes N`
+to limit the source text sent to generation, including file headers.
+The filter reserves room for required files and uncertain answers first.
+Instructions, images, classification and output can still incur charges.
+See the [comparison with chat](https://github.com/255BITS/patchling-py/tree/3c22bf22e272d02f6951f2c528b540a4a16eb677/bench/relevance#compare-openai-file-selection)
 before choosing a threshold. To keep a record in your project add
 `--filter-decisions ../selection.json` and `--filter-cache ../scores.json`.
 JavaScript and Python can reuse the same scores offline.
 
 ## Use the same provider in application code
 
-- [Python](https://github.com/255BITS/patchling-py/blob/30d16610749e791c1b0300e56b804722920ad56c/docs/api.md#openai_options) accepts `**openai_options(model="gpt-6.3-astra", reasoning_effort="xhigh")` for generation and `**openai_options(reasoning_effort="none")` for repairs.
+- [Python](https://github.com/255BITS/patchling-py/blob/3c22bf22e272d02f6951f2c528b540a4a16eb677/docs/api.md#openai_options) accepts `**openai_options(model="gpt-6.3-astra", reasoning_effort="xhigh")` for generation and `**openai_options(reasoning_effort="none")` for repairs.
 - [Node](https://github.com/255BITS/patchling/blob/bbaf07b9092c124047cfa0551bf7cc33bfb89181/README.md#direct-openai-from-node) accepts `openAIOptions({ model: 'gpt-6.3-astra', reasoningEffort: 'xhigh' })` and `openAIOptions({ reasoningEffort: 'none' })` on separate calls.
 - [Rust](https://github.com/255BITS/patchling/blob/bbaf07b9092c124047cfa0551bf7cc33bfb89181/rust/MODELS.md#direct-openai) offers `model::openai_completion` with `ChatOptions` and the optional `http` feature. The native generation example accepts `--live --openai`.
 
