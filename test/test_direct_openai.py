@@ -137,3 +137,68 @@ class WalkthroughTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Unexpected paths"):
             walkthrough.run(False)
         self.assertFalse(self.calls[0][1].exists())
+
+    def staged_call(self, args, *, cwd, env, **kwargs):
+        if args[-1] == "--help":
+            return self.execute(args, cwd=cwd, env=env, **kwargs)
+        self.calls.append((args, cwd, dict(env)))
+        name = {"settings": "goal.json", "display": "rules.txt"}[cwd.name]
+        expected = walkthrough.FILES.copy()
+        if name == "rules.txt":
+            expected["goal.json"] = walkthrough.EXPECTED["goal.json"]
+        self.assertEqual({p.name: p.read_text() for p in cwd.iterdir()}, expected)
+        if "--apply-json" in args:
+            proposal = Path(args[args.index("--save-diff") + 1])
+            self.assertEqual(proposal, cwd.with_suffix(".patch"))
+            proposal.write_text(walkthrough.RECORDINGS[name])
+        (cwd / name).write_bytes(walkthrough.EXPECTED[name].encode())
+        return subprocess.CompletedProcess(args, 0, stdout=json.dumps(self.report))
+
+    def test_staged_recording_stays_offline_and_uses_distinct_copies(self):
+        with patch("subprocess.run", side_effect=self.staged_call):
+            walkthrough.run(False, staged=True)
+        self.assertEqual(len(self.calls), 2)
+        self.assertNotEqual(self.calls[0][1], self.calls[1][1])
+        for (args, cwd, env), name in zip(self.calls, ["goal.json", "rules.txt"]):
+            self.assertNotIn("OPENAI_API_KEY", env)
+            self.assertEqual(args[1:], ["--local-only", "--nobeep", "--diff", walkthrough.RECORDINGS[name]])
+            self.assertFalse(cwd.exists())
+
+    def test_live_passes_get_separate_inputs_and_a_verified_value(self):
+        with patch("subprocess.run", side_effect=self.staged_call):
+            walkthrough.run(True, staged=True)
+        [(_, _, first), (settings, _, _), (display, _, _)] = self.calls
+        self.assertNotIn("OPENAI_API_KEY", first)
+        self.assertEqual(settings[-1], "goal.json")
+        self.assertNotIn("rules.txt", settings)
+        self.assertEqual(display[-1], "rules.txt")
+        self.assertNotIn("goal.json", display)
+        self.assertIn("verified target is 12", display[-2])
+        for command in settings, display:
+            self.assertIn("--apply-json", command)
+            self.assertNotIn("--filter-relevant", command)
+
+    def test_wrong_file_in_pass_one_stops_before_next_request(self):
+        with self.assertRaisesRegex(SystemExit, "Unexpected change to rules.txt"):
+            # This mock applies both changes together, ahead of the allowed step.
+            walkthrough.run(True, staged=True)
+        self.assertEqual(len(self.calls), 2)  # Help and the first generation.
+
+    def test_bad_second_pass_leaves_verified_directory_alone(self):
+        def changed(args, *, cwd, env, **kwargs):
+            result = self.staged_call(args, cwd=cwd, env=env, **kwargs)
+            if cwd.name == "display":
+                (cwd / "goal.json").write_text("bad proposal")
+                checked = cwd.parent / "settings" / "goal.json"
+                self.assertEqual(checked.read_text(), walkthrough.EXPECTED["goal.json"])
+            return result
+
+        with patch("subprocess.run", side_effect=changed):
+            with self.assertRaisesRegex(SystemExit, "Unexpected change to goal.json"):
+                walkthrough.run(False, staged=True)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_staged_mode_rejects_scoring_before_spending(self):
+        with self.assertRaisesRegex(SystemExit, "Omit --decisions"):
+            walkthrough.run(True, decisions=True, staged=True)
+        self.assertFalse(self.calls)
