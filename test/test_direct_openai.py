@@ -1,5 +1,6 @@
 """Exercise both CLI paths without network access or provider credentials."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -17,7 +18,10 @@ class WalkthroughTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
         self.help = ("--openai --reasoning-effort --apply-reasoning-effort --local-first "
-                     "--save-diff --filter-api --filter-threshold")
+                     "--save-diff --apply-json --filter-api --filter-threshold --filter-keep --filter-no-score-kept")
+        self.report = {"version": 1, "ok": True, "apply": {"failed": []},
+                       "generation": {"prompt_tokens": 54, "completion_tokens": 26},
+                       "repair": {"requests": 0}}
         self.save = True
         self.extra = False
         self.enterContext(patch.dict(os.environ, {
@@ -43,7 +47,7 @@ class WalkthroughTests(unittest.TestCase):
             (cwd / name).write_text(value)
         if self.extra:
             (cwd / "extra").touch()
-        return subprocess.CompletedProcess(args, 0, stdout="")
+        return subprocess.CompletedProcess(args, 0, stdout=json.dumps(self.report) if "--apply-json" in args else "")
 
     def test_recording_is_local_even_with_keys(self):
         walkthrough.run(False)
@@ -63,6 +67,7 @@ class WalkthroughTests(unittest.TestCase):
         self.assertIn("--apply", args)
         self.assertIn("--local-first", args)
         self.assertIn("--save-diff", args)
+        self.assertIn("--apply-json", args)
         self.assertNotIn("--filter-api", args)
         for flag, expected in [
             ("--model", "gpt-6.3-astra"), ("--reasoning-effort", "xhigh"),
@@ -88,8 +93,33 @@ class WalkthroughTests(unittest.TestCase):
         self.assertIn("--filter-relevant", args)
         self.assertEqual(args[args.index("--filter-api") + 1], "decisions")
         self.assertEqual(args[args.index("--filter-threshold") + 1], "0.1")
+        self.assertEqual(args[args.index("--filter-keep") + 1], "goal.json")
+        self.assertIn("--filter-no-score-kept", args)
         self.assertNotIn("--filter-reasoning-effort", args)
         self.assertFalse(cwd.parent.exists())
+
+    def test_report_failure_stops_even_if_files_match(self):
+        self.report["apply"]["failed"] = ["rules.txt"]
+        with self.assertRaisesRegex(SystemExit, "application report"):
+            walkthrough.run(True)
+        self.assertFalse(self.calls[-1][1].parent.exists())
+
+    def test_missing_and_partial_counts(self):
+        self.report["generation"] = None
+        self.report["filter"] = {"prompt_tokens": 14, "completion_tokens": 0}
+        self.report["repair"] = {"requests": 2, "with_usage": 1, "prompt_tokens": 31, "completion_tokens": 9}
+        with patch("builtins.print") as report:
+            walkthrough.run(True, decisions=True)
+        report.assert_any_call("Filter reported 14 input and 0 output tokens.")
+        report.assert_any_call("Generation usage unavailable.")
+        report.assert_any_call("Some repair requests lack usage counts.")
+
+    def test_missing_new_filter_flag_stops_before_spending(self):
+        self.help = self.help.replace("--filter-no-score-kept", "")
+        with self.assertRaisesRegex(SystemExit, "pinned"):
+            walkthrough.run(True, decisions=True)
+        self.assertEqual(len(self.calls), 1)
+        self.assertNotIn("OPENAI_API_KEY", self.calls[0][2])
 
     def test_missing_proposal_fails_verification(self):
         self.save = False
