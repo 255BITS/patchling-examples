@@ -31,6 +31,8 @@ Find the libraries in [Python](https://github.com/255BITS/patchling-py), [JavaSc
 
 For a terminal walkthrough, [try the Patchling CLI with direct OpenAI](direct-openai/README.md). The default run applies a recorded patch offline. The optional live run selects separate models and reasoning levels for generation and repair.
 
+To keep safe edits after a conflict, [resume a three-file proposal offline](recovery/README.md). The Python walkthrough runs in a temporary directory and verifies that repeating a completed resume writes nothing and calls no model.
+
 ## Rescue a broken patch
 
 Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load one of eight examples that fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original. Seven examples match the expected file locally for $0. If the output differs, the demo shows the first differing line.
