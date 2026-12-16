@@ -102,10 +102,11 @@ To test the pinned browser engine, ZIP export and notebook, install these depend
 ```bash
 npm ci --prefix patch-rescue
 npm ci --prefix static-site
-python -m pip install patchling==0.9.8
+python -m pip install patchling==0.9.9
 npm test --prefix patch-rescue
 npm test --prefix static-site
 python notebooks/check_catalog.py
+python recovery/walkthrough.py
 ```
 
 For the optional browser tests, set `CHROME_BIN` to a Chromium executable.

@@ -120,6 +120,6 @@ def demonstrate(root, cli):
 if __name__ == "__main__":
     executable = os.environ.get("PATCHLING_APPLY") or shutil.which("patchling-apply")
     if not executable:
-        raise SystemExit("Install the patchling-py checkout or set PATCHLING_APPLY.")
+        raise SystemExit("Install Patchling 0.9.9 or newer, or set PATCHLING_APPLY.")
     with tempfile.TemporaryDirectory() as temp:
         demonstrate(Path(temp).resolve(), Path(executable).resolve(strict=True))

@@ -1,15 +1,13 @@
 # Resume a partial proposal offline
 
 Try a saved three-file diff in a temporary project. No API key or game
-files are needed. Use the [Python source checkout](https://github.com/255BITS/patchling-py)
-with `--recovery-dir` support. The version pinned for the catalog notebook
-predates this feature.
-
-From the examples repository with a sibling `patchling-py` checkout, run
+files are needed. Use Python 3.10 or newer and
+[Patchling 0.9.9](https://pypi.org/project/patchling/0.9.9/).
+From the examples repository, run
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -e ../patchling-py
+.venv/bin/python -m pip install patchling==0.9.9
 PATCHLING_APPLY="$PWD/.venv/bin/patchling-apply" .venv/bin/python recovery/walkthrough.py
 ```
 
@@ -37,5 +35,5 @@ uniquely present between `footer` and `end` without writing anything.
 CRLF. A caller-selected Python validator checks every byte. The last
 resume reuses that result and checks that no file was rewritten.
 
-Use [the recovery guide](https://github.com/255BITS/patchling-py/blob/main/docs/recovery.md)
+Use [the recovery guide](https://gptdiff.255labs.xyz/recovery/)
 for receipt fields, private storage and the optional paid repair path.
