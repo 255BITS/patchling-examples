@@ -4,7 +4,7 @@
 
 [Try the single-file editor](https://255bits.github.io/patchling-examples/) and choose **Apply sample · no key**. The page runs a saved unified diff through Patchling, adds a reset button and win message to a puzzle, then shows the updated HTML. Press **Play this file** and try +3 four times, then +5. Select **v0** to restore the original.
 
-The browser editors load [Patchling](https://github.com/255BITS/patchling) 0.3.5 from esm.sh. Recorded samples run locally once the modules load. Custom goals send the goal and files to NanoGPT. Generation, relevance checks, repairs, chat and images can each incur charges.
+The browser editors load [Patchling](https://github.com/255BITS/patchling) 0.3.6 from esm.sh. Recorded samples run locally once the modules load. Custom goals send the goal and files to NanoGPT. Generation, relevance checks, repairs, chat and images can each incur charges.
 
 While a request runs, **Stop** cancels the pending work. Requests already sent may still be billed. If you use the keyboard to start a run, focus moves to **Stop**, then to the result unless you've moved on to another field.
 
@@ -37,7 +37,7 @@ To keep safe edits after a conflict, [resume a three-file proposal offline](reco
 
 Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load one of eight examples that fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original. Seven examples match the expected file locally for $0. If the output differs, the demo shows the first differing line.
 
-Try **Pointer name drift in C**. The patch changes the declaration to `input_ptr` but leaves the loop using `input`. Patchling 0.3.5 preserves that exact edit. The result matches the expected text and still needs a fix before it will compile. Always run project checks. The four G04 examples use Qwen2.5-Coder 7B patches from the [llm-patch archive](https://github.com/trickl/llm-patch/tree/8099f70cf5e5c6bd7e552431022915ecdbe8100b) under its [MIT license](patch-rescue/llm-patch-LICENSE.txt).
+Try **Pointer name drift in C**. The patch changes the declaration to `input_ptr` but leaves the loop using `input`. Patchling 0.3.6 preserves that exact edit. The result matches the expected text and still needs a fix before it will compile. Always run project checks. The four G04 examples use Qwen2.5-Coder 7B patches from the [llm-patch archive](https://github.com/trickl/llm-patch/tree/8099f70cf5e5c6bd7e552431022915ecdbe8100b) under its [MIT license](patch-rescue/llm-patch-LICENSE.txt).
 
 For a case that needs a model, choose **Stale CSS border**. **Run with NanoGPT** sends the file and patch for at most one model call. The page clears the key after the attempt and displays reported usage and cost when available. Stop leaves the inputs ready to retry. To check the fixtures and fallback locally, use `cd patch-rescue && npm ci && npm test`.
 
@@ -113,7 +113,7 @@ For the optional browser tests, set `CHROME_BIN` to a Chromium executable.
 The tests use local fixtures for model lists, generation and failures.
 
 ```bash
-npm install --no-save --package-lock=false playwright-core patchling@0.3.5
+npm install --no-save --package-lock=false playwright-core patchling@0.3.6
 node --test test/browser/*.mjs
 ```
 

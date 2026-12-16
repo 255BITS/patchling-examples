@@ -1,5 +1,5 @@
 // From the repository root:
-// npm install --no-save --package-lock=false playwright-core patchling@0.3.5
+// npm install --no-save --package-lock=false playwright-core patchling@0.3.6
 // CHROME_BIN=/path/to/chrome node --test test/browser/resume.mjs
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -28,7 +28,7 @@ async function openDemo(t, complete) {
   // Only the local files, the installed engine, and the fixture response are available.
   await page.route(/^https?:/, async route => {
     const url = new URL(route.request().url());
-    if (url.href === "https://esm.sh/patchling@0.3.5") {
+    if (url.href === "https://esm.sh/patchling@0.3.6") {
       return route.fulfill({ contentType: "text/javascript", body: 'export * from "/fixture/index.js";' });
     }
     const module = /^\/fixture\/([a-z0-9-]+\.js|parity\/prompts\.json)$/.exec(url.pathname);

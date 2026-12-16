@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFileSync(join(root, path), 'utf8');
-const browserVersion = '0.3.5';
+const browserVersion = '0.3.6';
 
 test('browser demos use the pinned esm.sh release of Patchling', () => {
   const files = globSync('**/*.{html,js,mjs}', {
