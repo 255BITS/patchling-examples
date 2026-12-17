@@ -32,6 +32,7 @@ Find the libraries in [Python](https://github.com/255BITS/patchling-py), [JavaSc
 For a terminal walkthrough, [try the Patchling CLI with direct OpenAI](direct-openai/README.md). The default run applies a recorded patch offline. The optional live run selects separate models and reasoning levels for generation and repair.
 
 To keep safe edits after a conflict, [resume a three-file proposal offline](recovery/README.md). The Python walkthrough runs in a temporary directory and verifies that repeating a completed resume writes nothing and calls no model.
+The [one-file correction example](recovery/README.md#review-one-unfinished-file) uses the development CLI to locate a skipped statement and check a separately reviewed answer.
 
 ## Rescue a broken patch
 
