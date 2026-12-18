@@ -12,7 +12,7 @@ While a request runs, **Stop** cancels the pending work. Requests already sent m
 
 | Try | What you can do without a key |
 | --- | --- |
-| [The Bells of Saltmere](https://255bits.github.io/patchling-saltmere/) | Play an Odin strategy RPG, [apply a real combat patch](https://255bits.github.io/patchling-saltmere/#patch) and [trace the build loop](saltmere/README.md). |
+| [The Bells of Saltmere](https://255bits.github.io/patchling-saltmere/) | Play a strategy RPG, [apply a combat patch](https://255bits.github.io/patchling-saltmere/#patch) and [try two scripts that improve a game from its playtests](saltmere/README.md). |
 | [Single-file editor](https://255bits.github.io/patchling-examples/) | Apply a saved diff, play the puzzle and revisit earlier versions. |
 | [Patch rescue](https://255bits.github.io/patchling-examples/patch-rescue.html) | Compare direct application and smartapply on eight patches Git rejects. |
 | [Static site editor](https://255bits.github.io/patchling-examples/static-site.html) | Add a pricing page, review changes to five files and download a ZIP. |
