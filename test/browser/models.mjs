@@ -196,6 +196,15 @@ test("Picture Me keeps a canceled look draft without repeating a paid request", 
 
 test("gallery links cover every editor and each one links back to the gallery", async t => {
   const page = await openDemo(t, "gallery", () => {});
+  const feature = page.locator("#saltmere");
+  const root = "https://255bits.github.io/patchling-saltmere/";
+  assert.deepEqual(await feature.locator("a").evaluateAll(links => links.map(a => a.href)), [
+    root, root + "play/", root + "#patch", "https://github.com/255BITS/patchling-saltmere",
+  ]);
+  const cover = feature.locator("img");
+  await cover.scrollIntoViewIfNeeded();
+  await cover.evaluate(img => img.decode());
+  assert.ok(await cover.evaluate(img => img.naturalWidth > 0));
   const projects = page.locator(".project-link");
   const names = await projects.evaluateAll(cards => cards.map(card => card.getAttribute("href")));
   assert.deepEqual([...names].sort(), [
