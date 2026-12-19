@@ -199,7 +199,8 @@ test("gallery links cover every editor and each one links back to the gallery", 
   const feature = page.locator("#saltmere");
   const root = "https://255bits.github.io/patchling-saltmere/";
   assert.deepEqual(await feature.locator("a").evaluateAll(links => links.map(a => a.href)), [
-    root, root + "play/", root + "#patch", "https://github.com/255BITS/patchling-saltmere",
+    root, root + "play/", root + "#patch", "https://gptdiff.255labs.xyz/examples/saltmere/",
+    "https://github.com/255BITS/patchling-saltmere",
   ]);
   const cover = feature.locator("img");
   await cover.scrollIntoViewIfNeeded();
