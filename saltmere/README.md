@@ -33,9 +33,13 @@ The two final games both pass. One wins at Gull Abbey with 14 points. The other 
 
 ## Apply a real edit
 
-1. Open the [recorded motion pass](https://255bits.github.io/patchling-saltmere/#patch) and pause on Odo's fireball.
-2. Choose **Apply patch**. Patchling for JavaScript matches the saved diff against two original Odin files in memory. The example checks both SHA-256 digests.
-3. Switch between **Before** and **After** at the same moment. The footage is recorded from two builds with only the projectile renderer changed. The patch also lets a promoted commander's cape follow their heading.
+[![Before, the fireball appears beside Odo’s face. After, it leaves the tip of his staff.](https://255bits.github.io/patchling-saltmere/images/fireball-release.jpg)](https://255bits.github.io/patchling-saltmere/#patch)
+
+1. Open the [recorded motion pass](https://255bits.github.io/patchling-saltmere/#patch). Both builds open on the same frame. Look at the tip of Odo’s staff.
+2. Pick **Flight** to see the new sparks, then **Impact** to see how far they fall. **Play both** follows the two shots together at quarter speed.
+3. Choose **Apply patch**. Patchling for JavaScript matches the saved diff against two original Odin files in memory. The example checks both SHA-256 digests.
+
+Only the projectile renderer differs between the recorded builds. The full patch also lets a promoted commander’s cape follow their heading.
 
 To run the Python CLI version with [uv](https://docs.astral.sh/uv/), clone the source and replay the same diff. No key is needed.
 
