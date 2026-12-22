@@ -1,0 +1,13 @@
+--- a/settings.toml
++++ b/settings.toml
+@@ -40,9 +40,9 @@
+ title = "Catalog"
+-page_size = 10
++page_size = 20
+ theme = "light"
+--- a/docs/usage.md
++++ b/docs/usage.md
+@@ -3,2 +3,2 @@
+-The catalog lists 5 books per page.
++The catalog lists 20 books per page.
+ Press N for the next page.

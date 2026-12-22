@@ -34,6 +34,8 @@ For a terminal walkthrough, [try the Patchling CLI with direct OpenAI](direct-op
 
 To keep safe edits after a conflict, [resume a three-file proposal offline](recovery/README.md). The Python walkthrough runs in a temporary directory and verifies that repeating a completed resume writes nothing and calls no model.
 
+To see that the three libraries agree, [apply one patch in JavaScript, Python and Rust](portable/README.md). Each program prints the same files and the same refusal code for a stale patch. The codes are not in a release yet, so that part needs checkouts.
+
 ## Rescue a broken patch
 
 Open the [patch rescue demo](https://255bits.github.io/patchling-examples/patch-rescue.html) to paste a single file and a proposed patch, or load one of eight examples that fail `git apply --check`. The page runs `applyDiff` and `smartapply` on the same original. Seven examples match the expected file locally for $0. If the output differs, the demo shows the first differing line.
