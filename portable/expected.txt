@@ -1,0 +1,11 @@
+== docs/usage.md
+# Usage
+
+The catalog lists 20 books per page.
+Press N for the next page.
+== settings.toml
+title = "Catalog"
+page_size = 20
+theme = "light"
+== stale.patch
+refused: no_match docs/usage.md
