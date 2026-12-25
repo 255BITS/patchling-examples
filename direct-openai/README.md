@@ -6,11 +6,11 @@ contents and filenames after the edit, then removes the directory.
 
 ## Run the recording
 
-Use this source revision for the new options. Run from the examples repository root
+Patchling 0.9.9 has the options used here. Run from the examples repository root
 with a virtual environment active.
 
 ```sh
-python -m pip install "patchling @ https://github.com/255BITS/patchling-py/archive/4a0e3f89fa6d6236954ccb8a2f14b7c816514c3d.tar.gz"
+python -m pip install patchling==0.9.9
 python direct-openai/walkthrough.py
 ```
 
