@@ -248,7 +248,7 @@ npx serve .      # then open http://localhost:3000/overlay.html
 Change `"shape": "torusKnot"` to `"shape": "box"` in `scene.json`. Drag to orbit the
 object and scroll to zoom. With **live edits** off, the preview stays on the previous
 shape until you choose **Update preview**. Downloads wait for the current scene to load.
-The preview needs WebGL and access to [Three.js](https://threejs.org) on jsDelivr.
+The preview needs WebGL 2 and access to [Three.js](https://threejs.org) on jsDelivr.
 
 A goal such as “turn it into a glowing crystal” can edit geometry, material, texture,
 lighting, animation and scene settings together. The preview assembles them like the overlay.

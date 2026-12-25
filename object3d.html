@@ -710,8 +710,8 @@ const EMBEDDED_SEED = {
 <!-- include-texture: texture.svg -->
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
 } }
 <\/script>
 </head>
@@ -765,9 +765,9 @@ const EMBEDDED_SEED = {
 
       const update = G.effects ? G.effects(THREE, scene, mesh, cfg) : null;
 
-      const clock = new THREE.Clock();
+      const timer = new THREE.Timer();
       function tick() {
-        const t = clock.getElapsedTime();
+        const t = timer.update().getElapsed();
         if (typeof update === "function") update(t, mesh);
         controls.update();
         renderer.render(scene, camera);
