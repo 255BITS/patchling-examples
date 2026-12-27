@@ -466,6 +466,16 @@ for (const page of ['comic', 'marvis', 'overlay', 'object3d']) {
   });
 }
 
+test('object3d: the file URL fallback matches every served starter file', () => {
+  const html = read('object3d');
+  const source = html.slice(html.indexOf('const EMBEDDED_SEED ='), html.indexOf('const SEED_ORDER'));
+  const embedded = runInNewContext(source + '\nEMBEDDED_SEED');
+  const starter = path => readFileSync(new URL('../object3d/' + path, import.meta.url), 'utf8');
+  const { files } = JSON.parse(starter('manifest.json'));
+  assert.deepEqual(Object.keys(embedded), files);
+  for (const path of files) assert.equal(embedded[path], starter(path), path);
+});
+
 for (const page of ['comic', 'overlay', 'object3d']) {
   test(`${page}: disabling live edits cancels a queued preview`, () => {
     const html = read(page), dom = ui(), timers = new Map();

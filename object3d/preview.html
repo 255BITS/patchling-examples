@@ -12,8 +12,8 @@
 <!-- include-texture: texture.svg -->
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
 } }
 </script>
 </head>
@@ -36,7 +36,12 @@
       const G = window.GPTDIFF3D || {};
       const host = document.getElementById("app");
 
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      } catch (cause) {
+        throw new Error("The preview needs WebGL 2. Check your browser’s graphics acceleration settings or try another browser.", { cause });
+      }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(host.clientWidth, host.clientHeight);
       host.appendChild(renderer.domElement);
@@ -50,6 +55,15 @@
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
+
+      function resetView() {
+        // Flush the last drag before reset so damping cannot move the camera again.
+        const damping = controls.enableDamping;
+        controls.enableDamping = false;
+        controls.update();
+        controls.enableDamping = damping;
+        controls.reset();
+      }
 
       // Texture built from texture.svg (data URL injected by the bundler).
       let texture = null;
@@ -67,9 +81,9 @@
 
       const update = G.effects ? G.effects(THREE, scene, mesh, cfg) : null;
 
-      const clock = new THREE.Clock();
+      const timer = new THREE.Timer();
       function tick() {
-        const t = clock.getElapsedTime();
+        const t = timer.update().getElapsed();
         if (typeof update === "function") update(t, mesh);
         controls.update();
         renderer.render(scene, camera);
@@ -104,11 +118,11 @@
       window.addEventListener("message", (e) => {
         const d = e.data || {};
         if (d.type === "gptdiff3d:export") exportModel(d.format);
-        else if (d.type === "gptdiff3d:reset") controls.reset();
+        else if (d.type === "gptdiff3d:reset") resetView();
       });
       parent.postMessage({ type: "gptdiff3d:ready" }, "*");
     } catch (error) {
-      parent.postMessage({ type: "gptdiff3d:error", message: error.message || "Check the texture, scene and WebGL support." }, "*");
+      parent.postMessage({ type: "gptdiff3d:error", message: error.message || "Check the texture, scene and WebGL 2 support." }, "*");
     }
   </script>
 </body>
