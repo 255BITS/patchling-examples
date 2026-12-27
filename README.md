@@ -112,11 +112,11 @@ python notebooks/check_catalog.py
 python recovery/walkthrough.py
 ```
 
-For the optional browser tests, set `CHROME_BIN` to a Chromium executable.
-The tests use local fixtures for model lists, generation and failures.
+For the optional browser tests, set `CHROME_BIN` to a Chromium executable with WebGL 2.
+The tests load Three.js locally and use fixtures for model lists, generation and failures.
 
 ```bash
-npm install --no-save --package-lock=false playwright-core patchling@0.3.6
+npm install --prefix . --no-save --package-lock=false playwright-core patchling@0.3.6 three@0.187.0
 node --test test/browser/*.mjs
 ```
 
