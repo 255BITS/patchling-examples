@@ -95,6 +95,10 @@ async function load() {
   $('host-title').textContent = info.title;
   $('host-direction').textContent = `“${info.direction}”`;
   $('host-network').textContent = network;
+  $('host-command').hidden = !info.command;
+  // The sentence stands out from the program that reads it.
+  const [, program, sentence] = /^(python \S+ )?(.*)$/s.exec(info.command || '');
+  $('host-command').firstChild.append(program || '', Object.assign(document.createElement('span'), { textContent: sentence }));
   for (const [name, value] of Object.entries(info.facts)) {
     $('host-facts').append(
       Object.assign(document.createElement('dt'), { textContent: name }),

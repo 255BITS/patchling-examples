@@ -105,7 +105,7 @@ the prompt asks for varied layouts instead.
 
 ## In the browser
 
-`gan.js` runs `model.onnx` with ONNX Runtime Web on the visitor's CPU. Before the
+A large line at the top shows the command that made the page. `gan.js` runs `model.onnx` with ONNX Runtime Web on the visitor's CPU. Before the
 demo starts, it checks that the browser reproduces a sample PyTorch computed.
 `demo.js` gets a small API: pick one of the learned particles by its measures, blend
 two particles, generate a sample and read it smoothly between frames and across

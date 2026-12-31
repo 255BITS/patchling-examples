@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import tempfile
 from types import SimpleNamespace
@@ -74,6 +75,17 @@ class CommandTests(unittest.TestCase):
         with patch.object(cli, "try_page", return_value=("Nothing moves.", {})) as page, self.assertRaises(cli.Stop):
             cli.make_demo(SimpleNamespace(folder=self.folder, offline=True), None)
         self.assertEqual(page.call_count, 1)
+
+    def test_page_shows_the_command_that_made_it(self):
+        def shown(*argv):
+            options = cli.parse([*argv, "--out", str(self.folder / "run")])
+            return cli.command_line(options.direction, options)
+        self.assertEqual(shown("Slow rain."), 'python train-particlegan.py "Slow rain."')
+        self.assertEqual(shown("Slow rain.", "--steps", "5000", "--no-open"),
+                         'python train-particlegan.py "Slow rain." --steps 5000')
+        self.assertEqual(shown("Rain", "--offline"), 'python train-particlegan.py "Rain" --offline')
+        for tricky in ('Say "hi"', "Costs $5", "a `b` c", "back\\slash", "It's $5!"):
+            self.assertEqual(shlex.split(shown(tricky)), ["python", "train-particlegan.py", tricky])
 
     def test_blocked_clicks_say_what_to_fix(self):
         covered = 'waiting\n  - <div class="hint">Drag</div> intercepts pointer events\n  - retrying'

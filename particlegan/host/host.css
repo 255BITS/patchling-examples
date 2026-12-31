@@ -15,4 +15,8 @@ body { display: flex; flex-direction: column; background: #0d1716; color: #f2f1e
 #host-made dt { color: #a9bdb7; }
 #host-made dd { margin: 0; }
 #host-made a { color: #8ce3c9; }
+/* The command that made the page, large enough to read from across a room. */
+#host-command { margin: 0; padding: .7rem 1rem .8rem; background: #0a1211; border-bottom: 1px solid #ffffff1f; }
+#host-command code { color: #8ce3c9; font: 600 clamp(1.15rem, 1.9vw, 2.4rem)/1.35 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+#host-command code span { color: #fff; }
 #demo { flex: 1; min-height: 0; position: relative; overflow: auto; }

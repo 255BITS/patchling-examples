@@ -20,6 +20,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 MODEL = "google/gemini-4-helium"
 STAGES = ("data", "networks", "train", "demo")
 MARGIN = 0.9  # New networks must cut the trial score by 10%. Repeated trials of one pair differ by up to 9%.
+STEPS = 2000
 GOOD_SCORE = 0.45  # Above this, the networks get one more round with the full run's evidence.
 
 DATA_GOAL = """\
@@ -141,7 +143,8 @@ possible in the demo, including taking a result away as a file if that would hel
 
 demo.js must export: export default async function demo({{ gan, root }})
   root is an empty <main id="demo"> that fills the page below a thin header. The header already shows
-  the title, model facts and source, so do not repeat them.
+  the title, model facts and source, and a large line below it shows the command that made the page.
+  Do not repeat them.
 
 gan is the trained generator:
   gan.channels, gan.height, gan.width   sample size. gan.axis is {axis}. gan.wrap is {wrap}.
@@ -405,6 +408,20 @@ def design_networks(studio, options, evidence=None):
                  fallback="score" in current)
 
 
+def command_line(direction, options):
+    """The command that repeats this run, for the page to show."""
+    # Double quotes read best. Fall back to shell quoting if the sentence has characters they do not protect.
+    quoted = shlex.quote(direction) if re.search(r'["$`\\!]', direction) else f'"{direction}"'
+    line = f"python train-particlegan.py {quoted}"
+    if options.offline:
+        line += " --offline"
+    if options.steps != STEPS:
+        line += f" --steps {options.steps}"
+    if options.model != MODEL and not options.offline:
+        line += f" --model {shlex.quote(options.model)}"
+    return line
+
+
 def train(studio, options):
     say(f"  {options.steps} steps")
     result = trainer(studio.folder, "train", "--steps", options.steps, "--export", *options.device)
@@ -425,6 +442,9 @@ def train(studio, options):
                 (studio.folder / name).write_bytes(content)
         else:
             result = second
+    page = json.loads((studio.folder / "gan.json").read_text())
+    page["command"] = command_line(studio.direction, options)
+    (studio.folder / "gan.json").write_text(json.dumps(page))
     say(f"  score {result['score']:.3f}, where 0 is perfect and real data scores {result['floor']:.3f}")
 
 
@@ -630,7 +650,7 @@ def parse(argv=None):
     parser.add_argument("--out", type=Path, help="Folder for this run. The default comes from the direction.")
     parser.add_argument("--from", dest="start", choices=STAGES,
                         help="Redo an earlier run in --out from this step on. Its files from that step are replaced.")
-    parser.add_argument("--steps", type=int, default=2000, help="Training steps (default 2000).")
+    parser.add_argument("--steps", type=int, default=STEPS, help=f"Training steps (default {STEPS}).")
     parser.add_argument("--trial-steps", type=int, default=300, help="Steps for each trial of new networks (default 300).")
     parser.add_argument("--device", help='Such as "cuda:0" or "cpu". The default is a GPU if there is one.')
     parser.add_argument("--model", default=MODEL, help=f"Model for every patch (default {MODEL}).")
