@@ -1,0 +1,5 @@
+{
+  "z_dim": 32,
+  "num_particles": 1024,
+  "batch_size": 128
+}

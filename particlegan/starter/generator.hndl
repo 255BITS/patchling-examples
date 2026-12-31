@@ -1,0 +1,21 @@
+# One particle [B, Z] becomes one sample [B, C, H, W].
+# Three doubling stages: HNDL works out the projection width and the output
+# channels from SHAPE in data.py. Bilinear upsampling avoids checkerboard grain.
+linear(bias=False, name="project")
+reshape(256, 4, 4)
+batch_norm()
+relu()
+
+upsample(2, mode="bilinear")
+conv(128, kernel_size=3, padding=1, bias=False)
+batch_norm()
+relu()
+
+upsample(2, mode="bilinear")
+conv(64, kernel_size=3, padding=1, bias=False)
+batch_norm()
+relu()
+
+upsample(2, mode="bilinear")
+conv(kernel_size=3, padding=1, name="to_sample")
+tanh()

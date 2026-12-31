@@ -1,0 +1,5 @@
+patchling==0.9.9
+particlegan==0.19.1
+hndl[onnx]==0.19.2
+playwright>=1.50
+pillow>=10
