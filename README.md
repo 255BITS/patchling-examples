@@ -32,6 +32,8 @@ Find the libraries in [Python](https://github.com/255BITS/patchling-py), [JavaSc
 
 For a terminal walkthrough, [try the Patchling CLI with direct OpenAI](direct-openai/README.md). The default run applies a recorded patch offline. The optional live run selects separate models and reasoning levels for generation and repair.
 
+To turn a sentence into a trained network, [train a ParticleGAN with four Patchling-driven steps](particlegan/README.md). Patchling writes the training data, the HNDL networks and the browser demo, and each one has to pass a real check. `--offline` runs the whole path without a key.
+
 To keep safe edits after a conflict, [resume a three-file proposal offline](recovery/README.md). The Python walkthrough runs in a temporary directory and verifies that repeating a completed resume writes nothing and calls no model.
 
 To see that the three libraries agree, [apply one patch in JavaScript, Python and Rust](portable/README.md). Each program prints the same files and the same refusal code for a stale patch. The codes are not in a release yet, so that part needs checkouts.
