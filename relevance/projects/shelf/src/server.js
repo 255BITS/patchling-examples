@@ -3,6 +3,7 @@ import { PORT } from "./config.js";
 import { load } from "./db.js";
 
 load();
-app.listen(PORT, () => {
+app.listen(PORT, (error) => {
+  if (error) throw error;
   console.log(`shelf listening on ${PORT}`);
 });

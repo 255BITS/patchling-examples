@@ -95,7 +95,7 @@ display “Cost unavailable” when there is no reported charge or usable rate.
 
 ## Run the checks
 
-With Node 24.24.0, Python 3.11+ and Git installed, the core checks need no API key or package downloads.
+With Node 26.15.1, Python 3.11+ and Git installed, the core checks need no API key or package downloads.
 
 ```bash
 node --test relevance/*.test.js test/*.test.mjs
@@ -118,11 +118,11 @@ python notebooks/check_catalog.py
 python recovery/walkthrough.py
 ```
 
-For the optional browser tests, set `CHROME_BIN` to a Chromium executable.
-The tests use local fixtures for model lists, generation and failures.
+For the optional browser tests, set `CHROME_BIN` to a Chromium executable with WebGL 2.
+The tests load Three.js locally and use fixtures for model lists, generation and failures.
 
 ```bash
-npm install --no-save --package-lock=false playwright-core patchling@0.3.6
+npm install --prefix . --no-save --package-lock=false playwright-core patchling@0.3.6 three@0.187.0
 node --test test/browser/*.mjs
 ```
 
@@ -254,7 +254,7 @@ npx serve .      # then open http://localhost:3000/overlay.html
 Change `"shape": "torusKnot"` to `"shape": "box"` in `scene.json`. Drag to orbit the
 object and scroll to zoom. With **live edits** off, the preview stays on the previous
 shape until you choose **Update preview**. Downloads wait for the current scene to load.
-The preview needs WebGL and access to [Three.js](https://threejs.org) on jsDelivr.
+The preview needs WebGL 2 and access to [Three.js](https://threejs.org) on jsDelivr.
 
 A goal such as “turn it into a glowing crystal” can edit geometry, material, texture,
 lighting, animation and scene settings together. The preview assembles them like the overlay.
