@@ -32,7 +32,7 @@ Find the libraries in [Python](https://github.com/255BITS/patchling-py), [JavaSc
 
 For a terminal walkthrough, [try the Patchling CLI with direct OpenAI](direct-openai/README.md). The default run applies a recorded patch offline. The optional live run selects separate models and reasoning levels for generation and repair.
 
-To turn a sentence into a trained network, [train a ParticleGAN with four Patchling-driven steps](particlegan/README.md). Patchling writes the training data, the HNDL networks and the browser demo, and each one has to pass a real check. `--offline` runs the whole path without a key. Play with the results in your browser: [moving water](https://255bits.github.io/patchling-examples/particlegan/demos/ocean/), [dungeon floors](https://255bits.github.io/patchling-examples/particlegan/demos/moss/) and [firelight](https://255bits.github.io/patchling-examples/particlegan/demos/campfire/).
+To turn a sentence into a trained network, [train a ParticleGAN with four Patchling-driven steps](particlegan/README.md). Patchling writes a simulation that makes the training data, the HNDL networks and the browser demo, and each one has to pass a real check. `--offline` runs the whole path without a key. Play with the results in your browser: [moving water](https://255bits.github.io/patchling-examples/particlegan/demos/ocean/), [dungeon floors](https://255bits.github.io/patchling-examples/particlegan/demos/moss/) and [firelight](https://255bits.github.io/patchling-examples/particlegan/demos/campfire/).
 
 To keep safe edits after a conflict, [resume a three-file proposal offline](recovery/README.md). The Python walkthrough runs in a temporary directory and verifies that repeating a completed resume writes nothing and calls no model.
 
