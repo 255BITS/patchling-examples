@@ -84,7 +84,8 @@ Keep this contract:
   the samples differ in ways a user would want to choose between, and make the extremes clearly different.
   Across eight samples a viewer should see at least five that are plainly different at first glance.
 - Keep each sample simple enough for a small network: a few large structures with some detail, not noise.
-  Thin lines and details need at least 2 pixels.
+  Thin lines and details need at least 2 pixels. Lone dots and layers that are only on or off came out as
+  smudges, so give every layer soft values in between, and let the background vary too, like the depth of a sea.
 - measure(x) returns 2 to 4 named numbers per sample, computed from the pixels alone, that a user
   would steer by. Use short everyday names. They become sliders. They must not be redundant.
 - Import only math and torch. No files, no network.
@@ -135,6 +136,8 @@ What is known about training this GAN (ParticleGAN, recipe unified_v21, normaliz
   the generator's last layer or the critic's first layer. Use bias=False before it.
 - End the generator with tanh() and the critic with a plain linear.
 - Keep at least one hidden convolution at full size before the output. Without it, samples were grainy.
+- wrap() and grow() are not operators. They are macros that some generators define at the top, for data whose
+  rows and columns both wrap. Without that definition, use padding=1. HNDL has no padding_mode.
 - If rows and columns wrap, keep the generator's wrap() padding before every convolution. It cut the
   seam error about 8 times on ocean tiles. Do not use it in the critic, where it made training worse.
 - On tiles that wrap, use grow() from the current generator if it is there, and never
@@ -275,7 +278,7 @@ class Studio:
         from patchling.core import save_files
 
         before = self.read(*names)
-        turn = 0
+        turn, told = 0, set()
 
         def verify(files):
             nonlocal turn
@@ -288,6 +291,7 @@ class Studio:
             say(f"  {stage} round {turn}: " + ("accepted" if problem is None else "sent back: " + shorten(problem)))
             if problem is None:
                 return True
+            told.add(problem)
             if turn < rounds:
                 self.ask(stage)
             return problem
@@ -308,6 +312,8 @@ class Studio:
             (self.patches / f"{number:02d}-{stage}.diff").write_text(text)
             if entry.error:
                 (self.patches / f"{number:02d}-{stage}.txt").write_text(entry.error.rstrip("\n") + "\n")
+                if not any(problem in entry.error for problem in told):  # It failed before the check could run.
+                    say(f"  {stage}: patch {number} did not apply: {shorten(entry.error)}")
         if not result.verified:
             save_files(before, self.folder)
             if not fallback:

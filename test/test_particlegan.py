@@ -286,6 +286,7 @@ class DataTests(unittest.TestCase):
             "must stay in": ("return torch.tanh(2 * state", "return 5 * torch.tanh(2 * state"),
             "same generator seed": ("torch.rand(n, 1, 1, generator=generator, device=device)", "torch.rand(n, 1, 1)"),
             "frame axis wraps": ("2 * math.pi * i / PERIOD", "2 * math.pi * i / PERIOD / 2.5"),
+            "first and last frame are the same": ('(2 * state["clip"])', '(2 * state["clip"][:, [0, 1, 2, 3, 4, 5, 6, 0]])'),
             "must return float32": ('return torch.tanh(2 * state["clip"])', 'return torch.tanh(2 * state["clip"]).double()'),
             "simulation of at least 20 STEPS": ("STEPS = 7 * PERIOD", "STEPS = 8"),
             "the simulation does nothing": ('return torch.tanh(2 * state["clip"])',
@@ -326,6 +327,20 @@ class DataTests(unittest.TestCase):
             (self.folder / "data.py").write_text(re.sub(r"height = places\[.*", ignored, land))
             with self.assertRaisesRegex(self.trainer.Rejected, "hardly change when every record is blank"):
                 self.trainer.check_origin(self.trainer.Data(self.folder), train, cpu)
+
+    def test_an_invisible_seam_does_not_spoil_the_score(self):
+        torch, cpu = self.trainer.torch, self.trainer.torch.device("cpu")
+        (self.folder / "data.py").write_text(self.starter)
+        data = self.trainer.Data(self.folder)
+        turn = torch.arange(32).view(1, 1, 1, -1) / 31 * 6.283185  # Both ends included, so real seams are zero.
+        size = torch.rand(256, 1, 1, 1, generator=self.trainer.stream("cpu", 1)) * 0.5 + 0.4
+        x = (size * torch.sin(turn)).expand(-1, 8, 32, 32).clone()
+        score = self.trainer.Score(data, SimpleNamespace(train=x, held=x), cpu, 128)
+        slight, torn = x[:128].clone(), x[:128].clone()
+        slight[:, :, :, 0] += 0.02
+        torn[:, :, :, 0] += 0.8
+        self.assertLess(score.compare(slight)[1]["seams"], 0.5)
+        self.assertGreater(score.compare(torn)[1]["seams"], 2)
 
     def test_training_set_is_made_once_and_keeps_some_out(self):
         torch, cpu = self.trainer.torch, self.trainer.torch.device("cpu")

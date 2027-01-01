@@ -269,8 +269,13 @@ def check_data(folder, device, samples):
             others = [d for d in range(4) if d != axis]
             near = x.diff(dim=axis).abs().mean(others).max()
             seam = (x.select(axis, 0) - x.select(axis, -1)).abs().mean()
+            name = ("frame", "row", "column")[axis - 1]
+            size = x.shape[axis]
+            beside = min((x.select(axis, a) - x.select(axis, b)).abs().mean() for a, b in ((0, 1), (size - 2, size - 1)))
+            if seam < 0.1 * beside:
+                raise Rejected(f"The first and last {name} are the same, so one of them is a copy. A whole turn over n "
+                               f"{name}s needs arange(n) / n, not linspace(0, 1, n).")
             if seam > 1.4 * near + 0.01:
-                name = ("frame", "row", "column")[axis - 1]
                 raise Rejected(f"WRAP says the {name} axis wraps, but the last {name} to the first jumps "
                                f"{seam / near:.1f} times as far as any neighbors do. Use whole periods, and do not "
                                "include both endpoints (use arange(n) / n, not linspace(0, 1, n)).")
@@ -418,7 +423,8 @@ class Score:
 
     Each feature contributes the Wasserstein-1 distance between its two distributions,
     in units of the real standard deviation. Bands that are nearly empty in the real
-    data use 5% of the average band instead. A generator that always returns the average
+    data use 5% of the average band instead. Where an edge wraps, the unit is at least the
+    usual step between neighbors, because a jump that small cannot be seen. A generator that always returns the average
     sample scores about 0.8. Real means held out of training. `floor` is what two such batches
     score, and `bank` is what the training samples score: the mark for shipping them instead.
     """
@@ -431,6 +437,8 @@ class Score:
         fx = torch.fft.rfftfreq(data.shape[2], device=device)[None]
         self.band = ((fy ** 2 + fx ** 2).sqrt() / 0.5 * 6).long().clamp(max=5).flatten()
         held = bank.held[torch.randperm(len(bank.held), generator=stream("cpu", 12))].float()
+        self.wrapped = [axis for axis in (1, 2, 3) if data.wrap[axis - 1] and (axis > 1 or data.axis == "frames")]
+        self.step = torch.tensor([float(held[:n].diff(dim=axis).abs().mean()) for axis in self.wrapped], device=device)
         self.real = self.features(held[:n].to(device))
         self.floor = self.compare(held[n:2 * n].to(device))[0]
         pick = torch.randperm(len(bank.train), generator=stream("cpu", 13))[:n]
@@ -442,10 +450,9 @@ class Score:
         groups = {name: value[:, None] for name, value in self.data.measure(x).items()}
         groups["pixels"] = x.flatten(1) @ self.rays
         groups["texture"] = bands.sqrt()
-        seams = [(x.select(axis, 0) - x.select(axis, -1)).abs().flatten(1).mean(1)
-                 for axis in (1, 2, 3) if self.data.wrap[axis - 1] and (axis > 1 or self.data.axis == "frames")]
-        if seams:
-            groups["seams"] = torch.stack(seams, 1)
+        if self.wrapped:
+            groups["seams"] = torch.stack([(x.select(axis, 0) - x.select(axis, -1)).abs().flatten(1).mean(1)
+                                           for axis in self.wrapped], 1)
         if self.data.axis == "frames" and x.shape[1] > 2:
             tempo = torch.fft.rfft(x, dim=1, norm="ortho").abs().square().mean((2, 3))
             groups["tempo"] = tempo[:, :6].sqrt()
@@ -456,6 +463,8 @@ class Score:
         for name, fake in self.features(x).items():
             real = self.real[name]
             unit = real.std(0).clamp_min(0.05 * float(real.abs().mean())) if name in ("texture", "tempo") else real.std(0)
+            if name == "seams":
+                unit = torch.maximum(unit, self.step)
             parts[name] = float(((fake - real).abs().mean(0) / unit.clamp_min(1e-6)).mean().clamp(max=9))
         return sum(parts.values()) / len(parts), parts
 

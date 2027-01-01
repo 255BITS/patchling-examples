@@ -93,17 +93,22 @@ The simulation runs once, before training, and the samples are kept in `bank/`. 
 that folder. A third of the samples are never trained on, only scored against, and with real records
 they come from places the network never saw.
 
-Three examples written by hand show the kinds of data. They need no key:
+Three examples written by hand need no key. Only the smoke trains well:
 
 ```sh
 python train-particlegan.py --offline --data examples/land.py --out runs/land
 ```
 
-| File | Sample | Made from |
-| --- | --- | --- |
-| [`land.py`](examples/land.py) | Height, rivers and forest of an island | 187 real islands, then simulated rain and tree growth |
-| [`smoke.py`](examples/smoke.py) | A plume bending in gusts, as a loop | A fluid simulation |
-| [`logins.py`](examples/logins.py) | A week of sign-ins at a company, with an intruder | Simulated staff, servers, help desk and intruder. No real company |
+| File | Sample | Made from | After 2,000 steps |
+| --- | --- | --- | --- |
+| [`land.py`](examples/land.py) | Height, rivers and forest of an island | 187 real islands, then simulated rain and tree growth | Poor. The islands turn into smooth blobs |
+| [`smoke.py`](examples/smoke.py) | A plume bending in gusts, as a loop | A fluid simulation | Good. Score 0.15, and no copies |
+| [`logins.py`](examples/logins.py) | A week of sign-ins at a company, with an intruder | Simulated staff, servers, help desk and intruder. No real company | Failed. Weekdays show, the intruder is a smudge |
+
+Ragged coasts, lone dots and layers that are only on or off are too fine for a network this small. From the sentence
+"Island terrain for art direction, with height, rivers and forest as separate layers that agree.", the model
+wrote softer layers over 66 real islands, and that trained better: believable islands, but 9% of them sit close to
+one it trained on. More places should lower that.
 
 With real records, the page names the surveys that made them under "How it was made". Keep that credit
 when you publish the page.
