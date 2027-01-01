@@ -104,7 +104,6 @@ class CommandTests(unittest.TestCase):
         self.assertFalse({"s1", "s2", "s3"} & set(seen.values()))
 
 
-@unittest.skipIf(missing("patchling"), "needs patchling")
 class LiveDemoTests(unittest.TestCase):
     def test_published_demos_are_complete_and_keep_local_paths_out(self):
         folders = sorted((EXAMPLE / "demos").iterdir())
@@ -119,6 +118,7 @@ class LiveDemoTests(unittest.TestCase):
                     self.assertNotRegex(file.read_bytes(), rb"site-packages|/home/|/tmp/", file.name)
 
 
+@unittest.skipIf(missing("patchling"), "needs patchling")
 class PatchTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
