@@ -17,26 +17,26 @@ should equal [`expected.txt`](expected.txt).
 
 | Version | Apply `change.patch` | Refuse `stale.patch` | Print the code |
 | --- | --- | --- | --- |
-| npm `patchling` 0.3.7, PyPI `patchling` 0.9.10 | yes | yes | yes |
+| npm `patchling` 0.3.7 or newer, PyPI `patchling` 0.9.10 or newer | yes | yes | yes |
 | npm `patchling` 0.3.6, PyPI `patchling` 0.9.9 | yes | yes | no |
 
 The code (`no_match`) and the path of the refused file came with 0.3.7 and 0.9.10.
 With the older packages, the last line of the output is
 `refused: no code in this version`.
 
-The Rust crate is not on crates.io, so the Rust program needs a checkout of
-[patchling](https://github.com/255BITS/patchling) at `v0.3.7` or later.
-It does not compile against the `v0.3.6` tag.
+The Rust crate is on [crates.io](https://crates.io/crates/patchling). The Rust
+program here uses a checkout of [patchling](https://github.com/255BITS/patchling)
+at `v0.3.7` or later.
 
 ## Run it with the released packages
 
 From the root of this repository, with Node and a Python virtual environment:
 
 ```bash
-npm install --no-save --package-lock=false patchling@0.3.7
+npm install --no-save --package-lock=false patchling@0.4.0
 node portable/apply.mjs
 
-python -m pip install patchling==0.9.10
+python -m pip install patchling==0.10.0
 python portable/apply.py
 ```
 
