@@ -34,7 +34,7 @@ For a terminal walkthrough, [try the Patchling CLI with direct OpenAI](direct-op
 
 To turn a sentence into a trained network, [train a ParticleGAN with four Patchling-driven steps](particlegan/README.md). Patchling writes the training data, the HNDL networks and the browser demo, and each one has to pass a real check. `--offline` runs the whole path without a key. Play with the results in your browser: [moving water](https://255bits.github.io/patchling-examples/particlegan/demos/ocean/), [dungeon floors](https://255bits.github.io/patchling-examples/particlegan/demos/moss/) and [firelight](https://255bits.github.io/patchling-examples/particlegan/demos/campfire/).
 
-To turn a sentence into a browser game, [let Chromium play what the model wrote](make-game/README.md). Each Patchling diff answers a real playtest, and the game is finished once its winning keys win again on a fresh page. `--offline` replays a recorded run without a key.
+To turn a sentence into a browser game, [let Chromium play what the model wrote](make-game/README.md). Each Patchling diff answers a real playtest, and the game is finished once its winning keys win again on a fresh page. `--offline` replays a recorded run without a key. The same folder [makes an animated 3D model](make-game/README.md#make-a-3d-model) from a sentence.
 
 To keep safe edits after a conflict, [resume a three-file proposal offline](recovery/README.md). The Python walkthrough runs in a temporary directory and verifies that repeating a completed resume writes nothing and calls no model.
 

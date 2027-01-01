@@ -1,4 +1,4 @@
-# Make a game from one sentence
+# Make a game or a 3D model from one sentence
 
 Describe a game. A model writes it, Chromium plays it, and the model fixes what went wrong
 with Patchling diffs. The game is finished when its winning keys win again on a fresh page.
@@ -47,7 +47,36 @@ The frog game took 11 minutes and about $1 with the default model, Gemini 4 Heli
 (`moonshotai/kimi-k3.1-pro`) and GPT-6.3 Astra (`openai/gpt-6.3-astra`) also finished the
 games in Nanoodle's tests. Choose one with `--model`.
 
-## What is checked
+## Make a 3D model
+
+```sh
+node make-model.mjs "A stout knight with a red plume. Clips: idle, walk, attack"
+node make-model.mjs --offline
+```
+
+![A stout toy knight with a red plume, walking](knight.jpg)
+
+The language model writes a small program that stacks simple solids and moves them. Chromium
+builds it and takes pictures from four sides and in every clip. The pictures go back for one
+round of improvement, even if every check holds.
+
+You get `model.glb` with named parts and clips, and `view.html`, where you can turn the model and
+play its clips. To change it, describe the change:
+
+```sh
+node make-model.mjs --change "Give it a gold crown" --out runs/a-stout-knight-with-a-red-plume-clips-id
+```
+
+`--offline` builds a knight that Gemini 4 Helium wrote. It shows the checks and the viewer, but it
+has no recorded patch yet. 3D models cost about $0.05 to $0.12 each in Nanoodle's tests.
+
+| Check | What has to happen |
+| --- | --- |
+| It is solid | It has a surface, stays under 100,000 triangles and stands on the ground. |
+| Its parts exist | Clips only move parts that the model has, and each name is used once. |
+| It moves | Every clip moves something you can see, and repeats without a jump. |
+
+## What is checked in a game
 
 The page gets a virtual clock and fixed random numbers, so minutes of play take seconds and
 every run gives the same result. No model judges the game.
@@ -66,7 +95,7 @@ not kept. Either way the model hears what went wrong. After four patches the run
 
 These checks show that a game works. Whether it is fun is for you to find out.
 
-## What you get
+## What you get from a game
 
 | File | |
 | --- | --- |
@@ -77,8 +106,8 @@ These checks show that a game works. Whether it is fun is for you to find out.
 
 ## Before you run it
 
-The game is code that a model wrote. Chromium's sandbox stays on while it is played, and
-requests are refused. Some Linux systems do not let Chromium start its sandbox. The script then
+Games and 3D models are code that a language model wrote. Chromium's sandbox stays on while it
+runs, and requests are refused. Some Linux systems do not let Chromium start its sandbox. The script then
 stops and says so. Run it in a container there, with `MAKE_GAME_IN_CONTAINER=1`.
 
 ## Test
@@ -87,8 +116,9 @@ stops and says so. Run it in a container there, with `MAKE_GAME_IN_CONTAINER=1`.
 npm test
 ```
 
-Set `CHROME_BIN` to a Chromium program to include the two tests that play the recorded game.
+Set `CHROME_BIN` to a Chromium program to include the tests that play the recorded game and build the knight.
 
-`play-kit.mjs` comes from the Game step of [nanoodle](https://github.com/nanoodlecom/nanoodle-js)
-under its [MIT license](play-kit-LICENSE.txt). To connect a game to music, pictures and 3D
-models, use that step in the [Nanoodle editor](https://nanoodle.com).
+`play-kit.mjs`, `model-kit.mjs` and `stage-kit.mjs` come from the Game and Build 3D steps of
+[nanoodle](https://github.com/nanoodlecom/nanoodle-js) under its [MIT license](play-kit-LICENSE.txt).
+To put 3D models and music into a game, connect those steps in the
+[Nanoodle editor](https://nanoodle.com).

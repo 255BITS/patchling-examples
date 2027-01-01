@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { openBrowser, withoutSecrets } from './browser.mjs';
-import { applyRepair, makeGame, pageOf, recordedAuthor, repairGoal } from './make-game.mjs';
-import { failures, finished, gamePage, playtest } from './playtest.mjs';
+import { game, pageOf } from './make-game.mjs';
+import { codeOf, model } from './make-model.mjs';
+import { applyPatch, make } from './patch-loop.mjs';
+import { gamePage } from './playtest.mjs';
 
 const read = name => readFileSync(new URL('./sample/' + name, import.meta.url), 'utf8');
 const offline = { model: 'none', apiKey: 'none', callLlmForApply: async () => { throw new Error('no model'); } };
+const applyRepair = (diff, text, options) => applyPatch(diff, 'index.html', text, options);
+const makeGame = job => make({ kind: game, ...job });
 const diffOf = (from, to) => `--- a/index.html\n+++ b/index.html\n@@ -1 +1 @@\n-${from}\n+${to}\n`;
 
 /** A browser that reads the outcome from the page: <canvas data-plays="ok,ok,no" data-scene="won">. */
@@ -23,10 +27,10 @@ const pretend = async (html, method, args = []) => {
 };
 const page = (plays, scene) => `<canvas data-plays="${plays}" data-scene="${scene}"></canvas>`;
 const BROKEN = page('ok,ok,no', 'play'), WORSE = page('no,no,no', 'play'), DONE = page('ok,ok,ok', 'won');
-const author = (first, ...diffs) => ({ goals: [], merge: offline, build: async () => first, async repair(goal) { this.goals.push(goal); return diffs.shift() ?? ''; } });
+const author = (first, ...diffs) => ({ goals: [], merge: offline, write: async () => first, async repair(goal) { this.goals.push(goal); return diffs.shift() ?? ''; } });
 
 test('the recorded patch fits the recorded game without a model', async () => {
-  const before = read('before.html'), { html: after, missed } = await applyRepair(read('repair.diff'), before, offline);
+  const before = read('before.html'), { text: after, missed } = await applyRepair(read('repair.diff'), before, offline);
   assert.deepEqual(missed, []);
   assert.ok(before.includes('if(p.y<px(32)-5)') && !before.includes('function guidance()'));
   assert.ok(after.includes('if(p.y<px(33)-5)') && after.includes('function guidance()'));
@@ -41,7 +45,7 @@ test('one stale part does not waste the others', async () => {
   const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`), before = lines.join('\n') + '\n';
   const hunk = (at, old, now) => `@@ -${at},3 +${at},3 @@\n line ${at - 1}\n-${old}\n+${now}\n line ${at + 1}\n`;
   const head = '--- a/index.html\n+++ b/index.html\n';
-  const { html, missed } = await applyRepair(head + hunk(5, 'line 5', 'FIVE') + hunk(20, 'something else', 'TWENTY') + hunk(30, 'line 30', 'THIRTY'), before, offline);
+  const { text: html, missed } = await applyRepair(head + hunk(5, 'line 5', 'FIVE') + hunk(20, 'something else', 'TWENTY') + hunk(30, 'line 30', 'THIRTY'), before, offline);
   assert.ok(html.includes('FIVE') && html.includes('THIRTY') && !html.includes('TWENTY'));
   assert.equal(missed.length, 1);
   assert.ok(missed[0].includes('TWENTY'));
@@ -67,8 +71,8 @@ test('the browser does not get the API key', () => {
 test('it stops when every check holds', async () => {
   const model = author(BROKEN, diffOf(BROKEN, DONE));
   const made = await makeGame({ brief: 'x', author: model, play: pretend });
-  assert.equal(made.html.trim(), DONE);
-  assert.ok(finished(made.result));
+  assert.equal(made.text.trim(), DONE);
+  assert.ok(made.result.done);
   assert.equal(model.goals.length, 1);
   assert.match(model.goals[0], /FAIL {2}play "play 2": it broke/);
 });
@@ -76,7 +80,7 @@ test('it stops when every check holds', async () => {
 test('a worse version is undone and the model hears why', async () => {
   const steps = [], model = author(BROKEN, diffOf(BROKEN, WORSE), 'no diff here', diffOf(BROKEN, DONE));
   const made = await makeGame({ brief: 'x', author: model, play: pretend, save: (round, step) => steps.push(step.kept) });
-  assert.equal(made.html.trim(), DONE);
+  assert.equal(made.text.trim(), DONE);
   assert.deepEqual(steps, [true, false, false, true]);
   assert.match(model.goals[1], /made the game worse and was undone/);
   assert.match(model.goals[2], /was not applied: The reply held no diff/);
@@ -85,43 +89,72 @@ test('a worse version is undone and the model hears why', async () => {
 test('a failed request keeps the game so far', async () => {
   const model = { ...author(BROKEN), repair: async () => { throw Object.assign(new Error('402 no balance'), { fatal: true }); } };
   const made = await makeGame({ brief: 'x', author: model, play: pretend });
-  assert.equal(made.html, BROKEN);
+  assert.equal(made.text, BROKEN);
   await assert.rejects(makeGame({ brief: 'x', start: DONE, change: 'Add ice', author: model, play: pretend }), /no balance/);
 });
 
 test('a finished game still gets its requested change', async () => {
   const wanted = page('ok,ok,ok,ok', 'won'), model = author('', diffOf(DONE, wanted));
   const made = await makeGame({ brief: 'x', start: DONE, change: 'Add ice', author: model, play: pretend });
-  assert.equal(made.html.trim(), wanted);
+  assert.equal(made.text.trim(), wanted);
   assert.match(model.goals[0], /REQUESTED CHANGE\nAdd ice/);
   await assert.rejects(makeGame({ brief: 'x', start: DONE, change: 'Add ice', author: author(''), play: pretend, rounds: 1 }), /could not be made/);
 });
 
 test('the request shows the report and the contract', () => {
-  const goal = repairGoal({ brief: 'A frog', result: { checks: { runs: true }, plays: [], errors: ['boom'] }, change: '', trouble: '' });
+  const goal = game.goal({ brief: 'A frog', result: { plays: [], report: 'error: boom' }, change: '', trouble: '' });
   assert.ok(goal.includes('A frog') && goal.includes('error: boom') && goal.includes('HOW THE PAGE MUST WORK'));
 });
 
-// Set CHROME_BIN to a Chromium program to play the recorded games for real.
-const real = { skip: !process.env.CHROME_BIN && 'CHROME_BIN is not set', timeout: 100_000 };
-test('Chromium finds the recorded fault, and the patch fixes it', real, async () => {
-  const browser = await openBrowser();
-  try {
-    const recorded = recordedAuthor(), results = [];
-    const made = await makeGame({ brief: recorded.brief, author: recorded, play: browser.play, save: (_, step) => results.push(step.result) });
-    assert.equal(results.length, 2);
-    assert.equal(failures(results[0]).length, 3);
-    assert.match(failures(results[0])[2], /play "win": Stopped at .*"x":294\.4,"y":1038/);
-    assert.ok(finished(made.result), failures(made.result).join('\n'));
-  } finally { await browser.close(); }
+test('a good model gets one look at its work, and a requested change does not', async () => {
+  const kind = { ...model, goal: () => 'look', test: async () => ({ score: 7, done: true, usable: true, failures: [], sheet: null }) };
+  const first = author('sculpture = 1\n', '--- a/sculpture.js\n+++ b/sculpture.js\n@@ -1 +1 @@\n-sculpture = 1\n+sculpture = 2\n');
+  assert.equal((await make({ kind, brief: 'x', author: first, play: pretend })).text, 'sculpture = 2\n');
+  assert.equal(first.goals.length, 1);
+  const second = author('', '--- a/sculpture.js\n+++ b/sculpture.js\n@@ -1 +1 @@\n-sculpture = 2\n+sculpture = 3\n');
+  assert.equal((await make({ kind, brief: 'x', start: 'sculpture = 2\n', change: 'crown', author: second, play: pretend })).text, 'sculpture = 3\n');
+  assert.equal(second.goals.length, 1);
 });
 
-test('a game cannot load anything', real, async () => {
-  const browser = await openBrowser();
-  try {
-    const result = await playtest(browser.play, `<canvas id="game" width="960" height="540"></canvas><img src="https://example.com/a.png">
-      <script>window.game={state:()=>({scene:"play"}),show(){},plays:[]};fetch("https://example.com/").catch(()=>{throw new Error("blocked")})</script>`);
-    assert.ok(!finished(result));
-    assert.ok(result.errors.some(line => /failed to load https:\/\/example\.com/.test(line)), result.errors.join('\n'));
-  } finally { await browser.close(); }
+test('the code of a model is found in a reply', () => {
+  assert.equal(codeOf('```js\nlet a\n```\n```js\nwindow.sculpture = {}\n```'), 'window.sculpture = {}');
+  assert.equal(codeOf('No.'), null);
+});
+
+// Set CHROME_BIN to a Chromium program to run the recorded samples for real.
+const real = { skip: !process.env.CHROME_BIN && 'CHROME_BIN is not set', timeout: 100_000, concurrency: true };
+const withBrowser = async (options, use) => {
+  const browser = await openBrowser(options);
+  try { return await use(browser.play); } finally { await browser.close(); }
+};
+
+test('Chromium', real, async t => {
+  await Promise.all([
+    t.test('the recorded game starts with a fault', () => withBrowser({}, async play => {
+      const { failures } = await game.test(play, read('before.html'));
+      assert.equal(failures.length, 3);
+      assert.match(failures[2], /play "win": Stopped at .*"x":294\.4,"y":1038/);
+    })),
+    t.test('the recorded patch fixes it', () => withBrowser({}, async play => {
+      const { text } = await applyRepair(read('repair.diff'), read('before.html'), offline);
+      const result = await game.test(play, text);
+      assert.ok(result.done, result.failures.join('\n'));
+    })),
+    t.test('a page cannot load anything', () => withBrowser({}, async play => {
+      const result = await game.test(play, `<canvas id="game" width="960" height="540"></canvas><img src="https://example.com/a.png">
+        <script>window.game={state:()=>({scene:"play"}),show(){},plays:[]}</script>`);
+      assert.ok(!result.done);
+      assert.ok(result.failures.some(line => /failed to load https:\/\/example\.com/.test(line)), result.failures.join('\n'));
+    })),
+    t.test('the knight is a GLB file with four clips, and a lost part is noticed', () => withBrowser({ three: true }, async play => {
+      const knight = read('knight/sculpture.js'), whole = await model.test(play, knight);
+      assert.ok(whole.done, whole.failures.join('\n'));
+      assert.match(whole.report, /clip idle[\s\S]*clip walk[\s\S]*clip attack, 0\.8 s, plays once[\s\S]*clip cheer/);
+      assert.equal(Buffer.from(whole.glb.split(',')[1], 'base64').toString('latin1', 0, 4), 'glTF');
+      const broken = await model.test(play, knight.replace('name: "plume"', 'name: "feather"'));
+      assert.deepEqual(broken.failures, ['FAIL  clips move parts that exist, and names are used once: clips move parts that do not exist: plume']);
+      const invalid = await model.test(play, 'window.sculpture = {');
+      assert.ok(!invalid.usable && invalid.failures.some(line => /SyntaxError/.test(line)));
+    })),
+  ]);
 });

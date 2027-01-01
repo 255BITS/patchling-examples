@@ -13,8 +13,8 @@ const CHECKS = {
   winnable: 'the recorded keys of the win play win again on a fresh page',
 };
 
-/** Nothing in a game may load or send anything. */
-const RULES = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
+/** Nothing in a page may load or send anything. */
+export const RULES = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:";
 
 /** The game with its rules in front, and with the play kit for a playtest. */
 export function gamePage(html, { kit = false } = {}) {

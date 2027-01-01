@@ -1,5 +1,5 @@
 /**
- * Opens game pages in Chromium. A game is code that a model wrote, so Chromium's own sandbox stays on,
+ * Opens pages in Chromium. A page holds code that a model wrote, so Chromium's own sandbox stays on,
  * every request is refused and each play gets a fresh browser context.
  */
 import { chromium } from 'playwright-core';
@@ -11,7 +11,8 @@ const PATIENCE = 90_000;
 /** Chromium plays a model's code, so it does not get the API key that the script uses. */
 export const withoutSecrets = env => Object.fromEntries(Object.entries(env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(name)));
 
-export async function openBrowser() {
+/** three: the pages draw in 3D. Chromium then does that on the processor, which it does not offer by itself. */
+export async function openBrowser({ three = false } = {}) {
   // Only for a container of its own: there Chromium cannot start a second sandbox.
   const contained = process.env.MAKE_GAME_IN_CONTAINER === '1';
   let browser;
@@ -20,11 +21,11 @@ export async function openBrowser() {
       executablePath: process.env.CHROME_BIN || undefined,
       chromiumSandbox: !contained,
       env: withoutSecrets(process.env),
-      args: ['--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
+      args: [...(three ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
     });
   } catch (error) {
     if (/sandbox/i.test(error.message)) {
-      throw new Error('Chromium could not start its sandbox, and a game written by a model is not run without one.\n'
+      throw new Error('Chromium could not start its sandbox, and code written by a model is not run without one.\n'
         + 'Allow unprivileged user namespaces, or run this in a container and set MAKE_GAME_IN_CONTAINER=1 there.');
     }
     throw new Error(`Chromium did not start: ${error.message.split('\n')[0]}\n`

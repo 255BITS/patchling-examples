@@ -56,6 +56,6 @@ Do not run them unless you are asked to:
 - the scripts in `relevance/` without `--dry-run` (see [relevance/README.md](relevance/README.md))
 - the notebook with `LIVE = True`
 - the live run described in [direct-openai/README.md](direct-openai/README.md)
-- `make-game/make-game.mjs` without `--offline`
+- `make-game/make-game.mjs` and `make-game/make-model.mjs` without `--offline`
 
 Never commit an API key.
