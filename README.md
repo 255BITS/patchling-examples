@@ -115,7 +115,7 @@ To test the pinned browser engine, ZIP export and notebook, install these depend
 npm ci --prefix patch-rescue
 npm ci --prefix static-site
 npm ci --prefix make-game
-python -m pip install patchling==0.9.9
+python -m pip install patchling==0.9.10
 npm test --prefix patch-rescue
 npm test --prefix static-site
 npm test --prefix make-game
