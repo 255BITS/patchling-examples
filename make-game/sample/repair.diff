@@ -1,0 +1,179 @@
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -179,6 +179,11 @@
+ const boat=point(6,33),tower=point(37,6);
+ const light={...point(37,5),kind:"tower"};
+ const start=point(22,26);
++const paths=[
++ [[22,26],[16,26],[16,25]],
++ [[16,26],[10,26],[10,33],[6,33]],
++ [[6,33],[10,33],...trail]
++].map(path=>path.map(([x,y])=>point(x,y)));
+ let player,scene="title",time=0,clock=180,quest=0,route=0,message="",message2="",msgTime=0;
+ let camera={x:0,y:0},keys=new Set(),stopped=false,last=performance.now(),touch=null;
+ let sparkles=[],deliveryTime=0,actionFlash=0;
+@@ -198,8 +203,45 @@
+  }
+ }
+ function near(p,r=48){return dist(player,p)<r}
++function guidance(){
++ const path=paths[quest];
++ let best=Infinity,index=0,foot=path[0];
++ for(let i=0;i<path.length-1;i++){
++  const a=path[i],b=path[i+1],dx=b.x-a.x,dy=b.y-a.y;
++  const f=clamp(((player.x-a.x)*dx+(player.y-a.y)*dy)/(dx*dx+dy*dy),0,1);
++  const q={x:a.x+dx*f,y:a.y+dy*f},d=dist(player,q);
++  if(d<=best){best=d;index=i;foot=q}
++ }
++ if(best>36)return {aim:foot,index,foot};
++ const end=path[index+1],remaining=dist(foot,end);
++ if(remaining<12&&index+2<path.length)return {aim:path[index+2],index:index+1,foot:end};
++ return {aim:end,index,foot};
++}
+ function objective(){
+- return quest===0?mara:quest===1?boat:route<trail.length?point(...trail[route]):tower;
++ return quest===0?mara:quest===1?boat:guidance().aim;
++}
++function drawGuidance(t){
++ const path=paths[quest],goal=path[path.length-1];
++ if(dist(player,goal)<48)return;
++ const g=guidance();
++ let budget=142,offset=18+(t*15)%32;
++ for(let i=g.index;i<path.length-1&&budget>0;i++){
++  const a=i===g.index?g.foot:path[i],b=path[i+1],length=dist(a,b);
++  if(!length)continue;
++  const dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
++  for(;offset<length&&offset<budget;offset+=32){
++   const x=round(a.x+dx*offset),y=round(a.y+dy*offset);
++   if(Math.hypot(x-player.x,y-player.y)<18)continue;
++   c.save();c.globalAlpha=.84*Math.min(1,(budget-offset)/36);
++   for(const side of [-1,1]){
++    line(x-dx*2-dy*side*3,y-dy*2+dx*side*3+1,x+dx*2,y+dy*2+1,"#946136",2);
++    line(x-dx*2-dy*side*3,y-dy*2+dx*side*3,x+dx*2,y+dy*2,"#fff2a0",2);
++   }
++   c.restore();
++  }
++  offset-=length;budget-=length;
++ }
+ }
+ function act(){
+  if(scene!=="play")return;
+@@ -207,10 +249,10 @@
+  if(quest===0&&near(mara,49)){
+   quest=1;burst(mara.x,mara.y-20);
+-  say("MARA  /  Take the brass key.","The boathouse is southwest, on the beach.",5);
++  say("MARA  /  Take the brass key.","Follow the lane west, then south to the beach.",5);
+  }else if(quest===1&&near(boat,48)){
+   quest=2;burst(boat.x,boat.y-11);
+-  say("Lamp oil collected!","Follow the gold signs through the pines.",4.7);
++  say("Lamp oil collected!","Head east, then follow the gold trail north.",4.7);
+  }else if(quest===2&&near(tower,48)){
+   deliveryTime=180-clock;scene="won";burst(player.x,player.y-22,40);
+  }else if(near(mara,49)){
+@@ -286,7 +328,9 @@
+  if(player.moving)player.walk+=travel*.32;
+  player.bob+=(+(player.moving)-player.bob)*Math.min(1,dt*14);
+  if(quest===2){
+-  while(route<trail.length&&dist(player,point(...trail[route]))<42)route++;
++  for(let i=route;i<trail.length;i++){
++   if(dist(player,point(...trail[i]))<42)route=i+1;
++  }
+  }
+  for(const s of sparkles){s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=23*dt;s.t-=dt}
+  sparkles=sparkles.filter(s=>s.t>0);
+@@ -365,6 +409,21 @@
+    if(i%4===0){rect(xx+1,yy-2,1,2,col);rect(xx+3,yy-1,1,1,col)}
+   }
+  }
++ if(wood&&!roads[ty][tx]&&!blocks.has(key(tx,ty))){
++  const f=hash(tx,ty,41),xx=x+6+floor(hash(tx,ty,42)*19),yy=y+8+floor(hash(tx,ty,43)*19);
++  if(f<.18){
++   oval(xx,yy+1,6,2,"#426e47");
++   for(const [dx,dy] of [[-3,0],[3,2]]){
++    rect(xx+dx-1,yy+dy-4,2,5,"#efdbad");
++    rect(xx+dx-3,yy+dy-5,6,3,"#ae5138");
++    rect(xx+dx-2,yy+dy-6,4,2,"#e4814e");
++    rect(xx+dx-1,yy+dy-6,1,1,"#ffe5a5");
++   }
++  }else if(f<.55){
++   for(let j=-2;j<=2;j++)line(xx,yy,xx+j*3,yy-7+abs(j)*2,"#40794c",2);
++   for(let j=-2;j<=2;j++)line(xx,yy-1,xx+j*3,yy-8+abs(j)*2,"#94b962");
++  }
++ }
+  if(!sand&&!wood&&hash(tx,ty,10)>.66&&!roads[ty][tx]){
+   for(let i=0;i<4;i++){
+    let xx=x+5+hash(tx+i,ty,12)*22,yy=y+4+hash(tx,ty+i,20)*24;
+@@ -391,8 +450,8 @@
+  if(!roads[ty]?.[tx]||["water","bridge","dock"].includes(tile(tx,ty)))return;
+  let x=tx*T+16,y=ty*T+16;
+  let wood=tile(tx,ty)==="wood",sand=tile(tx,ty)==="sand";
+- let edge=wood?"#9eaa62":sand?"#d9b36f":"#b4b769";
+- let col=wood?"#c7ad70":sand?"#edcf8b":"#d7b779";
++ let edge=wood?"#9eaa62":sand?"#c49d60":"#b4b769";
++ let col=wood?"#c7ad70":sand?"#dbb575":"#d7b779";
+  for(let r=12;r>=10;r-=2){
+   let color=r===12?edge:col;
+   oval(x,y,r,r,color);
+@@ -682,6 +741,7 @@
+  }
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)terrain(x,y,t);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){drawRoad(x,y);cliffFace(x,y)}
++ if(!all)drawGuidance(t);
+  for(let x=4;x<=6;x++){
+   let p=point(x,35);
+   if(x===4){
+@@ -720,7 +780,8 @@
+  if(d>.48){c.save();c.globalAlpha=(d-.48)*.87;rect(0,0,W,H,"#282956");c.restore()}
+ }
+ function hud(){
+- const p=objective(),dx=p.x-player.x,dy=p.y-player.y;
++ const goal=paths[quest][paths[quest].length-1];
++ const p=near(goal,48)?goal:guidance().aim,dx=p.x-player.x,dy=p.y-player.y;
+  panel(8,8,198,31,"#162f3f","#dfb169");
+  if(quest===0){
+   circle(23,23,8,"#3d5660");person(23,34,"down",0,0,time,true);
+@@ -729,7 +790,7 @@
+  text(["FIND MARA","UNLOCK THE BOATHOUSE","DELIVER THE OIL"][quest],37,18,9,"#ffda83");
+  text(["Village lane","Southwest beach","Follow the gold signs"][quest],37,30,8,"#e3ecda", "left",false);
+  circle(190,23,10,"#2d4e57");
+- if(Math.hypot(dx,dy)<36)diamond(190,23,4,"#ffe383");
++ if(near(goal,48))diamond(190,23,4,"#ffe383");
+  else arrow(190,23,dx,dy,"#ffdb74",7);
+  panel(387,8,85,31,"#162f3f",clock<30?"#f27658":"#dfb169");
+  circle(400,21,5,clock<30?"#ff8555":"#ffcd66");
+@@ -740,7 +801,8 @@
+  if(near(mara,49))interaction="SPACE  Talk to Mara";
+  else if(near(boat,48))interaction=quest===1?"SPACE  Unlock & take oil":"SPACE  Check door";
+  else if(near(tower,48))interaction=quest===2?"SPACE  Light the lamp":"SPACE  Check lamp";
+- if(msgTime>0){
++ const ready=quest===0?near(mara,49):quest===1?near(boat,48):near(tower,48);
++ if(msgTime>0&&!ready){
+   const wide=Math.min(448,Math.max(244,Math.max(message.length,message2.length)*5.6+28));
+   panel((W-wide)/2,226,wide,35,"#172f40","#d9ac6b");
+   text(message,240,237,9,"#ffe29a","center");
+@@ -949,7 +1011,7 @@
+  }
+  if(s.quest===1){
+   if(Math.hypot(p.x-s.boathouse.x,p.y-s.boathouse.y)<40)return ["Space"];
+-  if(p.y<px(32)-5)return Math.abs(p.x-px(10))>5?toward(px(10),p.y):toward(px(10),px(33));
++  if(p.y<px(33)-5)return Math.abs(p.x-px(10))>5?toward(px(10),p.y):toward(px(10),px(33));
+   return toward(px(6),px(33));
+  }
+  if(Math.hypot(p.x-s.lighthouse.x,p.y-s.lighthouse.y)<40)return ["Space"];
+@@ -1004,12 +1066,12 @@
+   {
+    name:"the boathouse needs a key",
+    steps:[["tap","Enter"],["ArrowLeft",5050],["ArrowDown",2950],["ArrowLeft",1650],["tap","Space"],["wait",150]],
+-   check:(before,after)=>!after.hasOil&&after.quest===0||"Oil was taken without Mara's key"
++   check:(before,after)=>!after.hasOil&&after.quest===0&&after.message==="The door is locked."||"Expected the locked boathouse, got "+after.message
+   },
+   {
+    name:"nightfall",
+-   seconds:190,
+-   steps:[["tap","Enter"],["wait",181000]],
++   seconds:195,
++   steps:[["tap","Enter"],...Array.from({length:10},()=>["wait",18500])],
+    check:(before,after)=>after.scene==="lost"||"Nightfall did not end the game"
+   },
+   {

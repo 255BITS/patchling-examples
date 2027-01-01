@@ -1,0 +1,4 @@
+Lantern Harbor, a top-down adventure on a small island. A keeper's apprentice must bring lamp oil from the boathouse to the lighthouse before dark.
+The map has a beach, a village lane with houses, a pine wood and cliffs, larger than one screen, with a camera that follows. Water, walls and trees block the way. Someone in the village gives a hint or a key that is needed.
+The apprentice walks in four directions with a real walk cycle. The sea, the trees, the gulls and the lighthouse beam move. The light changes toward evening.
+A clear win, a way to lose, two to four minutes to finish.

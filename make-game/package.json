@@ -1,0 +1,7 @@
+{
+  "name": "patchling-make-game",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test make-game.test.mjs" },
+  "dependencies": { "patchling": "0.3.6", "playwright-core": "1.66.1" }
+}
