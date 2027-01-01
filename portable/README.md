@@ -17,15 +17,15 @@ should equal [`expected.txt`](expected.txt).
 
 | Version | Apply `change.patch` | Refuse `stale.patch` | Print the code |
 | --- | --- | --- | --- |
-| npm `patchling` 0.3.6 | yes | yes | no |
-| PyPI `patchling` 0.9.9 | yes | yes | no |
-| `main` of [patchling](https://github.com/255BITS/patchling) and [patchling-py](https://github.com/255BITS/patchling-py) | yes | yes | yes |
+| npm `patchling` 0.3.7, PyPI `patchling` 0.9.10 | yes | yes | yes |
+| npm `patchling` 0.3.6, PyPI `patchling` 0.9.9 | yes | yes | no |
 
-The code (`no_match`) and the path of the refused file are not in a release yet.
-With the released packages, the last line of the output is
+The code (`no_match`) and the path of the refused file came with 0.3.7 and 0.9.10.
+With the older packages, the last line of the output is
 `refused: no code in this version`.
 
-The Rust crate is not on crates.io, so the Rust program needs a checkout of `main`.
+The Rust crate is not on crates.io, so the Rust program needs a checkout of
+[patchling](https://github.com/255BITS/patchling) at `v0.3.7` or later.
 It does not compile against the `v0.3.6` tag.
 
 ## Run it with the released packages
@@ -33,10 +33,10 @@ It does not compile against the `v0.3.6` tag.
 From the root of this repository, with Node and a Python virtual environment:
 
 ```bash
-npm install --no-save --package-lock=false patchling@0.3.6
+npm install --no-save --package-lock=false patchling@0.3.7
 node portable/apply.mjs
 
-python -m pip install patchling==0.9.9
+python -m pip install patchling==0.9.10
 python portable/apply.py
 ```
 
@@ -68,7 +68,7 @@ cargo run --quiet --manifest-path portable/rust/Cargo.toml | diff portable/expec
 ## Use the code, not the message
 
 Branch on `code`. The message text can change between releases. The programs catch
-`SyntaxError` in JavaScript and `ValueError` in Python so that they also run on the
-released packages. On `main`, both raise the exported `PatchError`, which is a
-subclass of those types. The executor contract
+`SyntaxError` in JavaScript and `ValueError` in Python so that they also run on
+older packages. Since 0.3.7 and 0.9.10, both raise the exported `PatchError`, which
+is a subclass of those types. The executor contract
 [explains every code](https://github.com/255BITS/patchling/blob/main/docs/executor-contract.md#error-codes).
