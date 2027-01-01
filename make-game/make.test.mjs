@@ -4,7 +4,7 @@ import test from 'node:test';
 import { openBrowser, withoutSecrets } from './browser.mjs';
 import { game, pageOf } from './make-game.mjs';
 import { codeOf, model } from './make-model.mjs';
-import { applyPatch, make } from './patch-loop.mjs';
+import { applyPatch, make, recordedAuthor } from './patch-loop.mjs';
 import { gamePage } from './playtest.mjs';
 
 const read = name => readFileSync(new URL('./sample/' + name, import.meta.url), 'utf8');
@@ -34,6 +34,12 @@ test('the recorded patch fits the recorded game without a model', async () => {
   assert.deepEqual(missed, []);
   assert.ok(before.includes('if(p.y<px(32)-5)') && !before.includes('function guidance()'));
   assert.ok(after.includes('if(p.y<px(33)-5)') && after.includes('function guidance()'));
+});
+
+test('the recorded crown fits the knight without a model', async () => {
+  const sample = model.sample(), { text, missed } = await applyPatch(sample.diffs[0], model.file, sample.first, offline);
+  assert.deepEqual(missed, []);
+  assert.ok(!sample.first.includes('"crown"') && text.includes('{ name: "crown"'));
 });
 
 test('a patch may only change the game', async () => {
@@ -146,9 +152,11 @@ test('Chromium', real, async t => {
       assert.ok(!result.done);
       assert.ok(result.failures.some(line => /failed to load https:\/\/example\.com/.test(line)), result.failures.join('\n'));
     })),
-    t.test('the knight is a GLB file with four clips, and a lost part is noticed', () => withBrowser({ three: true }, async play => {
-      const knight = read('knight/sculpture.js'), whole = await model.test(play, knight);
-      assert.ok(whole.done, whole.failures.join('\n'));
+    t.test('the knight gets its crown as a GLB file with four clips, and a lost part is noticed', () => withBrowser({ three: true }, async play => {
+      const sample = model.sample(), knight = sample.first;
+      const made = await make({ kind: model, brief: sample.brief, start: knight, change: sample.change, author: recordedAuthor(sample), play });
+      const whole = made.result;
+      assert.ok(whole.done && made.text.includes('"crown"'), whole.failures.join('\n'));
       assert.match(whole.report, /clip idle[\s\S]*clip walk[\s\S]*clip attack, 0\.8 s, plays once[\s\S]*clip cheer/);
       assert.equal(Buffer.from(whole.glb.split(',')[1], 'base64').toString('latin1', 0, 4), 'glTF');
       const broken = await model.test(play, knight.replace('name: "plume"', 'name: "feather"'));

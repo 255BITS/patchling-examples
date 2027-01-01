@@ -111,7 +111,10 @@ export const model = {
   saved: code => code,
   test,
   files: ({ brief, result }) => ({ 'model.glb': result.glb, 'model.png': result.image, 'sheet.jpg': result.sheet, 'view.html': result.glb && viewer(brief, result.glb) }),
-  sample: () => ({ name: 'knight', opening: 'Opening the recorded model', brief: read('brief.txt').trim(), first: read('sculpture.js'), diffs: [] }),
+  sample: () => ({
+    name: 'knight', opening: 'Opening the recorded model', brief: read('brief.txt').trim(), first: read('sculpture.js'),
+    change: 'Give the knight a gold crown that sits on the helmet around the plume. It moves with the head.', diffs: [read('crown.diff')],
+  }),
 };
 
 runCli(model, import.meta.url);

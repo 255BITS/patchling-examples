@@ -42,13 +42,15 @@ async function main(kind) {
   }
   const rounds = Number(options.rounds);
   if (!Number.isInteger(rounds) || rounds < 0) throw new Error('--rounds takes a whole number.');
+  if (options.change && options.offline) throw new Error('--offline replays a recorded run. Leave out --change.');
   if (options.change && !options.out) throw new Error(`--change needs --out with the folder of a finished ${kind.noun}.`);
 
   const sample = options.offline ? kind.sample() : null;
   const out = resolve(options.out ?? join(HERE, 'runs', sample?.name ?? slug(sentence)));
   const source = join(out, kind.source);
   let brief = sample?.brief ?? sentence;
-  let start;
+  let start = sample?.change && sample.first;
+  const change = options.change ?? sample?.change;
   if (options.change) {
     start = readFileSync(source, 'utf8');
     brief = readFileSync(join(out, 'brief.txt'), 'utf8').trim();
@@ -71,12 +73,13 @@ async function main(kind) {
     write(name + '.txt', [step.kept ? 'kept' : 'not kept: ' + step.why, step.result?.report, step.left].filter(Boolean).join('\n') + '\n');
   };
 
+  if (start && sample) log(sample.opening);
   const browser = await openBrowser({ three: kind.three });
   try {
     const author = sample ? recordedAuthor(sample) : modelAuthor({ apiKey, model: options.model, effort: options.effort, log });
     const polish = sample ? 0 : undefined;
-    const { text, result } = await make({ kind, brief, start, change: options.change, author, play: browser.play, rounds, polish, save, log });
-    write(join(out, 'brief.txt'), (options.change ? `${brief}\nLater change: ${options.change}` : brief) + '\n');
+    const { text, result } = await make({ kind, brief, start, change, author, play: browser.play, rounds, polish, save, log });
+    write(join(out, 'brief.txt'), (change ? `${brief}\nLater change: ${change}` : brief) + '\n');
     write(source, text);
     write(join(out, 'report.txt'), result.report + '\n');
     for (const [name, content] of Object.entries(kind.files({ brief, text, result }))) write(join(out, name), content);

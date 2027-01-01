@@ -54,7 +54,7 @@ node make-model.mjs "A stout knight with a red plume. Clips: idle, walk, attack"
 node make-model.mjs --offline
 ```
 
-![A stout toy knight with a red plume, walking](knight.jpg)
+![The knight before and after the change. A gold crown now sits around the red plume](knight.jpg)
 
 The language model writes a small program that stacks simple solids and moves them. Chromium
 builds it and takes pictures from four sides and in every clip. The pictures go back for one
@@ -67,8 +67,9 @@ play its clips. To change it, describe the change:
 node make-model.mjs --change "Give it a gold crown" --out runs/a-stout-knight-with-a-red-plume-clips-id
 ```
 
-`--offline` builds a knight that Gemini 4 Helium wrote. It shows the checks and the viewer, but it
-has no recorded patch yet. 3D models cost about $0.05 to $0.12 each in Nanoodle's tests.
+`--offline` replays a recorded change. It builds a knight that Gemini 4 Helium wrote, applies the
+diff that adds the crown and checks every clip again. The live request took 14 seconds and cost
+about $0.03 with `--effort low`. New models cost about $0.05 to $0.12 each in Nanoodle's tests.
 
 | Check | What has to happen |
 | --- | --- |
