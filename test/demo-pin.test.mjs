@@ -27,7 +27,7 @@ test('browser demos use the pinned esm.sh release of Patchling', () => {
 test('gallery versions match the browser imports, locked demos, notebook and CI', () => {
   const gallery = read('gallery.html');
   assert.ok(gallery.includes(`https://www.npmjs.com/package/patchling/v/${browserVersion}">Patchling JS ${browserVersion}</a>`));
-  for (const demo of ['patch-rescue', 'static-site']) {
+  for (const demo of ['patch-rescue', 'static-site', 'make-game']) {
     const pkg = JSON.parse(read(`${demo}/package.json`));
     const lock = JSON.parse(read(`${demo}/package-lock.json`));
     assert.equal(pkg.dependencies?.patchling ?? pkg.devDependencies?.patchling, browserVersion);

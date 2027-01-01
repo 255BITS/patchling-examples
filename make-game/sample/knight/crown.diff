@@ -1,0 +1,35 @@
+diff --git a/sculpture.js b/sculpture.js
+--- a/sculpture.js
++++ b/sculpture.js
+@@ -49,6 +49,25 @@
+       ball([0.065, 0.08, 0.09], red, { at: [0, 0.16, -0.09], detail: 12 })
+     );
+ 
++    // Gold crown sitting on the helmet around the plume
++    const crownPoints = [];
++    for (let i = 0; i < 6; i++) {
++      const angle = (i / 6) * Math.PI * 2;
++      const x = Math.sin(angle) * 0.145;
++      const z = Math.cos(angle) * 0.145;
++      crownPoints.push(
++        tube(0, 0.034, 0.095, gold, { at: [x, 0.055, z], detail: 10 }),
++        ball(0.018, gold, { at: [x, 0.105, z], detail: 10 })
++      );
++    }
++    const crown = group(
++      { name: "crown", at: [0, 0.21, -0.01] },
++      ring(0.145, 0.022, gold, { at: [0, 0.01, 0], detail: 24 }),
++      ...crownPoints
++    );
++
+     const head = group(
+       { name: "head", at: [0, 0.34, 0] },
+       // Neck collar
+@@ -68,6 +87,7 @@
+       ball(0.022, gold, { at: [0.215, 0.02, 0.08], detail: 10 }),
+       // Chin guard
+       box([0.22, 0.07, 0.12], steel, { at: [0, -0.02, 0.15], round: 0.028 }),
++      crown,
+       plume
+     );
+ 

@@ -8,7 +8,7 @@ few terminal examples. There is no build step. The default branch is `master`.
 
 - `*.html` in the root are the demo pages. `gallery.html` lists them. Some load
   scripts and data from a folder of the same name, such as `game/`.
-- `patch-rescue/` and `static-site/` have their own `package.json` and tests.
+- `patch-rescue/`, `static-site/` and `make-game/` have their own `package.json` and tests.
 - `notebooks/`, `recovery/`, `direct-openai/`, `saltmere/` and `portable/` are
   Python, terminal or multi-language examples.
 - `test/` holds the shared tests.
@@ -17,8 +17,8 @@ few terminal examples. There is no build step. The default branch is `master`.
 
 The pages import a published release from esm.sh. Do not point them at a branch or
 an unpublished version. `test/demo-pin.test.mjs` holds the browser version and fails
-if the pages, `gallery.html`, or the `package.json` and lock files in `patch-rescue/`
-and `static-site/` differ from it. It also checks that the Python version agrees
+if the pages, `gallery.html`, or the `package.json` and lock files in `patch-rescue/`,
+`static-site/` and `make-game/` differ from it. It also checks that the Python version agrees
 between the notebook, `gallery.html` and `.github/workflows/demo-pin.yml`.
 
 The versions written in README files, including those in example folders, are not
@@ -56,5 +56,6 @@ Do not run them unless you are asked to:
 - the scripts in `relevance/` without `--dry-run` (see [relevance/README.md](relevance/README.md))
 - the notebook with `LIVE = True`
 - the live run described in [direct-openai/README.md](direct-openai/README.md)
+- `make-game/make-game.mjs` and `make-game/make-model.mjs` without `--offline`
 
 Never commit an API key.
