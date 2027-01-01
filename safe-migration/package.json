@@ -5,6 +5,6 @@
   "scripts": { "test": "node --test check.test.mjs" },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
-    "patchling": "0.3.7"
+    "patchling": "0.4.0"
   }
 }
