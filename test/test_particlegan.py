@@ -5,14 +5,17 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "particlegan"
+sys.path.insert(0, str(EXAMPLE))  # trainer.py imports sources.py from its own folder.
 
 
 def load(name):
@@ -84,6 +87,8 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(shown("Slow rain.", "--steps", "5000", "--no-open"),
                          'python train-particlegan.py "Slow rain." --steps 5000')
         self.assertEqual(shown("Rain", "--offline"), 'python train-particlegan.py "Rain" --offline')
+        self.assertEqual(shown("Rain", "--offline", "--data", str(EXAMPLE / "examples" / "land.py")),
+                         'python train-particlegan.py "Rain" --data examples/land.py --offline')
         for tricky in ('Say "hi"', "Costs $5", "a `b` c", "back\\slash", "It's $5!"):
             self.assertEqual(shlex.split(shown(tricky)), ["python", "train-particlegan.py", tricky])
 
@@ -116,6 +121,57 @@ class LiveDemoTests(unittest.TestCase):
                 self.assertEqual(shlex.split(page["command"]), ["python", "train-particlegan.py", page["direction"]])
                 for file in folder.iterdir():
                     self.assertNotRegex(file.read_bytes(), rb"site-packages|/home/|/tmp/", file.name)
+
+
+@unittest.skipIf(missing("numpy", "PIL"), "needs numpy and pillow")
+class SourceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sources = load("sources")
+
+    def test_records_are_read_without_running_the_file(self):
+        read = self.sources.read_records
+        self.assertEqual(read('RECORDS = {"Kauai": ("terrain", 22, -159.5, 60)}\nboom()'),
+                         {"Kauai": ("terrain", 22, -159.5, 60)})
+        self.assertEqual(read("STEPS = 5"), {})
+        for text, message in (("RECORDS = {'a': place()}", "plain values"),
+                              ("RECORDS = {'a': ('https://example.com/a.png',)}", "must look like"),
+                              ("RECORDS = {'a': ('terrain', '../../x', 0, 9)}", "must look like"),
+                              ("RECORDS = {'a': ('terrain', 1e999, 0, 9)}", "must look like"),
+                              ("RECORDS = ['terrain']", "must be a dictionary")):
+            with self.subTest(text), self.assertRaisesRegex(self.sources.Unavailable, message):
+                read(text)
+
+    def test_terrain_joins_tiles_and_names_the_surveys(self):
+        import numpy as np
+        asked = []
+
+        def tile(z, x, y):  # A plane that rises to the east, so a seam between tiles would show.
+            asked.append((z, x, y))
+            return np.tile(np.arange(256, dtype=np.float32) + 256 * x, (256, 1)), "srtm/a.tif, other/b.tif"
+
+        with patch.object(self.sources, "terrain_tile", tile):
+            arrays, credits = self.sources.load({"Here": ("terrain", 10.0, 20.0, 100)})
+        steps = np.diff(arrays["Here"], axis=1)
+        self.assertEqual(arrays["Here"].shape, (128, 128))
+        self.assertTrue(np.allclose(steps, steps.mean(), atol=0.02) and 1 < steps.mean() <= 4.01, steps.mean())
+        self.assertLessEqual(len(asked), 9)
+        self.assertIn("SRTM courtesy", credits)
+        self.assertIn("another credit", credits)
+
+    def test_overlapping_places_stay_on_one_side(self):
+        records = {f"p{i}": ("terrain", 0, 10.0 * i, 50) for i in range(20)}
+        records |= {"near p4": ("terrain", 0.1, 40.2, 50), "nearer p4": ("terrain", 0.2, 40.5, 50)}
+        train, held = self.sources.split(records)
+        self.assertEqual(sorted(train + held), sorted(records))
+        self.assertEqual(len(held), len(records) // 5)
+        self.assertIn({"p4", "near p4", "nearer p4"} & set(held), ({"p4", "near p4", "nearer p4"}, set()))
+
+    def test_written_examples_list_usable_places(self):
+        records = self.sources.read_records((EXAMPLE / "examples" / "land.py").read_text())
+        train, held = self.sources.split(records)
+        self.assertGreater(len(train), 100)
+        self.assertGreater(len(held), 20)
 
 
 @unittest.skipIf(missing("patchling"), "needs patchling")
@@ -180,6 +236,29 @@ class PatchTests(unittest.TestCase):
                 self.assertEqual(cli.provider("m")["api_key"], expected)
 
 
+FORMULA = """
+import math, torch
+TITLE, SUMMARY, SHAPE, AXIS, WRAP = "Waves", "Waves.", (8, 32, 32), "frames", (True, True, True)
+RECORDS, STEPS = {}, 40
+def start(n, records, generator, device):
+    return {"size": torch.rand(n, 3, 1, 1, generator=generator, device=device), "time": torch.zeros(n, 1, device=device),
+            "clip": torch.zeros(n, *SHAPE, device=device)}
+def step(state, i, generator):
+    across = torch.arange(32, device=state["size"].device).view(1, 1, 1, -1) / 32
+    down = torch.arange(32, device=state["size"].device).view(1, 1, -1, 1) / 32
+    turns = torch.arange(1, 4, device=across.device).view(1, -1, 1, 1)
+    frame = i % 8
+    wave = state["size"] * torch.sin(2 * math.pi * turns * (across + down + frame / 8))
+    state["clip"][:, frame] = wave.sum(1) / 3
+    state["time"] = state["time"] + 1
+    return state
+def finish(state):
+    return state["clip"]
+def measure(x):
+    return {"a": x.abs().mean((1, 2, 3)), "b": x[:, 0].amax((1, 2))}
+"""
+
+
 @unittest.skipIf(missing("torch", "numpy", "PIL"), "needs torch, numpy and pillow")
 class DataTests(unittest.TestCase):
     @classmethod
@@ -193,7 +272,7 @@ class DataTests(unittest.TestCase):
     def check(self, old="", new=""):
         self.assertIn(old, self.starter)
         (self.folder / "data.py").write_text(self.starter.replace(old, new) if old else self.starter)
-        return self.trainer.check_data(self.folder, self.trainer.torch.device("cpu"))
+        return self.trainer.check_data(self.folder, self.trainer.torch.device("cpu"), 512)
 
     def test_starter_passes_and_draws_its_samples(self):
         self.assertEqual(self.check()["shape"], (8, 32, 32))
@@ -203,17 +282,81 @@ class DataTests(unittest.TestCase):
         cases = {
             "import only math and torch": ("import math", "import math, os"),
             "open is not allowed": ("frames, height, width = SHAPE", "open('x')"),
-            "__class__ is not allowed": ("lit = (x + 1) / 2", "x.__class__"),
-            "must stay in": ("return 2 * torch.exp", "return 5 * torch.exp"),
-            "same generator seed": ("torch.rand(*shape, generator=generator, device=device)", "torch.rand(*shape)"),
-            "frame axis wraps": ("torch.sin(2 * math.pi * t)", "t"),
-            "must return float32": ("SHAPE = (8, 32, 32)\n", "SHAPE = (8, 32, 32)\nH = 1\n"),
+            "__class__ is not allowed": ("height = x.std((1, 2, 3))", "x.__class__"),
+            "must stay in": ("return torch.tanh(2 * state", "return 5 * torch.tanh(2 * state"),
+            "same generator seed": ("torch.rand(n, 1, 1, generator=generator, device=device)", "torch.rand(n, 1, 1)"),
+            "frame axis wraps": ("2 * math.pi * i / PERIOD", "2 * math.pi * i / PERIOD / 2.5"),
+            "first and last frame are the same": ('(2 * state["clip"])', '(2 * state["clip"][:, [0, 1, 2, 3, 4, 5, 6, 0]])'),
+            "must return float32": ('return torch.tanh(2 * state["clip"])', 'return torch.tanh(2 * state["clip"]).double()'),
+            "simulation of at least 20 STEPS": ("STEPS = 7 * PERIOD", "STEPS = 8"),
+            "the simulation does nothing": ('return torch.tanh(2 * state["clip"])',
+                                            'return state["drips"][:, None].expand(-1, 8, -1, -1).tanh()'),
+            "must be written out as plain values": ("RECORDS = {}", "RECORDS = dict()"),
+            "at least 10 RECORDS": ("RECORDS = {}", 'RECORDS = {"Kauai": ("terrain", 22, -159, 60)}'),
         }
         for message, (old, new) in cases.items():
-            if message == "must return float32":
-                old, new = "* size ** 2 / 2)) - 1", "* size ** 2 / 2)).double() - 1"
             with self.subTest(message), self.assertRaisesRegex(self.trainer.Rejected, message):
                 self.check(old, new)
+
+    def test_a_formula_drawn_over_time_is_sent_back(self):
+        (self.folder / "data.py").write_text(FORMULA)
+        with self.assertRaisesRegex(self.trainer.Rejected, "a formula drawn over time, not a simulation"):
+            self.trainer.check_data(self.folder, self.trainer.torch.device("cpu"), 512)
+
+    def test_login_example_is_a_simulation(self):
+        (self.folder / "data.py").write_text((EXAMPLE / "examples" / "logins.py").read_text())
+        found = self.trainer.check_data(self.folder, self.trainer.torch.device("cpu"), 512)
+        self.assertEqual(found["shape"], (4, 32, 56))
+
+    def test_records_must_shape_the_samples(self):
+        import numpy as np
+        y, x = np.mgrid[-1:1:128j, -1:1:128j]
+        places = {name: (900 * np.exp(-3 * (x ** 2 + (1 + i % 5) * y ** 2)) - 200).astype(np.float32) for i, name in
+                  enumerate(self.trainer.sources.read_records((EXAMPLE / "examples" / "land.py").read_text()))}
+        land = (EXAMPLE / "examples" / "land.py").read_text()
+        cpu = self.trainer.torch.device("cpu")
+        # Few steps, because this test is about the records.
+        land = land.replace("FILL, RAIN = 120, 260", "FILL, RAIN = 4, 16")
+        with patch.object(self.trainer.sources, "load", return_value=(places, "Somebody")):
+            (self.folder / "data.py").write_text(land)
+            train, held, credits = self.trainer.load_records(self.trainer.Data(self.folder), cpu)
+            self.assertFalse(train.keys() & held.keys())
+            self.assertEqual(credits, "Somebody")
+            self.trainer.check_origin(self.trainer.Data(self.folder), train, cpu)
+            ignored = "height = torch.rand(n, 128, 128, generator=generator, device=device) * 900"
+            (self.folder / "data.py").write_text(re.sub(r"height = places\[.*", ignored, land))
+            with self.assertRaisesRegex(self.trainer.Rejected, "hardly change when every record is blank"):
+                self.trainer.check_origin(self.trainer.Data(self.folder), train, cpu)
+
+    def test_an_invisible_seam_does_not_spoil_the_score(self):
+        torch, cpu = self.trainer.torch, self.trainer.torch.device("cpu")
+        (self.folder / "data.py").write_text(self.starter)
+        data = self.trainer.Data(self.folder)
+        turn = torch.arange(32).view(1, 1, 1, -1) / 31 * 6.283185  # Both ends included, so real seams are zero.
+        size = torch.rand(256, 1, 1, 1, generator=self.trainer.stream("cpu", 1)) * 0.5 + 0.4
+        x = (size * torch.sin(turn)).expand(-1, 8, 32, 32).clone()
+        score = self.trainer.Score(data, SimpleNamespace(train=x, held=x), cpu, 128)
+        slight, torn = x[:128].clone(), x[:128].clone()
+        slight[:, :, :, 0] += 0.02
+        torn[:, :, :, 0] += 0.8
+        self.assertLess(score.compare(slight)[1]["seams"], 0.5)
+        self.assertGreater(score.compare(torn)[1]["seams"], 2)
+
+    def test_training_set_is_made_once_and_keeps_some_out(self):
+        torch, cpu = self.trainer.torch, self.trainer.torch.device("cpu")
+        (self.folder / "data.py").write_text(self.starter)
+        info = self.trainer.Bank.build(self.folder, cpu, 256)
+        bank = self.trainer.Bank(self.folder, self.trainer.Data(self.folder))
+        self.assertEqual((len(bank.train), len(bank.held)), (256, 128))
+        distance, _ = self.trainer.nearest(bank.held.float(), bank.train, cpu)
+        self.assertGreater(float(distance.min()), 0)
+        again, which = self.trainer.nearest(bank.train[:5].float(), bank.train, cpu)
+        self.assertEqual(which.tolist(), [0, 1, 2, 3, 4])
+        with patch.object(self.trainer.Data, "simulate", side_effect=AssertionError("made twice")):
+            self.assertEqual(self.trainer.Bank.build(self.folder, cpu, 256), info)
+        (self.folder / "data.py").write_text(self.starter.replace("Ripples in a tray", "Other ripples"))
+        with self.assertRaisesRegex(SystemExit, "does not belong to data.py"):
+            self.trainer.Bank(self.folder, self.trainer.Data(self.folder))
 
     @unittest.skipIf(missing("hndl"), "needs hndl")
     def test_wrapping_generator_pads_with_the_opposite_edge(self):
@@ -247,8 +390,11 @@ class DataTests(unittest.TestCase):
         generator, _ = self.trainer.build(self.folder, data, settings, "cpu")
         codes = torch.randn(3, settings["z_dim"])
         result = {"generator_parameters": 1, "critic_parameters": 1, "steps": 1, "seconds": 1, "best_step": 1,
-                  "score": 1, "floor": 1}
-        self.trainer.write_page_files(self.folder, data, settings, generator, {"codes": codes}, result)
+                  "score": 1, "floor": 1, "bank": 1}
+        info = {"origin": "64 simulations", "credits": "Somebody"}
+        self.trainer.write_page_files(self.folder, data, settings, generator, {"codes": codes}, result, info)
+        facts = json.loads((self.folder / "gan.json").read_text())["facts"]
+        self.assertEqual((facts["Data"], facts["Data credits"]), ("64 simulations", "Somebody"))
         model = (self.folder / "model.onnx").read_bytes()
         self.assertNotIn(b"site-packages", model)
         self.assertNotIn(b"stack_trace", model)

@@ -5,7 +5,7 @@
 Patchling edits a small working project in three steps. Each edit has to pass a check,
 and a failed check goes back to the model as the next request.
 
-    data      data.py         invents the training set     check: shape, range, loops, variety
+    data      data.py         simulates the training set   check: a real simulation or real records, range, loops
     networks  *.hndl          designs both networks        check: HNDL shapes, then a trial run
     train                     trains ParticleGAN, no model involved
     demo      demo.js, .css   builds the page              check: a real browser uses every control
@@ -34,47 +34,68 @@ MODEL = "google/gemini-4-helium"
 STAGES = ("data", "networks", "train", "demo")
 MARGIN = 0.9  # New networks must cut the trial score by 10%. Repeated trials of one pair differ by up to 9%.
 STEPS = 2000
+SAMPLES = 4096
 GOOD_SCORE = 0.45  # Above this, the networks get one more round with the full run's evidence.
 
 DATA_GOAL = """\
 Direction from the user: "{direction}"
 
-This project trains a small GAN on that direction and shows it in a browser. There is no dataset
-to download. data.py has to invent one: a procedural sampler whose samples show what the direction
-asks for. Rewrite data.py for this direction.
+This project trains a small GAN on that direction and shows it in a browser. data.py makes the training
+set. Rewrite data.py for this direction.
+
+The training set must be worth having. Nobody needs a network that repeats a formula, because the formula
+is smaller and exact. So do not write an expression for how the result looks. Model what causes it and let
+the result emerge, in ways you could not have written down. In order of preference:
+1. Real records from RECORDS, with a simulation running on top of them.
+2. A simulation: start from a random state and let its parts act on each other for many steps. Use the real
+   mechanism behind the direction, such as fluid flow, erosion, growth, springs, heat, traffic, queues, or
+   people with habits who react to each other.
+Sums of waves, noise functions, drawn shapes and parameters moved by a clock are formulas, even inside
+step(). A check nudges one number in the state halfway through. If no other number ever reacts, it sends
+data.py back.
 
 First decide what ONE sample should be so that it is useful for the purpose in the direction. If the
 direction is about motion, make the channels consecutive frames of a clip that loops. If it is about
-a place or a surface, prefer tiles whose edges wrap so they can be repeated. If it is about color,
-use AXIS = "rgb". Then model the real phenomenon: its structure, scales and the way its parts depend
-on each other. For example, real waves of different lengths travel at different speeds.
+a place or a surface, prefer tiles whose edges wrap so they can be repeated, unless it has a natural
+border, like an island. If several things describe one place, give each its own channel so that they agree.
+If it is about color, use AXIS = "rgb".
 
 Keep this contract:
 - TITLE: 2 to 4 plain words. SUMMARY: one plain sentence saying what a sample is.
-- SHAPE = (channels, height, width). 32x32 trains best. Use at most 16 channels. For a clip start with
-  8 frames: the page blends between them, and 16 took about twice as many steps to learn.
+- SHAPE = (channels, height, width). 32x32 trains best. Height and width can be any multiple of 8 from 16
+  to 64. Use at most 16 channels. For a clip start with 8 frames: the page blends between them, and 16
+  took about twice as many steps to learn.
 - AXIS: "frames", "rgb", or a list naming each channel.
 - WRAP = (channels, rows, columns): True only where the last index really continues into the first.
-  Frames loop if every motion completes a whole number of cycles per clip.
-- sample(n, generator, device) returns a float32 tensor (n, *SHAPE) within [-1, 1], with a standard
-  deviation of 0.25 to 0.6 and little clipping. It runs on every training step, so vectorize over n
-  and keep it fast. Pass generator= and device= to every random call.
-- The network sees only this distribution. Vary what a user would want to choose between, and make
-  the extremes clearly different. Keep each sample simple enough for a small network: a few large
-  structures with some detail, not noise. Thin lines and details need at least 2 pixels.
-- If samples are looping clips whose edges wrap, do not randomize where they start. A shifted copy
-  looks the same to a viewer, but the network has to learn every shift, and it then blurs them
-  together. Give the two or three largest moving structures a fixed starting position and phase.
-  Still samples do not need this: vary their layout, such as how many pieces there are and their sizes.
-- Let one or two shared causes drive the rest instead of drawing every part independently. For
-  example, one wind sets the direction of all the waves in a sample, long and short. A shared cause
-  still needs range: give the wind at least eight directions, all around the compass. Across eight
-  samples a viewer should see at least five that are plainly different at first glance.
+- RECORDS: real data by name, written out as plain values, or {{}}. The script downloads it. There is one source:
+  ("terrain", latitude, longitude, side in km) gives a 128x128 tensor of real heights in meters, north at the
+  top, anywhere on Earth. The sea floor is negative. List 60 or more different places that do not overlap
+  when you use it. Every fifth one is kept for the score.
+- STEPS: how many times step() runs, 20 or more. 0 only if RECORDS need no simulation.
+- start(n, records, generator, device) returns the state of n independent runs: a dictionary of tensors whose
+  first dimension is n. records holds {{name: tensor}}, without the places kept for the score.
+- step(state, i, generator) returns the state after one step. Vectorize over n. Loops over cells or people
+  are too slow. All the samples are made once, before training, and may take up to 20 minutes.
+- finish(state) returns a float32 tensor (n, *SHAPE) within [-1, 1], with a standard deviation of 0.25 to 0.6
+  and little clipping. Simulate at up to twice the output size and average down for clean detail.
+- Pass generator= and device= to every random call. Keep the simulation stable for every starting state:
+  limit the time step, and clamp what can grow.
+- The network sees only this distribution. Vary the causes, such as wind, heat or how busy a day is, so that
+  the samples differ in ways a user would want to choose between, and make the extremes clearly different.
+  Across eight samples a viewer should see at least five that are plainly different at first glance.
+- Keep each sample simple enough for a small network: a few large structures with some detail, not noise.
+  Thin lines and details need at least 2 pixels. Lone dots and layers that are only on or off came out as
+  smudges, so give every layer soft values in between, and let the background vary too, like the depth of a sea.
 - measure(x) returns 2 to 4 named numbers per sample, computed from the pixels alone, that a user
   would steer by. Use short everyday names. They become sliders. They must not be redundant.
 - Import only math and torch. No files, no network.
 
-The attached picture is the current sampler. A clip fills a row, with its frames left to right. Still
+To make a simulation loop, repeat what drives it exactly once per clip, such as a gust, a pulse of heat or a
+drip. Add enough friction or cooling that it forgets how it started. Run several periods, then record frames
+only in the last one. The starter does this. Fixed timing also helps the network: a clip that starts at a
+random moment looks the same to a viewer, but the network has to learn every shift, and it blurs them together.
+
+The attached picture is the current data. A clip fills a row, with its frames left to right. Still
 samples sit side by side."""
 
 DATA_REVIEW = """\
@@ -85,9 +106,10 @@ data.py passes its checks. The attached picture shows what it really produces.
 
 Look at the picture as the person who gave the direction. Is it recognizable? Do the samples differ
 in ways that matter? Is anything washed out, noisy, too uniform or physically wrong? Patch data.py to
-fix the most important problems. If samples are looping clips and their largest structures start at
-a random position or phase, fix the start. If many samples look alike or share one layout, widen the
-range of what the shared causes can do, such as more directions, sizes or layouts. Keep SHAPE and the
+fix the most important problems. Change the causes, not the picture: if something looks wrong, its
+mechanism or its settings are wrong. If samples are looping clips and what drives them starts at
+a random moment, fix the start. If many samples look alike or share one layout, widen the
+range of the causes, such as more directions, strengths or places. Keep SHAPE and the
 contract described in its comments. If the picture already serves the direction,
 make only small changes and keep the large shapes."""
 
@@ -114,6 +136,8 @@ What is known about training this GAN (ParticleGAN, recipe unified_v21, normaliz
   the generator's last layer or the critic's first layer. Use bias=False before it.
 - End the generator with tanh() and the critic with a plain linear.
 - Keep at least one hidden convolution at full size before the output. Without it, samples were grainy.
+- wrap() and grow() are not operators. They are macros that some generators define at the top, for data whose
+  rows and columns both wrap. Without that definition, use padding=1. HNDL has no padding_mode.
 - If rows and columns wrap, keep the generator's wrap() padding before every convolution. It cut the
   seam error about 8 times on ocean tiles. Do not use it in the critic, where it made training worse.
 - On tiles that wrap, use grow() from the current generator if it is there, and never
@@ -254,7 +278,7 @@ class Studio:
         from patchling.core import save_files
 
         before = self.read(*names)
-        turn = 0
+        turn, told = 0, set()
 
         def verify(files):
             nonlocal turn
@@ -267,6 +291,7 @@ class Studio:
             say(f"  {stage} round {turn}: " + ("accepted" if problem is None else "sent back: " + shorten(problem)))
             if problem is None:
                 return True
+            told.add(problem)
             if turn < rounds:
                 self.ask(stage)
             return problem
@@ -287,6 +312,8 @@ class Studio:
             (self.patches / f"{number:02d}-{stage}.diff").write_text(text)
             if entry.error:
                 (self.patches / f"{number:02d}-{stage}.txt").write_text(entry.error.rstrip("\n") + "\n")
+                if not any(problem in entry.error for problem in told):  # It failed before the check could run.
+                    say(f"  {stage}: patch {number} did not apply: {shorten(entry.error)}")
         if not result.verified:
             save_files(before, self.folder)
             if not fallback:
@@ -325,22 +352,35 @@ def make_data(studio, options):
     last = {}
 
     def check():
-        last.update(trainer(studio.folder, "data", *options.device))
+        last.update(trainer(studio.folder, "data", *options.device, "--samples", options.samples))
         return last.pop("rejected", None)
 
     if problem := check():
-        raise Stop(f"The starter data.py is broken: {problem}")
-    if not studio.offline:
-        invent_data(studio, last, check)
+        raise Stop(f"{options.data or 'The starter data.py'} does not pass: {problem}")
+    if not studio.offline and not options.data:
+        write_data(studio, last, check)
+    say(f"  {last['origin']}" + (f"\n  {last['credits']}" if last["credits"] else ""))
     if all(last["wrap"][1:]):
         shutil.copy(HERE / "starter" / "generator-wrap.hndl", studio.folder / "generator.hndl")
+    else:  # Three doublings lead to the full size, so start at an eighth of it.
+        path, (_, height, width) = studio.folder / "generator.hndl", last["shape"]
+        path.write_text(path.read_text().replace("reshape(256, 4, 4)", f"reshape(256, {height // 8}, {width // 8})"))
 
 
-def invent_data(studio, last, check):
+def make_bank(studio, options):
+    """Simulate the whole training set once. A finished one is used again."""
+    say(f"  making {options.samples:,} samples to train on and {options.samples // 2:,} to score with")
+    result = trainer(studio.folder, "bank", "--samples", options.samples, *options.device)
+    if "rejected" in result:
+        raise Stop(f"{result['rejected']}\nRepeat the data step with --out {studio.folder} --from data")
+    say(f"  ready, {result['seconds']:.0f} s of simulation")
+
+
+def write_data(studio, last, check):
     sheet = studio.folder / "sheet.png"
     studio.patch("data", ["data.py"], DATA_GOAL.format(direction=studio.direction), check, rounds=4, images=[sheet])
     columns = "Each row is one clip, frames left to right." if last["axis"] == "frames" else "It shows many samples."
-    numbers = json.dumps({name: last[name] for name in ("shape", "std", "measures")})
+    numbers = json.dumps({name: last[name] for name in ("shape", "std", "measures", "origin")})
     studio.patch("data-review", ["data.py"], DATA_REVIEW.format(
         direction=studio.direction, columns=columns, numbers=numbers), check, rounds=2, images=[sheet], fallback=True)
     # The review may have been rejected, so describe the files that were kept.
@@ -413,8 +453,12 @@ def command_line(direction, options):
     # Double quotes read best. Fall back to shell quoting if the sentence has characters they do not protect.
     quoted = shlex.quote(direction) if re.search(r'["$`\\!]', direction) else f'"{direction}"'
     line = f"python train-particlegan.py {quoted}"
+    if options.data:
+        line += f" --data {shlex.quote(os.path.relpath(options.data, HERE))}"
     if options.offline:
         line += " --offline"
+    if options.samples != SAMPLES:
+        line += f" --samples {options.samples}"
     if options.steps != STEPS:
         line += f" --steps {options.steps}"
     if options.model != MODEL and not options.offline:
@@ -430,7 +474,7 @@ def train(studio, options):
     if result["score"] > GOOD_SCORE and not studio.offline:
         say(f"  score {result['score']:.3f} is above {GOOD_SCORE}. Asking for better networks.")
         names = ["generator.hndl", "critic.hndl", "training.json", "model.onnx", "particles.bin", "gan.json",
-                 "train.json", "sheet.png"]
+                 "train.json", "sheet.png", "nearest.png"]
         first = {name: (studio.folder / name).read_bytes() for name in names}
         design_networks(studio, options, evidence=result)
         if any((studio.folder / name).read_bytes() != first[name] for name in names[:3]):
@@ -446,6 +490,16 @@ def train(studio, options):
     page["command"] = command_line(studio.direction, options)
     (studio.folder / "gan.json").write_text(json.dumps(page))
     say(f"  score {result['score']:.3f}, where 0 is perfect and real data scores {result['floor']:.3f}")
+    say(versus_data(result))
+
+
+def versus_data(result):
+    """What the network adds to the samples it learned from, which could be shipped instead."""
+    return (f"  The training samples themselves score {result['bank']:.3f}.\n"
+            f"  Halfway between two: the network scores {result['blend']:.3f}, "
+            f"averaging two samples scores {result['crossfade']:.3f}.\n"
+            f"  {result['copies']:.1%} of its samples are closer to a training sample than fresh ones are. 1% is normal. "
+            "See nearest.png.")
 
 
 # --- the page ----------------------------------------------------------------
@@ -651,6 +705,9 @@ def parse(argv=None):
     parser.add_argument("--from", dest="start", choices=STAGES,
                         help="Redo an earlier run in --out from this step on. Its files from that step are replaced.")
     parser.add_argument("--steps", type=int, default=STEPS, help=f"Training steps (default {STEPS}).")
+    parser.add_argument("--data", type=Path,
+                        help="Use this data.py, such as examples/land.py, instead of asking for one.")
+    parser.add_argument("--samples", type=int, default=SAMPLES, help=f"Size of the training set (default {SAMPLES}).")
     parser.add_argument("--trial-steps", type=int, default=300, help="Steps for each trial of new networks (default 300).")
     parser.add_argument("--device", help='Such as "cuda:0" or "cpu". The default is a GPU if there is one.')
     parser.add_argument("--model", default=MODEL, help=f"Model for every patch (default {MODEL}).")
@@ -666,11 +723,15 @@ def parse(argv=None):
     if not args.direction and saved and saved.exists():
         args.direction = saved.read_text().strip()
     if not args.direction and args.offline:
-        args.direction = "A soft spot swaying across a tile."
+        args.direction = args.data.stem.capitalize() if args.data else "Ripples in a tray of water."
     if not args.direction or not args.direction.strip():
         parser.error('Give a direction, such as "The way an ocean moves suitable for level design."')
+    if args.data and not args.data.is_file():
+        parser.error(f"{args.data} does not exist.")
     if min(args.steps, args.trial_steps) < 12:
         parser.error("Use at least 12 steps.")
+    if not 512 <= args.samples <= 65536:
+        parser.error("Use 512 to 65536 samples.")
     if not args.out:
         slug = "-".join(re.findall(r"[a-z0-9]+", args.direction.lower())[:6]) or "demo"
         args.out = HERE / "runs" / slug
@@ -698,6 +759,8 @@ def main():
         for path in (HERE / "starter").iterdir():
             if not path.name.startswith("generator-wrap"):  # These two are for tiles that wrap.
                 shutil.copy(path, args.out / path.name)
+        if args.data:
+            shutil.copy(args.data, args.out / "data.py")
         (args.out / "direction.txt").write_text(studio.direction + "\n")
     say(f'"{studio.direction}"\n{args.out}')
     steps = {"data": make_data, "networks": design_networks, "train": train, "demo": make_demo}
@@ -706,6 +769,8 @@ def main():
             continue
         say(f"\n{number}/4 {stage}")
         started = time.monotonic()
+        if stage == "networks" or stage == args.start == "train":
+            make_bank(studio, args)
         steps[stage](studio, args)
         say(f"  done in {time.monotonic() - started:.0f} s")
     if not args.offline:
