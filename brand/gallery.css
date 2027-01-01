@@ -44,11 +44,12 @@
 .directory section { margin-top: 2.8rem; border-top: 1px solid var(--line); padding-top: 2.5rem; }
 .directory section > p { margin-block: .6rem; color: var(--muted); }
 .directory footer { margin-top: 4rem; border-top: 1px solid var(--line); padding-block: 1.45rem; }
+.projects.pair { grid-template-columns: repeat(2, minmax(0,1fr)); }
 @media (max-width: 920px) {
   .projects { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
 }
 @media (max-width: 610px) {
-  .projects { grid-template-columns: 1fr; }
+  .projects, .projects.pair { grid-template-columns: 1fr; }
   .directory-menu { gap: .2rem 1rem; }
   .section-head .btn { padding: .6rem 0; background: transparent; border: 0; color: var(--accent); }
   .section-head { gap: .3rem; }

@@ -1,0 +1,2968 @@
+<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:">
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Moonpond</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #06131c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  #game {
+    width: min(100vw, 177.7778vh);
+    height: min(100vh, 56.25vw);
+    display: block;
+    background: #0a2030;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(130, 195, 220, 0.16);
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="540"></canvas>
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const VIEW_W = 960;
+  const VIEW_H = 540;
+  const WORLD_W = 960;
+  const WORLD_H = 1320;
+
+  const WALL_LEFT = 84;
+  const WALL_RIGHT = 876;
+  const SOUTH_BANK_Y = 1170;
+  const NORTH_BANK_Y = 145;
+  const ISLET = { x: 200, y: 605, w: 560, h: 110 };
+  const GOAL = { x: 405, y: 48, w: 150, h: 98, cx: 480, cy: 97 };
+  const SPAWN = { x: 480, y: 1228 };
+  const CHECKPOINT_POS = { x: 480, y: 668 };
+
+  const FROG_RADIUS = 16;
+  const PAD_GRACE = 12;
+  const LOG_GRACE = 10;
+
+  const MAX_LIVES = 3;
+  const HOP_SPEED = 195;
+  const HOP_STRIDE_TIME = 0.22;
+  const LEAP_DURATION = 0.36;
+  const LEAP_SPEED = 325;
+  const LEAP_COOLDOWN = 0.48;
+  const LEAP_HEIGHT = 44;
+
+  // Palette
+  const COL = {
+    waterDeep: "#091e2c",
+    waterMid: "#103245",
+    waterMoon: "#215570",
+    bankDark: "#162d26",
+    bankTop: "#254938",
+    bankMoss: "#3a6e4c",
+    bankEdge: "#4e5645",
+    mud: "#2c241b",
+    stoneDark: "#38464d",
+    stoneMid: "#5b6c73",
+    stoneLight: "#879a9f",
+    padDark: "#1f5a38",
+    padMid: "#2e824c",
+    padLight: "#53b06b",
+    woodDark: "#3d281a",
+    woodMid: "#62432d",
+    woodLight: "#8c6546",
+    lanternGlow: "#ffbe55",
+    lanternCore: "#fff0b3",
+    firefly: "#f6ff8a",
+    frogDark: "#1e7a37",
+    frogMid: "#3fc95c",
+    frogLight: "#8af07e",
+    frogBelly: "#e8f2be",
+    frogFoot: "#f0a25e",
+    textLight: "#eef7fa",
+    textGold: "#ffe191",
+    textDim: "#a4c7d4"
+  };
+
+  // ---------- Input ----------
+  const keysDown = new Set();
+  const keyQueue = new Set();
+  let touchControlsActive = false;
+  let touchVector = { x: 0, y: 0 };
+  let touchLeap = false;
+  let muted = false;
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) {
+        audioCtx = null;
+      }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      try { audioCtx.resume(); } catch (e) {}
+    }
+    return audioCtx;
+  }
+
+  function playTone(type, freqStart, freqEnd, dur, vol = 0.08, delay = 0) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    try {
+      const t0 = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t0 + dur);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+
+  function sfxHop() {
+    playTone("sine", 210, 410, 0.09, 0.055);
+  }
+  function sfxLeap() {
+    playTone("triangle", 190, 560, 0.16, 0.08);
+    playTone("sine", 320, 680, 0.14, 0.04, 0.03);
+  }
+  function sfxSplash() {
+    playTone("sawtooth", 240, 75, 0.28, 0.06);
+    playTone("sine", 480, 120, 0.2, 0.05, 0.02);
+  }
+  function sfxFirefly() {
+    playTone("sine", 660, 880, 0.12, 0.06);
+    playTone("sine", 990, 1320, 0.18, 0.045, 0.06);
+  }
+  function sfxCheckpoint() {
+    playTone("sine", 440, 554, 0.24, 0.07);
+    playTone("triangle", 659, 659, 0.35, 0.06, 0.09);
+  }
+  function sfxHurt() {
+    playTone("square", 180, 70, 0.25, 0.06);
+    playTone("sine", 140, 60, 0.3, 0.07, 0.04);
+  }
+  function sfxWin() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => playTone("sine", n, n * 1.01, 0.35, 0.075, i * 0.1));
+  }
+
+  // ---------- Static Map Decor Generation ----------
+  function makeSeededRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  const decorRng = makeSeededRng(20250519);
+
+  // Subtle submerged stones & eelgrass
+  const submergedRocks = [];
+  for (let i = 0; i < 34; i++) {
+    submergedRocks.push({
+      x: 110 + decorRng() * 740,
+      y: 165 + decorRng() * 985,
+      rx: 18 + decorRng() * 34,
+      ry: 12 + decorRng() * 20,
+      rot: decorRng() * Math.PI,
+      alpha: 0.16 + decorRng() * 0.18
+    });
+  }
+
+  const eelgrass = [];
+  for (let i = 0; i < 28; i++) {
+    eelgrass.push({
+      x: 98 + decorRng() * 764,
+      y: 170 + decorRng() * 980,
+      blades: 3 + Math.floor(decorRng() * 3),
+      len: 18 + decorRng() * 22,
+      phase: decorRng() * Math.PI * 2
+    });
+  }
+
+  // Side shore boulders forming physical left/right walls
+  const shoreBoulders = [];
+  for (let y = 135; y < 1200; y += 54) {
+    shoreBoulders.push({
+      x: 24 + decorRng() * 36,
+      y: y + (decorRng() - 0.5) * 20,
+      rx: 28 + decorRng() * 22,
+      ry: 24 + decorRng() * 18,
+      shade: decorRng()
+    });
+    shoreBoulders.push({
+      x: WORLD_W - (24 + decorRng() * 36),
+      y: y + (decorRng() - 0.5) * 20,
+      rx: 28 + decorRng() * 22,
+      ry: 24 + decorRng() * 18,
+      shade: decorRng()
+    });
+  }
+
+  // Cattails & reeds along shores and islet edges
+  const cattails = [];
+  for (let y = 160; y < 1185; y += 46) {
+    if (decorRng() > 0.22) {
+      cattails.push({
+        x: 52 + decorRng() * 30,
+        y: y + (decorRng() - 0.5) * 14,
+        h: 30 + decorRng() * 20,
+        lean: (decorRng() - 0.3) * 0.4,
+        phase: decorRng() * Math.PI * 2,
+        hasHead: decorRng() > 0.25
+      });
+    }
+    if (decorRng() > 0.22) {
+      cattails.push({
+        x: WORLD_W - (52 + decorRng() * 30),
+        y: y + (decorRng() - 0.5) * 14,
+        h: 30 + decorRng() * 20,
+        lean: -(decorRng() - 0.3) * 0.4,
+        phase: decorRng() * Math.PI * 2,
+        hasHead: decorRng() > 0.25
+      });
+    }
+  }
+  // Islet flank cattails
+  const isletReeds = [
+    { x: 222, y: 632 }, { x: 238, y: 682 }, { x: 738, y: 635 }, { x: 722, y: 684 },
+    { x: 325, y: 1205 }, { x: 635, y: 1208 }, { x: 215, y: 1218 }, { x: 745, y: 1215 },
+    { x: 270, y: 122 }, { x: 690, y: 120 }, { x: 185, y: 132 }, { x: 775, y: 134 }
+  ].map((p, i) => ({
+    x: p.x,
+    y: p.y,
+    h: 28 + (i % 3) * 8,
+    lean: (i % 2 === 0 ? 1 : -1) * 0.18,
+    phase: i * 1.1,
+    hasHead: i % 2 === 0
+  }));
+  cattails.push(...isletReeds);
+
+  // Stars reflected gently in water
+  const waterStars = [];
+  for (let i = 0; i < 42; i++) {
+    waterStars.push({
+      x: 95 + decorRng() * 770,
+      y: 155 + decorRng() * 1005,
+      r: 0.9 + decorRng() * 1.8,
+      phase: decorRng() * Math.PI * 2
+    });
+  }
+
+  // Lanterns
+  const shoreLanterns = [
+    { x: 368, y: 1188, alwaysLit: true },
+    { x: 592, y: 1188, alwaysLit: true },
+    { x: 382, y: 118, alwaysLit: true },
+    { x: 578, y: 118, alwaysLit: true }
+  ];
+
+  // ---------- World Level Data Builder ----------
+  function createWorldEntities() {
+    // Pads & mossy stepping stones
+    const pads = [
+      // Row 1 (y = 1090): large steady lily pads
+      { id: "r1_1", row: 1, x: 180, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 0.4, phase: 0.2 },
+      { id: "r1_2", row: 1, x: 300, y: 1090, r: 46, kind: "pad", blossom: true, sinkable: false, notch: 1.8, phase: 1.1 },
+      { id: "r1_3", row: 1, x: 420, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 2.9, phase: 2.0 },
+      { id: "r1_4", row: 1, x: 540, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 4.1, phase: 2.7 },
+      { id: "r1_5", row: 1, x: 660, y: 1090, r: 46, kind: "pad", blossom: true, sinkable: false, notch: 5.2, phase: 3.4 },
+      { id: "r1_6", row: 1, x: 780, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 0.9, phase: 4.2 },
+
+      // Row 2 (y = 1005): mossy stepping stones
+      { id: "r2_1", row: 2, x: 205, y: 1005, r: 46, kind: "stone", blossom: false, sinkable: false, notch: 0.3, phase: 0.5 },
+      { id: "r2_2", row: 2, x: 345, y: 1005, r: 46, kind: "stone", blossom: false, sinkable: false, notch: 1.2, phase: 1.5 },
+      { id: "r2_3", row: 2, x: 480, y: 1005, r: 46, kind: "stone", blossom: false, sinkable: false, notch: 2.4, phase: 2.2 },
+      { id: "r2_4", row: 2, x: 615, y: 1005, r: 46, kind: "stone", blossom: false, sinkable: false, notch: 3.7, phase: 3.1 },
+      { id: "r2_5", row: 2, x: 755, y: 1005, r: 46, kind: "stone", blossom: false, sinkable: false, notch: 4.8, phase: 4.0 },
+
+      // Row 3 (y = 875): steady outer + center blossom, gentle sinkers between
+      { id: "r3_1", row: 3, x: 190, y: 875, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 1.1, phase: 0.7 },
+      { id: "r3_2", row: 3, x: 335, y: 875, r: 45, kind: "pad", blossom: false, sinkable: true, notch: 2.2, phase: 1.9 },
+      { id: "r3_3", row: 3, x: 480, y: 875, r: 47, kind: "pad", blossom: true, sinkable: false, notch: 3.5, phase: 2.8 },
+      { id: "r3_4", row: 3, x: 625, y: 875, r: 45, kind: "pad", blossom: false, sinkable: true, notch: 4.7, phase: 3.5 },
+      { id: "r3_5", row: 3, x: 770, y: 875, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 0.4, phase: 4.8 },
+
+      // Islet flank stepping stones
+      { id: "is_l", row: 4.5, x: 135, y: 660, r: 42, kind: "stone", blossom: false, sinkable: false, notch: 0.8, phase: 1.0 },
+      { id: "is_r", row: 4.5, x: 825, y: 660, r: 42, kind: "stone", blossom: false, sinkable: false, notch: 2.1, phase: 2.4 },
+
+      // Row 6 (y = 405): sinking pads (steady middle blossom for fairness!)
+      { id: "r6_1", row: 6, x: 205, y: 405, r: 45, kind: "pad", blossom: false, sinkable: true, notch: 0.6, phase: 0.3 },
+      { id: "r6_2", row: 6, x: 345, y: 405, r: 45, kind: "pad", blossom: false, sinkable: true, notch: 1.9, phase: 1.4 },
+      { id: "r6_3", row: 6, x: 480, y: 405, r: 47, kind: "pad", blossom: true, sinkable: false, notch: 3.2, phase: 2.5 },
+      { id: "r6_4", row: 6, x: 615, y: 405, r: 45, kind: "pad", blossom: false, sinkable: true, notch: 4.4, phase: 3.6 },
+      { id: "r6_5", row: 6, x: 755, y: 405, r: 45, kind: "pad", blossom: false, sinkable: true, notch: 5.7, phase: 4.7 },
+
+      // Row 8 (y = 195): final welcome lily pads before north bank
+      { id: "r8_1", row: 8, x: 195, y: 195, r: 46, kind: "pad", blossom: true, sinkable: false, notch: 0.7, phase: 0.5 },
+      { id: "r8_2", row: 8, x: 340, y: 195, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 2.0, phase: 1.7 },
+      { id: "r8_3", row: 8, x: 480, y: 195, r: 48, kind: "pad", blossom: true, sinkable: false, notch: 3.1, phase: 2.6 },
+      { id: "r8_4", row: 8, x: 620, y: 195, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 4.3, phase: 3.8 },
+      { id: "r8_5", row: 8, x: 765, y: 195, r: 46, kind: "pad", blossom: true, sinkable: false, notch: 5.5, phase: 4.5 }
+    ].map(p => ({
+      ...p,
+      standTime: 0,
+      sunk: false,
+      submergeTimer: 0,
+      dip: 0,
+      stoodThisFrame: false
+    }));
+
+    // Drifting logs (wrap around horizontal travel bounds)
+    const logs = [
+      // Row 4 (y = 790) moving RIGHT
+      { id: "l4_1", row: 4, x: 180, y: 790, w: 225, h: 58, vx: 60, moss: 0.1 },
+      { id: "l4_2", row: 4, x: 565, y: 790, w: 215, h: 58, vx: 60, moss: 0.6 },
+      { id: "l4_3", row: 4, x: 960, y: 790, w: 220, h: 58, vx: 60, moss: 0.35 },
+
+      // Row 5 (y = 528) moving LEFT
+      { id: "l5_1", row: 5, x: 240, y: 528, w: 210, h: 58, vx: -72, moss: 0.5 },
+      { id: "l5_2", row: 5, x: 640, y: 528, w: 210, h: 58, vx: -72, moss: 0.18 },
+      { id: "l5_3", row: 5, x: 1020, y: 528, w: 205, h: 58, vx: -72, moss: 0.72 },
+
+      // Row 7 (y = 320) moving RIGHT
+      { id: "l7_1", row: 7, x: 210, y: 320, w: 200, h: 58, vx: 78, moss: 0.42 },
+      { id: "l7_2", row: 7, x: 600, y: 320, w: 200, h: 58, vx: 78, moss: 0.08 },
+      { id: "l7_3", row: 7, x: 990, y: 320, w: 195, h: 58, vx: 78, moss: 0.65 }
+    ];
+
+    // Swimming hazards in open channels A, B, C, D
+    const hazards = [
+      { id: "h_a", kind: "pike", channel: "A", x: 250, y: 945, w: 86, h: 24, vx: 86, minX: 145, maxX: 815, phase: 0.4, snapTimer: 0 },
+      { id: "h_b", kind: "turtle", channel: "B", x: 700, y: 735, w: 66, h: 28, vx: -72, minX: 145, maxX: 815, phase: 1.3, snapTimer: 0.2 },
+      { id: "h_c", kind: "turtle", channel: "C", x: 280, y: 472, w: 66, h: 28, vx: 86, minX: 145, maxX: 815, phase: 2.1, snapTimer: 1.1 },
+      { id: "h_d", kind: "pike", channel: "D", x: 740, y: 266, w: 86, h: 24, vx: -112, minX: 145, maxX: 815, phase: 0.9, snapTimer: 0 }
+    ];
+
+    // Glowing fireflies
+    const fireflies = [
+      { id: "f1", x: 300, y: 1082, baseX: 300, baseY: 1082, phase: 0.2, caught: false },
+      { id: "f2", x: 660, y: 1082, baseX: 660, baseY: 1082, phase: 1.4, caught: false },
+      { id: "f3", x: 345, y: 996, baseX: 345, baseY: 996, phase: 2.1, caught: false },
+      { id: "f4", x: 480, y: 865, baseX: 480, baseY: 865, phase: 0.9, caught: false },
+      { id: "f5", x: 295, y: 655, baseX: 295, baseY: 655, phase: 3.1, caught: false },
+      { id: "f6", x: 665, y: 655, baseX: 665, baseY: 655, phase: 4.0, caught: false },
+      { id: "f7", x: 480, y: 396, baseX: 480, baseY: 396, phase: 1.8, caught: false },
+      { id: "f8", x: 205, y: 396, baseX: 205, baseY: 396, phase: 2.9, caught: false },
+      { id: "f9", x: 340, y: 185, baseX: 340, baseY: 185, phase: 0.6, caught: false },
+      { id: "f10", x: 620, y: 185, baseX: 620, baseY: 185, phase: 3.6, caught: false }
+    ];
+
+    return { pads, logs, hazards, fireflies };
+  }
+
+  // ---------- Game State ----------
+  let game = null;
+  let bestTime = null;
+  let loopStopped = false;
+  let rafId = null;
+  let lastFrameTime = performance.now();
+
+  function makeInitialPlayer() {
+    return {
+      x: SPAWN.x,
+      y: SPAWN.y,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      facing: -Math.PI / 2,
+      hopPhase: 0,
+      hopping: false,
+      leaping: false,
+      leapTimer: 0,
+      leapCooldown: 0,
+      leapDirX: 0,
+      leapDirY: -1,
+      tongueTimer: 0,
+      tongueTarget: null,
+      invuln: 0,
+      hurtTimer: 0,
+      squash: 1,
+      onSurface: "bank",
+      ridingLogId: null,
+      blinkTimer: 2.2
+    };
+  }
+
+  function resetGame(startScene = "title") {
+    const ents = createWorldEntities();
+    game = {
+      scene: startScene,
+      time: 0,
+      playTime: 0,
+      score: 0,
+      lives: MAX_LIVES,
+      maxLives: MAX_LIVES,
+      checkpointReached: false,
+      checkpointX: SPAWN.x,
+      checkpointY: SPAWN.y,
+      leaps: 0,
+      firefliesCaught: 0,
+      totalFireflies: ents.fireflies.length,
+      bestProgress: 0,
+      cameraY: WORLD_H - VIEW_H,
+      screenShake: 0,
+      lostReason: "drowned",
+      player: makeInitialPlayer(),
+      pads: ents.pads,
+      logs: ents.logs,
+      hazards: ents.hazards,
+      fireflies: ents.fireflies,
+      ripples: [],
+      particles: [],
+      ambientFireflies: Array.from({ length: 14 }, (_, i) => ({
+        x: 90 + (i * 63) % 780,
+        y: 80 + (i * 97) % 1180,
+        phase: i * 0.9,
+        vx: (i % 2 === 0 ? 1 : -1) * (8 + (i % 4) * 3)
+      }))
+    };
+  }
+
+  resetGame("title");
+
+  // ---------- Effects Helpers ----------
+  function spawnRipple(x, y, maxR = 46, color = "rgba(180,232,248,0.52)", dur = 0.75) {
+    game.ripples.push({ x, y, r: 8, maxR, t: 0, dur, color });
+  }
+
+  function spawnSplashParticles(x, y, count = 14, color = "#b4ebff") {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 45 + Math.random() * 115;
+      game.particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 35,
+        z: 4,
+        vz: 75 + Math.random() * 90,
+        r: 2.5 + Math.random() * 3.2,
+        t: 0,
+        dur: 0.42 + Math.random() * 0.3,
+        color,
+        kind: "drop"
+      });
+    }
+  }
+
+  function spawnSparkles(x, y, count = 12, color = "#fff28f") {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 30 + Math.random() * 85;
+      game.particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 20,
+        z: 10,
+        vz: 40 + Math.random() * 55,
+        r: 2.4 + Math.random() * 2.5,
+        t: 0,
+        dur: 0.48 + Math.random() * 0.35,
+        color,
+        kind: "spark"
+      });
+    }
+  }
+
+  // ---------- Support & Collision Checks ----------
+  function findSupport(x, y, r = FROG_RADIUS) {
+    // South bank
+    if (y >= SOUTH_BANK_Y - 6 && x >= WALL_LEFT - 10 && x <= WALL_RIGHT + 10) {
+      return { kind: "bank", id: "south", vx: 0 };
+    }
+    // North bank
+    if (y <= NORTH_BANK_Y + 6 && x >= WALL_LEFT - 10 && x <= WALL_RIGHT + 10) {
+      return { kind: "bank", id: "north", vx: 0 };
+    }
+    // Mid-pond checkpoint islet
+    if (
+      x >= ISLET.x - 10 && x <= ISLET.x + ISLET.w + 10 &&
+      y >= ISLET.y - 8 && y <= ISLET.y + ISLET.h + 8
+    ) {
+      // Rounded corners feel
+      const cx = Math.max(ISLET.x + 28, Math.min(ISLET.x + ISLET.w - 28, x));
+      const cy = Math.max(ISLET.y + 28, Math.min(ISLET.y + ISLET.h - 28, y));
+      const dx = x - cx;
+      const dy = y - cy;
+      if (dx * dx + dy * dy <= 42 * 42) {
+        return { kind: "islet", id: "islet", vx: 0 };
+      }
+    }
+    // Static / sinking pads & stepping stones
+    for (let i = 0; i < game.pads.length; i++) {
+      const p = game.pads[i];
+      if (p.sunk) continue;
+      const dx = x - p.x;
+      const dy = y - p.y;
+      const reach = p.r + PAD_GRACE;
+      if (dx * dx + dy * dy <= reach * reach) {
+        return { kind: p.kind, id: p.id, vx: 0, pad: p };
+      }
+    }
+    // Drifting logs
+    for (let i = 0; i < game.logs.length; i++) {
+      const l = game.logs[i];
+      if (
+        x >= l.x - l.w * 0.5 - LOG_GRACE &&
+        x <= l.x + l.w * 0.5 + LOG_GRACE &&
+        y >= l.y - l.h * 0.5 - LOG_GRACE &&
+        y <= l.y + l.h * 0.5 + LOG_GRACE
+      ) {
+        return { kind: "log", id: l.id, vx: l.vx, log: l };
+      }
+    }
+    return null;
+  }
+
+  function findHazardHit(x, y, z) {
+    if (z >= 20) return null; // airborne power leap clears pike and turtles!
+    for (let i = 0; i < game.hazards.length; i++) {
+      const h = game.hazards[i];
+      const halfW = h.w * 0.42;
+      const halfH = h.h * 0.56;
+      if (
+        Math.abs(x - h.x) <= halfW + FROG_RADIUS * 0.72 &&
+        Math.abs(y - h.y) <= halfH + FROG_RADIUS * 0.72
+      ) {
+        return h;
+      }
+    }
+    return null;
+  }
+
+  // ---------- Movement & Gameplay Update ----------
+  function getMoveInput() {
+    let dx = 0;
+    let dy = 0;
+    if (keysDown.has("ArrowLeft") || keysDown.has("KeyA")) dx -= 1;
+    if (keysDown.has("ArrowRight") || keysDown.has("KeyD")) dx += 1;
+    if (keysDown.has("ArrowUp") || keysDown.has("KeyW")) dy -= 1;
+    if (keysDown.has("ArrowDown") || keysDown.has("KeyS")) dy += 1;
+
+    if (touchControlsActive && (Math.abs(touchVector.x) > 0.1 || Math.abs(touchVector.y) > 0.1)) {
+      dx = touchVector.x;
+      dy = touchVector.y;
+    }
+
+    const len = Math.hypot(dx, dy);
+    if (len > 1) { dx /= len; dy /= len; }
+    return { dx, dy, moving: len > 0.05 };
+  }
+
+  function tryTongueSnatch(range = 82) {
+    const p = game.player;
+    let best = null;
+    let bestD = range;
+    for (let i = 0; i < game.fireflies.length; i++) {
+      const f = game.fireflies[i];
+      if (f.caught) continue;
+      const d = Math.hypot(f.x - p.x, f.y - p.y);
+      if (d < bestD) {
+        bestD = d;
+        best = f;
+      }
+    }
+    if (best) {
+      best.caught = true;
+      p.tongueTimer = 0.2;
+      p.tongueTarget = { x: best.x, y: best.y };
+      game.firefliesCaught += 1;
+      game.score += 100;
+      spawnSparkles(best.x, best.y, 14, "#fbff8d");
+      sfxFirefly();
+      return true;
+    }
+    return false;
+  }
+
+  function triggerPowerLeap() {
+    const p = game.player;
+    if (p.leaping || p.leapCooldown > 0 || p.hurtTimer > 0) return false;
+    const inp = getMoveInput();
+    let dirX = inp.moving ? inp.dx : Math.cos(p.facing);
+    let dirY = inp.moving ? inp.dy : Math.sin(p.facing);
+    const len = Math.hypot(dirX, dirY);
+    if (len < 0.05) { dirX = 0; dirY = -1; }
+    else { dirX /= len; dirY /= len; }
+
+    p.leaping = true;
+    p.leapTimer = LEAP_DURATION;
+    p.leapCooldown = LEAP_COOLDOWN + LEAP_DURATION * 0.35;
+    p.leapDirX = dirX;
+    p.leapDirY = dirY;
+    p.facing = Math.atan2(dirY, dirX);
+    p.ridingLogId = null;
+    p.squash = 0.78;
+    game.leaps += 1;
+    spawnRipple(p.x, p.y, 34, "rgba(180,240,255,0.55)", 0.55);
+    tryTongueSnatch(110);
+    sfxLeap();
+    return true;
+  }
+
+  function hurtPlayer(reason) {
+    const p = game.player;
+    if (p.invuln > 0 || p.hurtTimer > 0 || game.scene !== "play") return;
+    game.lives -= 1;
+    game.screenShake = 9;
+    game.lostReason = reason;
+    spawnSplashParticles(p.x, p.y, 18, reason === "drowned" ? "#9de5ff" : "#ffd2a1");
+    spawnRipple(p.x, p.y, 68, "rgba(210,246,255,0.75)", 0.9);
+    if (reason === "drowned") sfxSplash();
+    else sfxHurt();
+
+    if (game.lives <= 0) {
+      game.scene = "lost";
+      p.hurtTimer = 0.6;
+      return;
+    }
+
+    p.hurtTimer = 0.45;
+    p.leaping = false;
+    p.leapTimer = 0;
+    p.hopping = false;
+    p.z = 0;
+    p.invuln = 1.6;
+  }
+
+  function respawnAtCheckpoint() {
+    const p = game.player;
+    p.x = game.checkpointX;
+    p.y = game.checkpointY;
+    p.z = 0;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = -Math.PI / 2;
+    p.hopping = false;
+    p.leaping = false;
+    p.leapTimer = 0;
+    p.squash = 1.25;
+    p.ridingLogId = null;
+    // Reset sinking pads gently so respawn never traps the player
+    for (const pad of game.pads) {
+      if (pad.sinkable) {
+        pad.sunk = false;
+        pad.standTime = 0;
+        pad.submergeTimer = 0;
+        pad.dip = 0;
+      }
+    }
+    spawnRipple(p.x, p.y, 48, "rgba(255,230,150,0.65)", 0.7);
+  }
+
+  function startGame() {
+    resetGame("play");
+    sfxHop();
+  }
+
+  function updateWorldEntities(dt) {
+    // Drifting logs wrap cleanly
+    const wrapMin = -180;
+    const wrapMax = WORLD_W + 180;
+    for (let i = 0; i < game.logs.length; i++) {
+      const l = game.logs[i];
+      l.x += l.vx * dt;
+      if (l.vx > 0 && l.x > wrapMax) l.x -= (wrapMax - wrapMin);
+      if (l.vx < 0 && l.x < wrapMin) l.x += (wrapMax - wrapMin);
+    }
+
+    // Swimming hazards patrol back and forth
+    for (let i = 0; i < game.hazards.length; i++) {
+      const h = game.hazards[i];
+      h.x += h.vx * dt;
+      h.phase += dt * (h.kind === "pike" ? 7.5 : 4.2);
+      if (h.kind === "turtle") h.snapTimer += dt;
+      if (h.x > h.maxX) {
+        h.x = h.maxX;
+        h.vx = -Math.abs(h.vx);
+      } else if (h.x < h.minX) {
+        h.x = h.minX;
+        h.vx = Math.abs(h.vx);
+      }
+    }
+
+    // Sinking lily pads
+    for (let i = 0; i < game.pads.length; i++) {
+      const pad = game.pads[i];
+      pad.phase += dt * 1.4;
+      if (!pad.sinkable) continue;
+      if (pad.sunk) {
+        pad.submergeTimer -= dt;
+        pad.dip = Math.min(1, pad.dip + dt * 4);
+        if (pad.submergeTimer <= 0) {
+          pad.sunk = false;
+          pad.standTime = 0;
+          spawnRipple(pad.x, pad.y, 52, "rgba(180,235,245,0.45)", 0.7);
+        }
+      } else if (pad.stoodThisFrame) {
+        pad.standTime += dt;
+        pad.dip = Math.min(0.75, pad.standTime / 1.35 * 0.75);
+        if (pad.standTime >= 1.35) {
+          pad.sunk = true;
+          pad.submergeTimer = 2.1;
+          spawnRipple(pad.x, pad.y, 56, "rgba(175,235,250,0.65)", 0.8);
+        }
+      } else {
+        pad.standTime = Math.max(0, pad.standTime - dt * 0.9);
+        pad.dip = Math.max(0, pad.dip - dt * 2.2);
+      }
+      pad.stoodThisFrame = false;
+    }
+
+    // Fireflies bob gracefully
+    for (let i = 0; i < game.fireflies.length; i++) {
+      const f = game.fireflies[i];
+      if (f.caught) continue;
+      f.phase += dt * 2.4;
+      f.x = f.baseX + Math.sin(f.phase * 0.9) * 14;
+      f.y = f.baseY + Math.cos(f.phase * 1.3) * 9;
+    }
+
+    // Ambient decorative fireflies
+    for (const af of game.ambientFireflies) {
+      af.phase += dt * 1.7;
+      af.x += af.vx * dt;
+      if (af.x < 70) { af.x = 70; af.vx = Math.abs(af.vx); }
+      if (af.x > WORLD_W - 70) { af.x = WORLD_W - 70; af.vx = -Math.abs(af.vx); }
+    }
+
+    // Ripples
+    for (let i = game.ripples.length - 1; i >= 0; i--) {
+      const r = game.ripples[i];
+      r.t += dt;
+      r.r = 8 + (r.maxR - 8) * (r.t / r.dur);
+      if (r.t >= r.dur) game.ripples.splice(i, 1);
+    }
+
+    // Particles
+    for (let i = game.particles.length - 1; i >= 0; i--) {
+      const pt = game.particles[i];
+      pt.t += dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.z = Math.max(0, pt.z + pt.vz * dt);
+      pt.vz -= (pt.kind === "drop" ? 310 : 75) * dt;
+      if (pt.t >= pt.dur) game.particles.splice(i, 1);
+    }
+  }
+
+  function update(dt) {
+    game.time += dt;
+    if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - dt * 28);
+
+    // Handle one-shot queued actions
+    const enterPressed = keyQueue.has("Enter");
+    const spacePressed = keyQueue.has("Space") || touchLeap;
+    touchLeap = false;
+    keyQueue.clear();
+
+    if (game.scene === "title") {
+      updateWorldEntities(dt);
+      game.player.blinkTimer -= dt;
+      if (game.player.blinkTimer < -0.14) game.player.blinkTimer = 2.4 + Math.random() * 1.8;
+      if (enterPressed || spacePressed) startGame();
+      return;
+    }
+
+    if (game.scene === "won" || game.scene === "lost") {
+      updateWorldEntities(dt);
+      if (game.scene === "won") {
+        // Joyful celebratory hops!
+        game.player.z = Math.abs(Math.sin(game.time * 5.2)) * 22;
+        game.player.hopPhase = (game.time * 2.6) % 1;
+        if (Math.random() < dt * 3.5) {
+          spawnSparkles(GOAL.cx + (Math.random() - 0.5) * 200, GOAL.cy + (Math.random() - 0.5) * 80, 6, "#ffe98c");
+        }
+      }
+      if (enterPressed) startGame();
+      return;
+    }
+
+    // Active play
+    game.playTime += dt;
+    const p = game.player;
+
+    p.blinkTimer -= dt;
+    if (p.blinkTimer < -0.14) p.blinkTimer = 2.6 + Math.random() * 1.9;
+    if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+    if (p.leapCooldown > 0) p.leapCooldown = Math.max(0, p.leapCooldown - dt);
+    if (p.tongueTimer > 0) p.tongueTimer = Math.max(0, p.tongueTimer - dt);
+    p.squash += (1 - p.squash) * Math.min(1, dt * 14);
+
+    if (p.hurtTimer > 0) {
+      p.hurtTimer -= dt;
+      updateWorldEntities(dt);
+      if (p.hurtTimer <= 0 && game.lives > 0) respawnAtCheckpoint();
+      return;
+    }
+
+    // Update logs, pads, hazards first so support carry velocity matches current frame
+    const prevLogPos = {};
+    for (const l of game.logs) prevLogPos[l.id] = l.x;
+    updateWorldEntities(dt);
+
+    // Carry frog if standing on a drifting log
+    if (!p.leaping && p.ridingLogId) {
+      const log = game.logs.find(l => l.id === p.ridingLogId);
+      if (log) {
+        let delta = log.x - prevLogPos[log.id];
+        if (Math.abs(delta) < 120) {
+          p.x += delta;
+        }
+      }
+    }
+
+    // Power leap trigger
+    if (spacePressed || keysDown.has("Space")) {
+      triggerPowerLeap();
+    }
+
+    // Move frog
+    const inp = getMoveInput();
+    if (p.leaping) {
+      p.leapTimer -= dt;
+      const frac = 1 - Math.max(0, p.leapTimer / LEAP_DURATION);
+      p.z = Math.sin(frac * Math.PI) * LEAP_HEIGHT;
+      p.vx = p.leapDirX * LEAP_SPEED;
+      p.vy = p.leapDirY * LEAP_SPEED;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.hopping = true;
+      p.hopPhase = frac;
+      if (p.leapTimer <= 0) {
+        p.leaping = false;
+        p.z = 0;
+        p.squash = 0.72;
+        spawnRipple(p.x, p.y, 44, "rgba(185,238,255,0.58)", 0.65);
+      }
+    } else if (inp.moving) {
+      const prevPhase = p.hopPhase;
+      p.hopPhase = (p.hopPhase + dt / HOP_STRIDE_TIME) % 1;
+      if (p.hopPhase < prevPhase) {
+        sfxHop();
+        p.squash = 0.85;
+        spawnRipple(p.x, p.y, 26, "rgba(175,230,248,0.34)", 0.48);
+      }
+      p.vx = inp.dx * HOP_SPEED;
+      p.vy = inp.dy * HOP_SPEED;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.facing = Math.atan2(inp.dy, inp.dx);
+      p.hopping = true;
+      p.z = Math.sin(p.hopPhase * Math.PI) * 18;
+    } else {
+      p.vx = 0;
+      p.vy = 0;
+      p.hopping = false;
+      p.hopPhase = 0;
+      p.z = Math.max(0, p.z - dt * 110);
+    }
+
+    // Wall constraints (left & right rocky cattail shores, top/bottom edges)
+    p.x = Math.max(WALL_LEFT + FROG_RADIUS, Math.min(WALL_RIGHT - FROG_RADIUS, p.x));
+    p.y = Math.max(46, Math.min(WORLD_H - 36, p.y));
+
+    // Check progress score
+    const progress = Math.max(0, Math.min(1, (SPAWN.y - p.y) / (SPAWN.y - GOAL.cy)));
+    if (progress > game.bestProgress) {
+      const gain = Math.floor((progress - game.bestProgress) * 500);
+      if (gain > 0) game.score += gain;
+      game.bestProgress = progress;
+    }
+
+    // Check firefly snatch (auto-tongue when close!)
+    tryTongueSnatch(64);
+
+    // Check ground support
+    const support = findSupport(p.x, p.y);
+    if (support) {
+      p.onSurface = support.kind;
+      p.ridingLogId = support.kind === "log" ? support.id : null;
+      if (support.pad && !p.leaping) {
+        support.pad.stoodThisFrame = true;
+      }
+    } else {
+      p.onSurface = "water";
+      p.ridingLogId = null;
+    }
+
+    // Checkpoint activation on mid-pond islet
+    if (
+      !game.checkpointReached &&
+      p.y >= ISLET.y - 6 && p.y <= ISLET.y + ISLET.h + 6 &&
+      p.x >= ISLET.x && p.x <= ISLET.x + ISLET.w
+    ) {
+      game.checkpointReached = true;
+      game.checkpointX = CHECKPOINT_POS.x;
+      game.checkpointY = CHECKPOINT_POS.y;
+      game.score += 200;
+      spawnSparkles(CHECKPOINT_POS.x, CHECKPOINT_POS.y - 16, 18, "#ffd97d");
+      sfxCheckpoint();
+    }
+
+    // Goal check (Lotus Shrine!)
+    if (
+      p.x >= GOAL.x - 10 && p.x <= GOAL.x + GOAL.w + 10 &&
+      p.y >= GOAL.y - 10 && p.y <= GOAL.y + GOAL.h + 12
+    ) {
+      game.scene = "won";
+      game.score += 500 + game.lives * 150;
+      if (bestTime === null || game.playTime < bestTime) bestTime = game.playTime;
+      spawnSparkles(GOAL.cx, GOAL.cy, 26, "#ffe985");
+      sfxWin();
+      return;
+    }
+
+    // Hazard collision (active whenever not high in a power leap and not invulnerable)
+    const hazardHit = findHazardHit(p.x, p.y, p.z);
+    if (hazardHit) {
+      hurtPlayer(hazardHit.kind);
+      return;
+    }
+
+    // Drowning check: water kills if not power-leaping and not mid-grace hop over a small gap
+    const smallHopGrace = p.hopping && !p.leaping && p.z >= 9.5;
+    if (!support && !p.leaping && !smallHopGrace) {
+      hurtPlayer("drowned");
+      return;
+    }
+
+    // Smooth camera tracking vertically
+    const targetCamY = Math.max(0, Math.min(WORLD_H - VIEW_H, p.y - VIEW_H * 0.6));
+    game.cameraY += (targetCamY - game.cameraY) * Math.min(1, dt * 6.5);
+  }
+
+  // ---------- Drawing Functions (shared by play, map & cast views) ----------
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function drawWater(c, t) {
+    // Rich nocturnal water gradient with moonlight pool
+    const g = c.createLinearGradient(0, 0, 0, WORLD_H);
+    g.addColorStop(0, "#103247");
+    g.addColorStop(0.28, "#16445c");
+    g.addColorStop(0.6, "#0f3145");
+    g.addColorStop(1, "#092131");
+    c.fillStyle = g;
+    c.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Broad silvery moon reflection corridor
+    const moonGrad = c.createRadialGradient(480, 320, 40, 480, 520, 520);
+    moonGrad.addColorStop(0, "rgba(155, 215, 238, 0.24)");
+    moonGrad.addColorStop(0.45, "rgba(92, 162, 194, 0.11)");
+    moonGrad.addColorStop(1, "rgba(10, 32, 48, 0)");
+    c.fillStyle = moonGrad;
+    c.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Submerged rocks
+    for (const sr of submergedRocks) {
+      c.save();
+      c.translate(sr.x, sr.y);
+      c.rotate(sr.rot);
+      c.fillStyle = `rgba(6, 20, 30, ${sr.alpha})`;
+      c.beginPath();
+      c.ellipse(0, 0, sr.rx, sr.ry, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // Swaying eelgrass silhouettes underwater
+    c.save();
+    c.lineCap = "round";
+    for (const eg of eelgrass) {
+      for (let b = 0; b < eg.blades; b++) {
+        const sway = Math.sin(t * 1.4 + eg.phase + b * 0.7) * 8;
+        const bx = eg.x + (b - eg.blades * 0.5) * 6;
+        c.strokeStyle = "rgba(30, 86, 84, 0.32)";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(bx, eg.y);
+        c.quadraticCurveTo(bx + sway * 0.6, eg.y - eg.len * 0.5, bx + sway, eg.y - eg.len);
+        c.stroke();
+      }
+    }
+    c.restore();
+
+    // Moonlit shimmer bands drifting gently
+    for (let i = 0; i < 20; i++) {
+      const y = 170 + i * 51;
+      const shift = Math.sin(t * 0.8 + i * 0.9) * 28;
+      const w = 120 + Math.sin(i * 1.7 + t * 0.6) * 55;
+      c.fillStyle = `rgba(170, 224, 245, ${0.06 + (i % 3) * 0.02})`;
+      roundRectPath(c, 480 + shift - w * 0.5, y, w, 5, 3);
+      c.fill();
+    }
+
+    // Reflected twinkling stars
+    for (const st of waterStars) {
+      const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2 + st.phase));
+      c.fillStyle = `rgba(220, 242, 255, ${tw})`;
+      c.beginPath();
+      c.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Subtle current lines for log rows so players read drift direction instantly
+    c.save();
+    c.strokeStyle = "rgba(150, 215, 238, 0.14)";
+    c.lineWidth = 2;
+    const rows = [
+      { y: 790, dir: 1 },
+      { y: 528, dir: -1 },
+      { y: 320, dir: 1 }
+    ];
+    for (const row of rows) {
+      for (let i = 0; i < 6; i++) {
+        const offset = ((t * 48 * row.dir + i * 165) % 990 + 990) % 990 - 40;
+        c.beginPath();
+        c.moveTo(offset, row.y - 22);
+        c.lineTo(offset + 44, row.y - 22);
+        c.moveTo(offset + 25, row.y + 22);
+        c.lineTo(offset + 66, row.y + 22);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  function drawShoreBanks(c, t) {
+    // South bank
+    const sg = c.createLinearGradient(0, SOUTH_BANK_Y - 10, 0, WORLD_H);
+    sg.addColorStop(0, COL.bankEdge);
+    sg.addColorStop(0.14, COL.bankMoss);
+    sg.addColorStop(0.42, COL.bankTop);
+    sg.addColorStop(1, COL.bankDark);
+    c.fillStyle = sg;
+    c.fillRect(0, SOUTH_BANK_Y, WORLD_W, WORLD_H - SOUTH_BANK_Y);
+
+    // Shoreline foam line south
+    c.fillStyle = "rgba(170, 224, 240, 0.25)";
+    c.beginPath();
+    c.moveTo(0, SOUTH_BANK_Y + 2);
+    for (let x = 0; x <= WORLD_W; x += 40) {
+      c.lineTo(x, SOUTH_BANK_Y + Math.sin(x * 0.04 + t * 1.5) * 3);
+    }
+    c.lineTo(WORLD_W, SOUTH_BANK_Y + 10);
+    c.lineTo(0, SOUTH_BANK_Y + 10);
+    c.closePath();
+    c.fill();
+
+    // Small wooden start pier at center of south bank
+    c.fillStyle = "rgba(0,0,0,0.28)";
+    roundRectPath(c, 434, SOUTH_BANK_Y - 8, 92, 62, 6);
+    c.fill();
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = i % 2 === 0 ? "#6a4a31" : "#5c3f29";
+      roundRectPath(c, 438, SOUTH_BANK_Y - 10 + i * 11, 84, 9, 2);
+      c.fill();
+      c.strokeStyle = "#3a2517";
+      c.lineWidth = 1;
+      c.stroke();
+    }
+
+    // North bank
+    const ng = c.createLinearGradient(0, 0, 0, NORTH_BANK_Y + 8);
+    ng.addColorStop(0, COL.bankDark);
+    ng.addColorStop(0.6, COL.bankTop);
+    ng.addColorStop(0.88, COL.bankMoss);
+    ng.addColorStop(1, COL.bankEdge);
+    c.fillStyle = ng;
+    c.fillRect(0, 0, WORLD_W, NORTH_BANK_Y);
+
+    // Stone shoreline terrace north
+    c.fillStyle = "#5a6868";
+    roundRectPath(c, 376, NORTH_BANK_Y - 38, 208, 42, 10);
+    c.fill();
+    c.strokeStyle = "#889a9b";
+    c.lineWidth = 2;
+    c.stroke();
+
+    // North water edge foam
+    c.fillStyle = "rgba(175, 228, 245, 0.28)";
+    c.beginPath();
+    c.moveTo(0, NORTH_BANK_Y - 2);
+    for (let x = 0; x <= WORLD_W; x += 40) {
+      c.lineTo(x, NORTH_BANK_Y + Math.sin(x * 0.04 - t * 1.4) * 3);
+    }
+    c.lineTo(WORLD_W, NORTH_BANK_Y + 7);
+    c.lineTo(0, NORTH_BANK_Y + 7);
+    c.closePath();
+    c.fill();
+
+    // Left & Right solid shoreline walls (dark grassy bank strip)
+    c.fillStyle = "#183329";
+    c.fillRect(0, NORTH_BANK_Y - 10, WALL_LEFT - 10, SOUTH_BANK_Y - NORTH_BANK_Y + 20);
+    c.fillRect(WALL_RIGHT + 10, NORTH_BANK_Y - 10, WORLD_W - WALL_RIGHT, SOUTH_BANK_Y - NORTH_BANK_Y + 20);
+
+    // Shore boulders along both sides
+    for (const b of shoreBoulders) {
+      c.save();
+      c.translate(b.x, b.y);
+      c.fillStyle = "rgba(0,0,0,0.28)";
+      c.beginPath();
+      c.ellipse(3, 5, b.rx, b.ry, 0, 0, Math.PI * 2);
+      c.fill();
+      const bg = c.createRadialGradient(-b.rx * 0.25, -b.ry * 0.3, 4, 0, 0, b.rx);
+      bg.addColorStop(0, b.shade > 0.5 ? "#7a8d92" : "#6b7e7f");
+      bg.addColorStop(0.65, "#425357");
+      bg.addColorStop(1, "#273538");
+      c.fillStyle = bg;
+      c.beginPath();
+      c.ellipse(0, 0, b.rx, b.ry, 0, 0, Math.PI * 2);
+      c.fill();
+      // Moss cap
+      c.fillStyle = "rgba(62, 128, 76, 0.55)";
+      c.beginPath();
+      c.ellipse(-b.rx * 0.15, -b.ry * 0.28, b.rx * 0.55, b.ry * 0.34, -0.2, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  }
+
+  function drawIslet(c, t, lit) {
+    // Water shadow ring around islet
+    c.fillStyle = "rgba(5, 18, 28, 0.42)";
+    roundRectPath(c, ISLET.x - 4, ISLET.y + 6, ISLET.w + 8, ISLET.h + 4, 48);
+    c.fill();
+
+    // Rim ripple
+    const pulse = Math.sin(t * 2) * 3;
+    c.strokeStyle = "rgba(170, 226, 240, 0.25)";
+    c.lineWidth = 2;
+    roundRectPath(c, ISLET.x - 6 - pulse, ISLET.y - 6 - pulse, ISLET.w + 12 + pulse * 2, ISLET.h + 12 + pulse * 2, 52);
+    c.stroke();
+
+    // Mud/stone rim
+    c.fillStyle = "#485449";
+    roundRectPath(c, ISLET.x, ISLET.y, ISLET.w, ISLET.h, 44);
+    c.fill();
+
+    // Lush mossy turf
+    const ig = c.createRadialGradient(480, ISLET.y + 42, 30, 480, ISLET.y + 55, 290);
+    ig.addColorStop(0, "#4c8b55");
+    ig.addColorStop(0.65, "#2f6440");
+    ig.addColorStop(1, "#224a34");
+    c.fillStyle = ig;
+    roundRectPath(c, ISLET.x + 8, ISLET.y + 6, ISLET.w - 16, ISLET.h - 14, 38);
+    c.fill();
+
+    // Central stone stepping path
+    const stones = [
+      { x: 430, y: 658, rx: 28, ry: 18 },
+      { x: 480, y: 660, rx: 32, ry: 20 },
+      { x: 530, y: 658, rx: 28, ry: 18 },
+      { x: 480, y: 626, rx: 26, ry: 15 },
+      { x: 480, y: 692, rx: 26, ry: 14 }
+    ];
+    for (const s of stones) {
+      c.fillStyle = "#6c7f82";
+      c.beginPath();
+      c.ellipse(s.x, s.y, s.rx, s.ry, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#8aa0a2";
+      c.beginPath();
+      c.ellipse(s.x - 4, s.y - 3, s.rx * 0.65, s.ry * 0.52, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Checkpoint lantern on northern edge of islet path
+    drawLantern(c, 480, 622, lit, t, 1.15);
+  }
+
+  function drawLantern(c, x, y, lit, t, scale = 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(scale, scale);
+
+    // Warm ground glow if lit
+    if (lit) {
+      const flicker = 0.92 + Math.sin(t * 7 + x) * 0.08;
+      const glow = c.createRadialGradient(0, -10, 4, 0, -10, 74 * flicker);
+      glow.addColorStop(0, "rgba(255, 224, 128, 0.55)");
+      glow.addColorStop(0.45, "rgba(255, 166, 62, 0.2)");
+      glow.addColorStop(1, "rgba(255, 140, 40, 0)");
+      c.fillStyle = glow;
+      c.beginPath();
+      c.arc(0, -10, 74 * flicker, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Stone pedestal
+    c.fillStyle = "rgba(0,0,0,0.32)";
+    c.beginPath();
+    c.ellipse(0, 6, 15, 7, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#5d6d70";
+    roundRectPath(c, -11, -2, 22, 9, 3);
+    c.fill();
+    c.fillStyle = "#768789";
+    roundRectPath(c, -6, -12, 12, 12, 2);
+    c.fill();
+
+    // Lantern chamber
+    c.fillStyle = lit ? "#ffe799" : "#3a4c54";
+    roundRectPath(c, -9, -25, 18, 14, 3);
+    c.fill();
+    c.strokeStyle = "#3c4b4e";
+    c.lineWidth = 2;
+    c.stroke();
+    if (lit) {
+      c.fillStyle = "#fff9da";
+      c.beginPath();
+      c.arc(0, -18, 4.5, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Curved pagoda stone cap
+    c.fillStyle = "#48595c";
+    c.beginPath();
+    c.moveTo(-16, -24);
+    c.quadraticCurveTo(0, -37, 16, -24);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#7a8d8f";
+    c.beginPath();
+    c.arc(0, -32, 3.2, 0, Math.PI * 2);
+    c.fill();
+
+    c.restore();
+  }
+
+  function drawLotusShrine(c, t) {
+    c.save();
+    c.translate(GOAL.cx, GOAL.cy);
+
+    // Radiant golden aura
+    const pulse = 0.92 + Math.sin(t * 2.8) * 0.08;
+    const gg = c.createRadialGradient(0, 0, 12, 0, 0, 120 * pulse);
+    gg.addColorStop(0, "rgba(255, 244, 175, 0.56)");
+    gg.addColorStop(0.5, "rgba(255, 198, 92, 0.22)");
+    gg.addColorStop(1, "rgba(255, 175, 65, 0)");
+    c.fillStyle = gg;
+    c.beginPath();
+    c.arc(0, 0, 120 * pulse, 0, Math.PI * 2);
+    c.fill();
+
+    // Glowing water-lotus arch platform
+    c.fillStyle = "rgba(0,0,0,0.28)";
+    c.beginPath();
+    c.ellipse(0, 8, 66, 36, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Concentric golden shimmer ring
+    c.strokeStyle = `rgba(255, 232, 148, ${0.45 + Math.sin(t * 3.5) * 0.25})`;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(0, 4, 58 + Math.sin(t * 2.6) * 4, 30 + Math.sin(t * 2.6) * 2, 0, 0, Math.PI * 2);
+    c.stroke();
+
+    // Giant blooming lotus flower petals
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI * 2 * i) / 10 + t * 0.08;
+      c.save();
+      c.rotate(a);
+      c.fillStyle = i % 2 === 0 ? "#ffe5a3" : "#ffd0e0";
+      c.beginPath();
+      c.moveTo(0, -10);
+      c.quadraticCurveTo(11, -30, 0, -48);
+      c.quadraticCurveTo(-11, -30, 0, -10);
+      c.fill();
+      c.restore();
+    }
+    // Inner glowing heart
+    const cg = c.createRadialGradient(0, 0, 3, 0, 0, 20);
+    cg.addColorStop(0, "#ffffff");
+    cg.addColorStop(0.5, "#ffe488");
+    cg.addColorStop(1, "#ffae47");
+    c.fillStyle = cg;
+    c.beginPath();
+    c.arc(0, 0, 18, 0, Math.PI * 2);
+    c.fill();
+
+    // Wooden shrine gate pillars behind lotus
+    c.fillStyle = "#8a2f2b";
+    roundRectPath(c, -66, -54, 14, 70, 4);
+    c.fill();
+    roundRectPath(c, 52, -54, 14, 70, 4);
+    c.fill();
+    // Crossbeams
+    c.fillStyle = "#9d3933";
+    roundRectPath(c, -78, -42, 156, 10, 3);
+    c.fill();
+    c.fillStyle = "#b0453c";
+    c.beginPath();
+    c.moveTo(-88, -56);
+    c.quadraticCurveTo(0, -68, 88, -56);
+    c.lineTo(84, -46);
+    c.quadraticCurveTo(0, -56, -84, -46);
+    c.closePath();
+    c.fill();
+    // Gold cap accents
+    c.fillStyle = "#ffd670";
+    c.fillRect(-10, -57, 20, 9);
+
+    c.restore();
+  }
+
+  function drawPad(c, pad, t, overrideDip = null, overrideSunk = false) {
+    const dip = overrideDip !== null ? overrideDip : pad.dip;
+    const sunk = overrideSunk || pad.sunk;
+    const bob = Math.sin(t * 1.4 + pad.phase) * 2.2;
+
+    c.save();
+    c.translate(pad.x, pad.y + bob);
+
+    if (sunk) {
+      // Faint ghostly outline submerged under water so player knows it will bob back up!
+      c.strokeStyle = "rgba(130, 215, 195, 0.32)";
+      c.lineWidth = 2.5;
+      c.setLineDash([7, 6]);
+      c.beginPath();
+      c.arc(0, 0, pad.r * 0.88, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "rgba(28, 92, 74, 0.25)";
+      c.beginPath();
+      c.arc(0, 0, pad.r * 0.72, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      return;
+    }
+
+    const scale = 1 - dip * 0.14;
+    c.scale(scale, scale);
+
+    if (pad.kind === "stone") {
+      // Mossy stepping stone
+      c.fillStyle = "rgba(4, 15, 22, 0.42)";
+      c.beginPath();
+      c.ellipse(2, 6, pad.r, pad.r * 0.86, 0, 0, Math.PI * 2);
+      c.fill();
+
+      const sg = c.createRadialGradient(-10, -12, 4, 0, 0, pad.r);
+      sg.addColorStop(0, COL.stoneLight);
+      sg.addColorStop(0.6, COL.stoneMid);
+      sg.addColorStop(1, COL.stoneDark);
+      c.fillStyle = sg;
+      c.beginPath();
+      c.ellipse(0, 0, pad.r, pad.r * 0.88, pad.notch * 0.2, 0, Math.PI * 2);
+      c.fill();
+
+      // Highlight bevel & moss flecks
+      c.strokeStyle = "rgba(205, 225, 232, 0.26)";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(-4, -4, pad.r * 0.72, Math.PI * 0.9, Math.PI * 1.65);
+      c.stroke();
+
+      c.fillStyle = "rgba(68, 138, 84, 0.62)";
+      c.beginPath();
+      c.ellipse(-pad.r * 0.36, -pad.r * 0.2, 13, 8, -0.4, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.ellipse(pad.r * 0.28, pad.r * 0.24, 10, 6, 0.5, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      // Warning ripple ring when sinking pad is pressed down
+      if (pad.sinkable && dip > 0.1) {
+        c.strokeStyle = `rgba(255, 218, 130, ${0.4 + dip * 0.5})`;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(0, 0, pad.r + 5 + Math.sin(t * 16) * 2.5, 0, Math.PI * 2);
+        c.stroke();
+      }
+
+      // Drop shadow
+      c.fillStyle = "rgba(4, 18, 24, 0.42)";
+      c.beginPath();
+      c.arc(2, 6, pad.r, pad.notch + 0.28, pad.notch + Math.PI * 2 - 0.28);
+      c.lineTo(0, 0);
+      c.closePath();
+      c.fill();
+
+      // Lily pad disc with crisp V-notch
+      const pg = c.createRadialGradient(-pad.r * 0.25, -pad.r * 0.28, 4, 0, 0, pad.r);
+      if (pad.sinkable) {
+        pg.addColorStop(0, "#75bd72");
+        pg.addColorStop(0.55, "#428b4c");
+        pg.addColorStop(1, "#245735");
+      } else {
+        pg.addColorStop(0, COL.padLight);
+        pg.addColorStop(0.58, COL.padMid);
+        pg.addColorStop(1, COL.padDark);
+      }
+      c.fillStyle = pg;
+      c.beginPath();
+      c.arc(0, 0, pad.r, pad.notch + 0.26, pad.notch + Math.PI * 2 - 0.26);
+      c.lineTo(0, 0);
+      c.closePath();
+      c.fill();
+
+      // Dark tint when sinking
+      if (dip > 0.05) {
+        c.fillStyle = `rgba(12, 42, 56, ${dip * 0.55})`;
+        c.fill();
+      }
+
+      // Radial vein lines
+      c.strokeStyle = "rgba(182, 245, 178, 0.24)";
+      c.lineWidth = 1.6;
+      for (let v = 0; v < 7; v++) {
+        const va = pad.notch + 0.65 + (v * (Math.PI * 2 - 1.3)) / 6;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(Math.cos(va) * pad.r * 0.86, Math.sin(va) * pad.r * 0.86);
+        c.stroke();
+      }
+
+      // Dewdrop glint
+      c.fillStyle = "rgba(220, 250, 255, 0.65)";
+      c.beginPath();
+      c.arc(-pad.r * 0.32, pad.r * 0.24, 3.2, 0, Math.PI * 2);
+      c.fill();
+
+      // Blossom flower accent on special lily pads
+      if (pad.blossom) {
+        c.save();
+        c.translate(pad.r * 0.35, -pad.r * 0.32);
+        for (let i = 0; i < 6; i++) {
+          c.save();
+          c.rotate((Math.PI * 2 * i) / 6 + 0.2);
+          c.fillStyle = i % 2 === 0 ? "#ffd9e6" : "#fff1f5";
+          c.beginPath();
+          c.ellipse(0, -8, 4.8, 8.5, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+        c.fillStyle = "#ffd966";
+        c.beginPath();
+        c.arc(0, 0, 4.6, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+    }
+
+    c.restore();
+  }
+
+  function drawLog(c, log, t) {
+    const rock = Math.sin(t * 2.2 + log.moss * 8) * 1.8;
+    const hw = log.w * 0.5;
+    const hh = log.h * 0.5;
+
+    c.save();
+    c.translate(log.x, log.y + rock);
+
+    // Trailing foam wake streaks
+    const dir = log.vx >= 0 ? -1 : 1;
+    c.strokeStyle = "rgba(182, 232, 248, 0.32)";
+    c.lineWidth = 2.4;
+    for (let i = 0; i < 3; i++) {
+      const wy = (i - 1) * 18;
+      const len = 18 + Math.sin(t * 5 + i * 2) * 8;
+      c.beginPath();
+      c.moveTo(dir * (hw + 2), wy);
+      c.lineTo(dir * (hw + len + 12), wy + (i - 1) * 4);
+      c.stroke();
+    }
+
+    // Water shadow
+    c.fillStyle = "rgba(4, 15, 22, 0.48)";
+    roundRectPath(c, -hw + 2, -hh + 7, log.w, log.h, 24);
+    c.fill();
+
+    // Main bark cylinder
+    const lg = c.createLinearGradient(0, -hh, 0, hh);
+    lg.addColorStop(0, COL.woodLight);
+    lg.addColorStop(0.32, COL.woodMid);
+    lg.addColorStop(0.85, COL.woodDark);
+    lg.addColorStop(1, "#2a1b12");
+    c.fillStyle = lg;
+    roundRectPath(c, -hw, -hh, log.w, log.h, 22);
+    c.fill();
+
+    // Wood grain lines
+    c.strokeStyle = "rgba(42, 24, 14, 0.48)";
+    c.lineWidth = 2;
+    for (let i = -2; i <= 2; i++) {
+      const gy = i * 9;
+      c.beginPath();
+      c.moveTo(-hw + 18, gy);
+      c.bezierCurveTo(-hw * 0.3, gy + (i % 2 ? 3 : -3), hw * 0.3, gy + (i % 2 ? -2 : 2), hw - 18, gy);
+      c.stroke();
+    }
+
+    // End grain cuts
+    c.fillStyle = "#b98e64";
+    c.beginPath();
+    c.ellipse(-hw + 10, 0, 9, hh * 0.78, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#5c3f28";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.ellipse(-hw + 10, 0, 5, hh * 0.44, 0, 0, Math.PI * 2);
+    c.stroke();
+
+    c.fillStyle = "#a57b55";
+    c.beginPath();
+    c.ellipse(hw - 10, 0, 9, hh * 0.78, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#5c3f28";
+    c.beginPath();
+    c.ellipse(hw - 10, 0, 5, hh * 0.44, 0, 0, Math.PI * 2);
+    c.stroke();
+
+    // Lush emerald moss patch on top
+    const mx = -hw * 0.55 + log.moss * log.w * 0.55;
+    c.fillStyle = "rgba(74, 148, 76, 0.78)";
+    c.beginPath();
+    c.ellipse(mx, -hh * 0.36, 26, 11, 0.1, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "rgba(116, 194, 98, 0.55)";
+    c.beginPath();
+    c.ellipse(mx - 6, -hh * 0.46, 13, 6, -0.1, 0, Math.PI * 2);
+    c.fill();
+
+    // Specular moonlight edge along top rim
+    c.strokeStyle = "rgba(220, 236, 240, 0.25)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-hw + 22, -hh + 3);
+    c.lineTo(hw - 22, -hh + 3);
+    c.stroke();
+
+    c.restore();
+  }
+
+  function drawPike(c, h, phaseOverride = null) {
+    const ph = phaseOverride !== null ? phaseOverride : h.phase;
+    const facingLeft = h.vx < 0;
+    const wag = Math.sin(ph) * 6;
+    const bodyWave = Math.cos(ph) * 2.5;
+
+    c.save();
+    c.translate(h.x, h.y);
+    if (facingLeft) c.scale(-1, 1);
+
+    // Water shadow
+    c.fillStyle = "rgba(2, 12, 20, 0.45)";
+    c.beginPath();
+    c.ellipse(0, 6, 38, 12, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Trailing water V-wake
+    c.strokeStyle = "rgba(182, 235, 250, 0.32)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-36, 0);
+    c.lineTo(-58, -14);
+    c.moveTo(-36, 0);
+    c.lineTo(-58, 14);
+    c.stroke();
+
+    // Caudal tail fin (oscillating)
+    c.fillStyle = "#2c4c4a";
+    c.beginPath();
+    c.moveTo(-30, wag * 0.5);
+    c.lineTo(-48, -13 + wag);
+    c.lineTo(-42, wag);
+    c.lineTo(-48, 13 + wag);
+    c.closePath();
+    c.fill();
+
+    // Pectoral fins
+    c.fillStyle = "#3f6560";
+    c.beginPath();
+    c.moveTo(8, -10);
+    c.lineTo(-6, -21 + bodyWave);
+    c.lineTo(-2, -9);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(8, 10);
+    c.lineTo(-6, 21 - bodyWave);
+    c.lineTo(-2, 9);
+    c.closePath();
+    c.fill();
+
+    // Sleek torpedo pike body
+    const bg = c.createLinearGradient(0, -13, 0, 13);
+    bg.addColorStop(0, "#3b5f52");
+    bg.addColorStop(0.5, "#607d67");
+    bg.addColorStop(1, "#2a413b");
+    c.fillStyle = bg;
+    c.beginPath();
+    c.moveTo(42, 0);
+    c.quadraticCurveTo(22, -14 + bodyWave * 0.4, -10, -11);
+    c.quadraticCurveTo(-28, -8, -36, wag * 0.4);
+    c.quadraticCurveTo(-28, 8, -10, 11);
+    c.quadraticCurveTo(22, 14 + bodyWave * 0.4, 42, 0);
+    c.closePath();
+    c.fill();
+
+    // Pale mottled spots along dorsal flank
+    c.fillStyle = "rgba(218, 224, 178, 0.48)";
+    for (let i = 0; i < 4; i++) {
+      c.beginPath();
+      c.ellipse(12 - i * 11, -3 + (i % 2) * 5, 4.2, 2.2, 0.2, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Crisp dorsal spine highlight
+    c.strokeStyle = "rgba(212, 240, 222, 0.35)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(28, 0);
+    c.lineTo(-26, wag * 0.25);
+    c.stroke();
+
+    // Bright warning amber eyes
+    c.fillStyle = "#ffbb33";
+    c.beginPath();
+    c.arc(27, -5.5, 3.3, 0, Math.PI * 2);
+    c.arc(27, 5.5, 3.3, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#121a16";
+    c.beginPath();
+    c.arc(28.2, -5.5, 1.5, 0, Math.PI * 2);
+    c.arc(28.2, 5.5, 1.5, 0, Math.PI * 2);
+    c.fill();
+
+    c.restore();
+  }
+
+  function drawTurtle(c, h, phaseOverride = null, snapOverride = null) {
+    const ph = phaseOverride !== null ? phaseOverride : h.phase;
+    const facingLeft = h.vx < 0;
+    const row1 = Math.sin(ph) * 0.45;
+    const row2 = Math.sin(ph + Math.PI) * 0.45;
+    const snapping = snapOverride !== null ? snapOverride : (Math.sin(h.snapTimer * 3.1) > 0.72);
+
+    c.save();
+    c.translate(h.x, h.y);
+    if (facingLeft) c.scale(-1, 1);
+
+    // Shadow
+    c.fillStyle = "rgba(4, 14, 22, 0.45)";
+    c.beginPath();
+    c.ellipse(0, 6, 30, 21, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Alternating rowing flippers
+    const flippers = [
+      { x: 14, y: -15, ang: -0.7 + row1 },
+      { x: 14, y: 15, ang: 0.7 + row2 },
+      { x: -16, y: -14, ang: -2.2 + row2 },
+      { x: -16, y: 14, ang: 2.2 + row1 }
+    ];
+    for (const f of flippers) {
+      c.save();
+      c.translate(f.x, f.y);
+      c.rotate(f.ang);
+      c.fillStyle = "#3f533f";
+      c.beginPath();
+      c.ellipse(7, 0, 10, 4.5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // Spiky stubby tail
+    c.fillStyle = "#384b38";
+    c.beginPath();
+    c.moveTo(-22, -4);
+    c.lineTo(-34, Math.sin(ph * 1.2) * 3);
+    c.lineTo(-22, 4);
+    c.closePath();
+    c.fill();
+
+    // Extending head + snapping jaw
+    const neckExt = snapping ? 6 : 0;
+    c.save();
+    c.translate(22 + neckExt, 0);
+    c.fillStyle = "#485d44";
+    c.beginPath();
+    c.ellipse(0, 0, 11, 8.5, 0, 0, Math.PI * 2);
+    c.fill();
+    if (snapping) {
+      // Open red-orange snapping jaw flash!
+      c.fillStyle = "#ff7c57";
+      c.beginPath();
+      c.moveTo(5, 0);
+      c.lineTo(15, -6);
+      c.lineTo(15, 6);
+      c.closePath();
+      c.fill();
+    }
+    // Amber eyes
+    c.fillStyle = "#ffcc44";
+    c.beginPath();
+    c.arc(4, -4.5, 2.3, 0, Math.PI * 2);
+    c.arc(4, 4.5, 2.3, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#161b12";
+    c.beginPath();
+    c.arc(4.8, -4.5, 1.1, 0, Math.PI * 2);
+    c.arc(4.8, 4.5, 1.1, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    // Ridged olive-charcoal carapace
+    const sg = c.createRadialGradient(-6, -6, 3, 0, 0, 26);
+    sg.addColorStop(0, "#627556");
+    sg.addColorStop(0.65, "#3b4c39");
+    sg.addColorStop(1, "#253126");
+    c.fillStyle = sg;
+    c.beginPath();
+    c.ellipse(0, 0, 25, 18, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Hexagonal plate lines
+    c.strokeStyle = "#8aa177";
+    c.globalAlpha = 0.45;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.ellipse(0, 0, 14, 9.5, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-24, 0); c.lineTo(24, 0);
+    c.moveTo(-10, -16); c.lineTo(-10, 16);
+    c.moveTo(10, -16); c.lineTo(10, 16);
+    c.stroke();
+    c.globalAlpha = 1;
+
+    c.restore();
+  }
+
+  function drawFirefly(c, f, t, forceWings = null) {
+    if (f.caught) return;
+    const pulse = 0.55 + 0.45 * Math.sin(t * 5.2 + f.phase);
+    const wingUp = forceWings !== null ? forceWings : Math.sin(t * 28 + f.phase) > 0;
+
+    c.save();
+    c.translate(f.x, f.y);
+
+    // Warm golden aura halo
+    const g = c.createRadialGradient(0, 0, 1, 0, 0, 22 + pulse * 8);
+    g.addColorStop(0, `rgba(255, 255, 168, ${0.72 * pulse + 0.18})`);
+    g.addColorStop(0.45, `rgba(244, 222, 84, ${0.26 * pulse})`);
+    g.addColorStop(1, "rgba(240, 200, 50, 0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, 22 + pulse * 8, 0, Math.PI * 2);
+    c.fill();
+
+    // Translucent fluttering wings
+    c.fillStyle = "rgba(235, 250, 255, 0.58)";
+    const wy = wingUp ? -5 : -1;
+    c.beginPath();
+    c.ellipse(-5, wy, 5.5, 2.8, -0.5, 0, Math.PI * 2);
+    c.ellipse(5, wy, 5.5, 2.8, 0.5, 0, Math.PI * 2);
+    c.fill();
+
+    // Dark tiny thorax + glowing lantern abdomen
+    c.fillStyle = "#2b3022";
+    c.beginPath();
+    c.arc(0, -1, 2.6, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = `rgba(255, 255, 165, ${0.75 + 0.25 * pulse})`;
+    c.beginPath();
+    c.arc(0, 2.5, 3.8, 0, Math.PI * 2);
+    c.fill();
+
+    c.restore();
+  }
+
+  function drawFrog(c, p, t, poseOverride = null) {
+    // Flicker gently when invulnerable
+    if (!poseOverride && p.invuln > 0 && Math.floor(t * 14) % 2 === 0) return;
+
+    const isHop = poseOverride === "hop" || (!poseOverride && p.hopping && !p.leaping);
+    const isLeap = poseOverride === "leap" || (!poseOverride && p.leaping);
+    const isHurt = poseOverride === "hurt" || (!poseOverride && p.hurtTimer > 0);
+    const isTongue = poseOverride === "tongue" || (!poseOverride && p.tongueTimer > 0);
+    const isBreath = poseOverride === "breath";
+
+    const z = poseOverride === "leap" ? 26 : poseOverride === "hop" ? 13 : p.z;
+    const breath = isBreath ? 1.15 : 1 + Math.sin(t * 3.8) * 0.05;
+
+    // Ground contact shadow (shrinks & softens as frog rises!)
+    const shadowScale = Math.max(0.55, 1 - z * 0.01);
+    c.save();
+    c.translate(p.x, p.y + 4);
+    c.fillStyle = `rgba(4, 14, 22, ${0.42 * shadowScale})`;
+    c.beginPath();
+    c.ellipse(0, 0, 19 * shadowScale, 13 * shadowScale, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    // Elastic pink tongue flick (in world space!)
+    if (isTongue) {
+      const tx = poseOverride === "tongue" ? p.x + 48 : (p.tongueTarget ? p.tongueTarget.x : p.x + Math.cos(p.facing) * 44);
+      const ty = poseOverride === "tongue" ? p.y : (p.tongueTarget ? p.tongueTarget.y : p.y + Math.sin(p.facing) * 44);
+      c.save();
+      c.strokeStyle = "#ff7d97";
+      c.lineWidth = 4.5;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(p.x, p.y - z);
+      c.lineTo(tx, ty);
+      c.stroke();
+      c.fillStyle = "#ffb2c2";
+      c.beginPath();
+      c.arc(tx, ty, 4.2, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    c.save();
+    c.translate(p.x, p.y - z);
+    c.rotate(p.facing + Math.PI / 2);
+
+    // Squash & stretch
+    let sx = p.squash || 1;
+    let sy = 1 / sx;
+    if (isLeap) { sx = 0.84; sy = 1.28; }
+    else if (isHop) { sx = 0.9; sy = 1.14; }
+    else if (isHurt) { sx = 1.12; sy = 0.9; }
+    c.scale(sx, sy);
+
+    const ext = isLeap ? 14 : isHop ? 8 : 0;
+
+    // Hind legs (kick dramatically straight back during hop/leap!)
+    c.strokeStyle = COL.frogDark;
+    c.fillStyle = COL.frogMid;
+    c.lineWidth = 2;
+    for (const side of [-1, 1]) {
+      // Webbed hind feet
+      c.fillStyle = COL.frogFoot;
+      c.beginPath();
+      if (isLeap || isHop) {
+        c.ellipse(side * 12, 22 + ext, 6.2, 4.5, side * 0.25, 0, Math.PI * 2);
+      } else {
+        c.ellipse(side * 17, 7, 6.2, 4.2, side * 0.65, 0, Math.PI * 2);
+      }
+      c.fill();
+
+      // Thighs & calves
+      c.fillStyle = COL.frogDark;
+      c.beginPath();
+      if (isLeap || isHop) {
+        c.ellipse(side * 10, 12 + ext * 0.65, 5.2, 11 + ext * 0.3, side * 0.14, 0, Math.PI * 2);
+      } else {
+        c.ellipse(side * 13, 6, 8, 5.4, side * 0.35, 0, Math.PI * 2);
+      }
+      c.fill();
+      c.fillStyle = COL.frogMid;
+      c.beginPath();
+      if (isLeap || isHop) {
+        c.ellipse(side * 10, 11 + ext * 0.55, 3.8, 9 + ext * 0.25, side * 0.14, 0, Math.PI * 2);
+      } else {
+        c.ellipse(side * 12.5, 5.5, 6.2, 4.2, side * 0.35, 0, Math.PI * 2);
+      }
+      c.fill();
+    }
+
+    // Front arms (reach forward during leap!)
+    for (const side of [-1, 1]) {
+      c.fillStyle = COL.frogFoot;
+      c.beginPath();
+      if (isLeap) {
+        c.arc(side * 11, -21, 3.8, 0, Math.PI * 2);
+      } else if (isHurt) {
+        c.arc(side * 18, -10, 3.8, 0, Math.PI * 2);
+      } else {
+        c.arc(side * 13, -12, 3.4, 0, Math.PI * 2);
+      }
+      c.fill();
+
+      c.strokeStyle = COL.frogMid;
+      c.lineWidth = 4.6;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(side * 9, -6);
+      if (isLeap) c.lineTo(side * 11, -20);
+      else if (isHurt) c.lineTo(side * 17, -10);
+      else c.lineTo(side * 13, -11);
+      c.stroke();
+    }
+
+    // Glowing throat sac puff during breath pose
+    if (isBreath) {
+      c.fillStyle = "rgba(232, 245, 180, 0.9)";
+      c.beginPath();
+      c.ellipse(0, -14, 11.5, 8.5, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Main emerald frog torso
+    const fg = c.createRadialGradient(-4, -5, 2, 0, 0, 18);
+    fg.addColorStop(0, COL.frogLight);
+    fg.addColorStop(0.62, COL.frogMid);
+    fg.addColorStop(1, COL.frogDark);
+    c.fillStyle = fg;
+    c.beginPath();
+    c.ellipse(0, 0, 13.5 * breath, 16.5, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Subtle dark mossy back spots
+    c.fillStyle = "rgba(20, 88, 38, 0.45)";
+    c.beginPath();
+    c.ellipse(-4, 3, 3.2, 4.4, -0.2, 0, Math.PI * 2);
+    c.ellipse(4.5, 1, 2.8, 3.8, 0.25, 0, Math.PI * 2);
+    c.ellipse(0, 9, 2.4, 2.6, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Cream snout highlight
+    c.fillStyle = "rgba(236, 255, 210, 0.42)";
+    c.beginPath();
+    c.ellipse(0, -11.5, 6.5, 3.5, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Big expressive amber-gold eyes
+    const blinking = !poseOverride && p.blinkTimer < 0;
+    for (const side of [-1, 1]) {
+      c.fillStyle = COL.frogDark;
+      c.beginPath();
+      c.arc(side * 7.8, -9.5, 6.2, 0, Math.PI * 2);
+      c.fill();
+      if (blinking) {
+        c.strokeStyle = "#184f27";
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.moveTo(side * 7.8 - 4.2, -9.5);
+        c.lineTo(side * 7.8 + 4.2, -9.5);
+        c.stroke();
+      } else {
+        c.fillStyle = isHurt ? "#fff2c2" : "#ffda63";
+        c.beginPath();
+        c.arc(side * 7.8, -9.8, 4.6, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#122116";
+        c.beginPath();
+        c.arc(side * 7.8, -10.8, isHurt ? 1.4 : 2.3, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.arc(side * 7.8 - 1.3, -12, 1.3, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    c.restore();
+  }
+
+  function drawCattails(c, t) {
+    c.save();
+    for (const ct of cattails) {
+      const sway = Math.sin(t * 1.6 + ct.phase) * 5;
+      const tipX = ct.x + ct.lean * 22 + sway;
+      const tipY = ct.y - ct.h;
+
+      // Flanking reed blades
+      c.strokeStyle = "#2e6440";
+      c.lineWidth = 3;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(ct.x, ct.y);
+      c.quadraticCurveTo(ct.x - 8 + sway * 0.4, ct.y - ct.h * 0.5, ct.x - 14 + sway, ct.y - ct.h * 0.78);
+      c.moveTo(ct.x, ct.y);
+      c.quadraticCurveTo(ct.x + 8 + sway * 0.4, ct.y - ct.h * 0.5, ct.x + 12 + sway, ct.y - ct.h * 0.72);
+      c.stroke();
+
+      // Main stalk
+      c.strokeStyle = "#3f7e4b";
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.moveTo(ct.x, ct.y);
+      c.quadraticCurveTo(ct.x + sway * 0.5, ct.y - ct.h * 0.5, tipX, tipY);
+      c.stroke();
+
+      // Brown fuzzy cattail head
+      if (ct.hasHead) {
+        c.strokeStyle = "#623a22";
+        c.lineWidth = 6.5;
+        c.beginPath();
+        c.moveTo(ct.x + (tipX - ct.x) * 0.62, ct.y - ct.h * 0.62);
+        c.lineTo(ct.x + (tipX - ct.x) * 0.88, ct.y - ct.h * 0.88);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  function drawWillowCanopy(c, t) {
+    // Graceful weeping willow fronds overhanging the north bank corners
+    const clusters = [
+      { x: 105, w: 120, len: 92 },
+      { x: 205, w: 96, len: 74 },
+      { x: 755, w: 96, len: 74 },
+      { x: 855, w: 120, len: 92 }
+    ];
+    c.save();
+    c.lineCap = "round";
+    for (const cl of clusters) {
+      for (let i = -3; i <= 3; i++) {
+        const bx = cl.x + i * (cl.w / 7);
+        const sway = Math.sin(t * 1.15 + bx * 0.03) * 8;
+        c.strokeStyle = i % 2 === 0 ? "rgba(38, 92, 62, 0.72)" : "rgba(62, 128, 82, 0.62)";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(bx, 0);
+        c.quadraticCurveTo(bx + sway * 0.5, cl.len * 0.5, bx + sway, cl.len + (Math.abs(i) % 2) * 14);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  function drawWorld(c, includeAmbient = true) {
+    const t = game.time;
+    drawWater(c, t);
+    drawShoreBanks(c, t);
+    drawIslet(c, t, game.checkpointReached);
+    drawLotusShrine(c, t);
+
+    // Shore lanterns
+    for (const ln of shoreLanterns) {
+      drawLantern(c, ln.x, ln.y, ln.alwaysLit, t, 1.0);
+    }
+
+    // Expanding water ripples
+    for (const r of game.ripples) {
+      const alpha = Math.max(0, 1 - r.t / r.dur);
+      c.save();
+      c.globalAlpha = alpha;
+      c.strokeStyle = r.color;
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.ellipse(r.x, r.y, r.r, r.r * 0.72, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+
+    // Logs & lily pads/stones
+    for (const log of game.logs) drawLog(c, log, t);
+    for (const pad of game.pads) drawPad(c, pad, t);
+
+    // Hazards (pike & snapping turtles)
+    for (const h of game.hazards) {
+      if (h.kind === "pike") drawPike(c, h);
+      else drawTurtle(c, h);
+    }
+
+    // Frog
+    drawFrog(c, game.player, t);
+
+    // Collectible fireflies
+    for (const f of game.fireflies) drawFirefly(c, f, t);
+
+    // Splash / sparkle particles
+    for (const pt of game.particles) {
+      const alpha = Math.max(0, 1 - pt.t / pt.dur);
+      c.save();
+      c.globalAlpha = alpha;
+      c.fillStyle = pt.color;
+      c.beginPath();
+      c.arc(pt.x, pt.y - pt.z, pt.r, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // Shoreline reeds & weeping willow framing
+    drawCattails(c, t);
+    drawWillowCanopy(c, t);
+
+    // Soft drifting ambient fireflies for magical night depth
+    if (includeAmbient) {
+      for (const af of game.ambientFireflies) {
+        const pulse = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.1 + af.phase));
+        c.fillStyle = `rgba(255, 250, 165, ${pulse * 0.55})`;
+        c.beginPath();
+        c.arc(af.x, af.y + Math.sin(t * 1.4 + af.phase) * 8, 2.2, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+
+  // ---------- HUD & Overlay Cards ----------
+  function drawLotusHeart(c, x, y, filled) {
+    c.save();
+    c.translate(x, y);
+    for (let i = -1; i <= 1; i++) {
+      c.save();
+      c.rotate(i * 0.52);
+      c.fillStyle = filled ? (i === 0 ? "#ff92b0" : "#ff6f97") : "rgba(130, 165, 178, 0.26)";
+      c.beginPath();
+      c.ellipse(0, -4, 5.2, 9.2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    if (filled) {
+      c.fillStyle = "#ffe596";
+      c.beginPath();
+      c.arc(0, 1, 3.2, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+
+  function formatTime(sec) {
+    const s = Math.floor(sec);
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${rem < 10 ? "0" : ""}${rem}`;
+  }
+
+  function drawHud(c) {
+    // Top-left panel: Lives + Fireflies + Score
+    c.save();
+    c.fillStyle = "rgba(8, 24, 34, 0.78)";
+    c.strokeStyle = "rgba(155, 210, 228, 0.35)";
+    c.lineWidth = 1.5;
+    roundRectPath(c, 16, 14, 290, 52, 14);
+    c.fill();
+    c.stroke();
+
+    for (let i = 0; i < MAX_LIVES; i++) {
+      drawLotusHeart(c, 42 + i * 28, 44, i < game.lives);
+    }
+
+    // Firefly icon + count
+    c.fillStyle = "#f9ff8c";
+    c.beginPath();
+    c.arc(138, 40, 6.5, 0, Math.PI * 2);
+    c.fill();
+    c.font = "bold 18px Georgia, serif";
+    c.fillStyle = COL.textLight;
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    c.fillText(`${game.firefliesCaught}/${game.totalFireflies}`, 152, 41);
+
+    // Score
+    c.fillStyle = COL.textGold;
+    c.fillText(`${game.score}`, 226, 41);
+
+    // Top-right panel: Leap gauge + Crossing progress + Mute
+    roundRectPath(c, VIEW_W - 266, 14, 250, 52, 14);
+    c.fillStyle = "rgba(8, 24, 34, 0.78)";
+    c.strokeStyle = "rgba(155, 210, 228, 0.35)";
+    c.fill();
+    c.stroke();
+
+    const leapReady = game.player.leapCooldown <= 0 ? 1 : 1 - Math.min(1, game.player.leapCooldown / (LEAP_COOLDOWN + LEAP_DURATION * 0.35));
+    c.font = "bold 16px Georgia, serif";
+    c.fillStyle = leapReady >= 1 ? "#8cf59a" : COL.textDim;
+    c.textAlign = "left";
+    c.fillText("LEAP", VIEW_W - 250, 31);
+
+    roundRectPath(c, VIEW_W - 250, 42, 86, 10, 5);
+    c.fillStyle = "rgba(255,255,255,0.16)";
+    c.fill();
+    roundRectPath(c, VIEW_W - 250, 42, 86 * leapReady, 10, 5);
+    c.fillStyle = leapReady >= 1 ? "#62f078" : "#4ea5b8";
+    c.fill();
+
+    // Crossing mini progress bar
+    const prog = Math.max(0, Math.min(1, (SPAWN.y - game.player.y) / (SPAWN.y - GOAL.cy)));
+    c.fillStyle = COL.textGold;
+    c.font = "bold 16px Georgia, serif";
+    c.fillText(`${Math.round(prog * 100)}%`, VIEW_W - 146, 31);
+    roundRectPath(c, VIEW_W - 146, 42, 78, 10, 5);
+    c.fillStyle = "rgba(255,255,255,0.16)";
+    c.fill();
+    roundRectPath(c, VIEW_W - 146, 42, 78 * prog, 10, 5);
+    c.fillStyle = "#ffd975";
+    c.fill();
+
+    // Sound mute button icon
+    c.strokeStyle = muted ? "#7e99a6" : "#ffe191";
+    c.fillStyle = muted ? "#7e99a6" : "#ffe191";
+    c.lineWidth = 2;
+    const mx = VIEW_W - 44, my = 40;
+    c.beginPath();
+    c.moveTo(mx - 8, my - 4); c.lineTo(mx - 3, my - 4); c.lineTo(mx + 3, my - 9);
+    c.lineTo(mx + 3, my + 9); c.lineTo(mx - 3, my + 4); c.lineTo(mx - 8, my + 4);
+    c.closePath();
+    c.fill();
+    if (!muted) {
+      c.beginPath();
+      c.arc(mx + 5, my, 5, -0.7, 0.7);
+      c.stroke();
+    } else {
+      c.beginPath();
+      c.moveTo(mx + 6, my - 5); c.lineTo(mx + 13, my + 5);
+      c.moveTo(mx + 13, my - 5); c.lineTo(mx + 6, my + 5);
+      c.stroke();
+    }
+
+    // Subtle touch controls overlay when touch screen active
+    if (touchControlsActive && game.scene === "play") {
+      c.globalAlpha = 0.45;
+      c.fillStyle = "#0b2434";
+      c.strokeStyle = "#b4e0f2";
+      c.lineWidth = 2;
+      c.beginPath(); c.arc(92, VIEW_H - 90, 58, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.arc(92 + touchVector.x * 26, VIEW_H - 90 + touchVector.y * 26, 22, 0, Math.PI * 2); c.fillStyle = "#8af07e"; c.fill();
+      c.fillStyle = "#0b2434";
+      c.beginPath(); c.arc(VIEW_W - 88, VIEW_H - 90, 48, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.globalAlpha = 0.9;
+      c.fillStyle = COL.textLight;
+      c.font = "bold 17px Georgia, serif";
+      c.textAlign = "center";
+      c.fillText("LEAP", VIEW_W - 88, VIEW_H - 90);
+    }
+
+    c.restore();
+  }
+
+  function drawTitleOverlay(c) {
+    c.save();
+    // Soft upper moonbeam vignette
+    const vg = c.createRadialGradient(VIEW_W * 0.5, VIEW_H * 0.42, 60, VIEW_W * 0.5, VIEW_H * 0.48, 480);
+    vg.addColorStop(0, "rgba(6, 24, 36, 0.25)");
+    vg.addColorStop(1, "rgba(4, 14, 22, 0.65)");
+    c.fillStyle = vg;
+    c.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // Title card
+    roundRectPath(c, 220, 126, 520, 260, 24);
+    c.fillStyle = "rgba(8, 28, 40, 0.84)";
+    c.fill();
+    c.strokeStyle = "rgba(255, 222, 132, 0.58)";
+    c.lineWidth = 2.5;
+    c.stroke();
+
+    // Small blooming lotus crest above title
+    c.save();
+    c.translate(VIEW_W * 0.5, 174);
+    for (let i = -2; i <= 2; i++) {
+      c.save();
+      c.rotate(i * 0.36);
+      c.fillStyle = i === 0 ? "#ffeaa8" : "#ffd0e0";
+      c.beginPath();
+      c.ellipse(0, -10, 6, 14, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    c.restore();
+
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#fff1ba";
+    c.font = "bold 56px Georgia, serif";
+    c.fillText("MOONPOND", VIEW_W * 0.5, 228);
+
+    c.fillStyle = "#b8dce8";
+    c.font = "20px Georgia, serif";
+    c.fillText("Cross the glowing pond to the lotus shrine", VIEW_W * 0.5, 274);
+
+    // Play pill button
+    roundRectPath(c, 370, 304, 220, 48, 24);
+    const bt = c.createLinearGradient(0, 304, 0, 352);
+    bt.addColorStop(0, "#ffe48f");
+    bt.addColorStop(1, "#e5a943");
+    c.fillStyle = bt;
+    c.fill();
+    c.fillStyle = "#1d261a";
+    c.font = "bold 20px Georgia, serif";
+    c.fillText("Enter to Start", VIEW_W * 0.5, 329);
+
+    // Clean controls bar below card
+    roundRectPath(c, 210, 412, 540, 44, 14);
+    c.fillStyle = "rgba(8, 24, 34, 0.78)";
+    c.fill();
+    c.strokeStyle = "rgba(155, 210, 228, 0.32)";
+    c.lineWidth = 1.5;
+    c.stroke();
+    c.fillStyle = COL.textLight;
+    c.font = "17px Georgia, serif";
+    c.fillText("Arrows / WASD Hop   ·   Space Power Leap   ·   Enter Start", VIEW_W * 0.5, 434);
+    c.restore();
+  }
+
+  function drawEndOverlay(c, won) {
+    c.save();
+    c.fillStyle = "rgba(4, 14, 22, 0.56)";
+    c.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    roundRectPath(c, 240, 120, 480, 296, 24);
+    c.fillStyle = "rgba(8, 28, 40, 0.9)";
+    c.fill();
+    c.strokeStyle = won ? "rgba(255, 224, 122, 0.78)" : "rgba(148, 200, 224, 0.55)";
+    c.lineWidth = 2.5;
+    c.stroke();
+
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "bold 40px Georgia, serif";
+    c.fillStyle = won ? "#ffe896" : "#a8d8eb";
+    c.fillText(won ? "Shrine Reached!" : "Sunk Beneath the Moon", VIEW_W * 0.5, 178);
+
+    c.font = "20px Georgia, serif";
+    c.fillStyle = COL.textLight;
+    const line1 = won
+      ? `Crossed in ${formatTime(game.playTime)}   ·   Score ${game.score}`
+      : `Reached ${Math.round(game.bestProgress * 100)}%   ·   Score ${game.score}`;
+    c.fillText(line1, VIEW_W * 0.5, 234);
+
+    const line2 = won && bestTime !== null
+      ? `Fireflies ${game.firefliesCaught}/${game.totalFireflies}   ·   Best ${formatTime(bestTime)}`
+      : `Fireflies ${game.firefliesCaught}/${game.totalFireflies}`;
+    c.fillStyle = "#ffe596";
+    c.fillText(line2, VIEW_W * 0.5, 272);
+
+    // Action button
+    roundRectPath(c, 355, 318, 250, 50, 25);
+    c.fillStyle = won ? "#ffd872" : "#7ad2a6";
+    c.fill();
+    c.fillStyle = "#16241f";
+    c.font = "bold 20px Georgia, serif";
+    c.fillText("Press Enter to Play Again", VIEW_W * 0.5, 344);
+    c.restore();
+  }
+
+  // ---------- Main Frame Render ----------
+  function render() {
+    ctx.save();
+    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+
+    let shakeX = 0, shakeY = 0;
+    if (game.screenShake > 0) {
+      shakeX = (Math.random() - 0.5) * game.screenShake;
+      shakeY = (Math.random() - 0.5) * game.screenShake;
+    }
+
+    const camY = game.scene === "title"
+      ? WORLD_H - VIEW_H - 95 + Math.sin(game.time * 0.35) * 28
+      : game.cameraY;
+
+    ctx.save();
+    ctx.translate(shakeX, -camY + shakeY);
+    drawWorld(ctx, true);
+    ctx.restore();
+
+    if (game.scene === "title") drawTitleOverlay(ctx);
+    else if (game.scene === "play") drawHud(ctx);
+    else if (game.scene === "won") {
+      drawHud(ctx);
+      drawEndOverlay(ctx, true);
+    } else if (game.scene === "lost") {
+      drawHud(ctx);
+      drawEndOverlay(ctx, false);
+    }
+
+    ctx.restore();
+  }
+
+  // ---------- Special Show Views ----------
+  function showMap() {
+    stopLoop();
+    ctx.save();
+    ctx.fillStyle = "#081824";
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // Scale whole world (960x1320) cleanly to fit inside 960x540
+    const padY = 16;
+    const availH = VIEW_H - padY * 2;
+    const scale = availH / WORLD_H;
+    const drawnW = WORLD_W * scale;
+    const mapX = (VIEW_W - drawnW) * 0.5;
+
+    ctx.save();
+    ctx.translate(mapX, padY);
+    ctx.scale(scale, scale);
+    drawWorld(ctx, false);
+    ctx.strokeStyle = "rgba(180, 224, 240, 0.55)";
+    ctx.lineWidth = 4 / scale;
+    ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+    ctx.restore();
+
+    // Clean side labels with generous spacing
+    ctx.fillStyle = COL.textGold;
+    ctx.font = "bold 24px Georgia, serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("MOONPOND", 28, 30);
+    ctx.fillStyle = COL.textDim;
+    ctx.font = "17px Georgia, serif";
+    ctx.fillText("World Map", 28, 62);
+    ctx.fillText("960 x 1320", 28, 86);
+
+    const legend = [
+      ["#ffe596", "Lotus Shrine (Goal)"],
+      ["#53b06b", "Lily Pad"],
+      ["#75bd72", "Sinking Pad"],
+      ["#879a9f", "Stepping Stone"],
+      ["#8c6546", "Drifting Log"],
+      ["#ffbb33", "Pike / Turtle"],
+      ["#f6ff8a", "Firefly"]
+    ];
+    legend.forEach(([col, label], i) => {
+      const ly = 148 + i * 36;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(38, ly + 8, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = COL.textLight;
+      ctx.font = "17px Georgia, serif";
+      ctx.fillText(label, 56, ly);
+    });
+
+    // Right side route summary
+    ctx.textAlign = "left";
+    ctx.fillStyle = COL.textGold;
+    ctx.font = "bold 18px Georgia, serif";
+    ctx.fillText("ZONES", VIEW_W - 252, 34);
+    const zones = [
+      "North: Lotus Shrine",
+      "Ch. D: Fast Pike",
+      "Row 7: Drifting Logs",
+      "Row 6: Sinking Pads",
+      "Ch. C: Snap Turtle",
+      "Row 5: Drifting Logs",
+      "Mid: Checkpoint Islet",
+      "Ch. B: Snap Turtle",
+      "Row 4: Drifting Logs",
+      "Ch. A: Shallow Pike",
+      "South: Start Pier"
+    ];
+    ctx.font = "16px Georgia, serif";
+    ctx.fillStyle = COL.textLight;
+    zones.forEach((z, i) => ctx.fillText(z, VIEW_W - 252, 70 + i * 32));
+
+    ctx.restore();
+  }
+
+  function showCast() {
+    stopLoop();
+    ctx.save();
+    ctx.fillStyle = "#0a2030";
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // Header
+    ctx.fillStyle = COL.textGold;
+    ctx.font = "bold 26px Georgia, serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("MOONPOND — CAST & ANIMATION FRAMES", 28, 30);
+
+    const rows = [
+      {
+        label: "Frog",
+        frames: [
+          { name: "Idle", draw: (x, y) => drawFrog(ctx, { ...makeInitialPlayer(), x, y, blinkTimer: 1 }, 0.3, "idle") },
+          { name: "Breath", draw: (x, y) => drawFrog(ctx, { ...makeInitialPlayer(), x, y, blinkTimer: 1 }, 0.3, "breath") },
+          { name: "Hop", draw: (x, y) => drawFrog(ctx, { ...makeInitialPlayer(), x, y, facing: 0, blinkTimer: 1 }, 0.3, "hop") },
+          { name: "Leap", draw: (x, y) => drawFrog(ctx, { ...makeInitialPlayer(), x, y, facing: 0, blinkTimer: 1 }, 0.3, "leap") },
+          { name: "Tongue", draw: (x, y) => drawFrog(ctx, { ...makeInitialPlayer(), x, y, facing: 0, blinkTimer: 1 }, 0.3, "tongue") },
+          { name: "Hurt", draw: (x, y) => drawFrog(ctx, { ...makeInitialPlayer(), x, y, blinkTimer: 1 }, 0.3, "hurt") }
+        ]
+      },
+      {
+        label: "Pike",
+        frames: [
+          { name: "Beat 1", draw: (x, y) => drawPike(ctx, { x, y, vx: 1 }, 0) },
+          { name: "Beat 2", draw: (x, y) => drawPike(ctx, { x, y, vx: 1 }, Math.PI * 0.5) },
+          { name: "Beat 3", draw: (x, y) => drawPike(ctx, { x, y, vx: 1 }, Math.PI) },
+          { name: "Left", draw: (x, y) => drawPike(ctx, { x, y, vx: -1 }, Math.PI * 1.4) }
+        ]
+      },
+      {
+        label: "Turtle",
+        frames: [
+          { name: "Row 1", draw: (x, y) => drawTurtle(ctx, { x, y, vx: 1, snapTimer: 0 }, 0, false) },
+          { name: "Row 2", draw: (x, y) => drawTurtle(ctx, { x, y, vx: 1, snapTimer: 0 }, Math.PI, false) },
+          { name: "Snap", draw: (x, y) => drawTurtle(ctx, { x, y, vx: 1, snapTimer: 0 }, Math.PI * 0.5, true) },
+          { name: "Left", draw: (x, y) => drawTurtle(ctx, { x, y, vx: -1, snapTimer: 0 }, 0.8, false) }
+        ]
+      },
+      {
+        label: "Firefly & Pads",
+        frames: [
+          { name: "Wings Up", draw: (x, y) => drawFirefly(ctx, { x, y, phase: 0, caught: false }, 0.4, true) },
+          { name: "Wings Down", draw: (x, y) => drawFirefly(ctx, { x, y, phase: 1, caught: false }, 0.9, false) },
+          { name: "Lily Pad", draw: (x, y) => drawPad(ctx, { x, y, r: 28, kind: "pad", blossom: true, sinkable: false, notch: 1.2, phase: 0, dip: 0, sunk: false }, 0) },
+          { name: "Sinking", draw: (x, y) => drawPad(ctx, { x, y, r: 28, kind: "pad", blossom: false, sinkable: true, notch: 2.1, phase: 0, dip: 0.6, sunk: false }, 0.2, 0.6, false) },
+          { name: "Stone", draw: (x, y) => drawPad(ctx, { x, y, r: 28, kind: "stone", blossom: false, sinkable: false, notch: 0.5, phase: 0, dip: 0, sunk: false }, 0) }
+        ]
+      },
+      {
+        label: "Props",
+        frames: [
+          { name: "Drift Log", draw: (x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(0.58, 0.58); drawLog(ctx, { x: 0, y: 0, w: 195, h: 56, vx: 60, moss: 0.4 }, 0); ctx.restore(); } },
+          { name: "Lantern Off", draw: (x, y) => drawLantern(ctx, x, y + 18, false, 0, 1.0) },
+          { name: "Lantern Lit", draw: (x, y) => drawLantern(ctx, x, y + 18, true, 0.4, 1.0) },
+          { name: "Shrine", draw: (x, y) => { ctx.save(); ctx.translate(x, y + 12); ctx.scale(0.45, 0.45); const saved = GOAL.cx; ctx.translate(-GOAL.cx, -GOAL.cy); drawLotusShrine(ctx, 0.4); ctx.restore(); } }
+        ]
+      }
+    ];
+
+    const startY = 62;
+    const rowH = 91;
+    rows.forEach((row, ri) => {
+      const ry = startY + ri * rowH;
+      roundRectPath(ctx, 22, ry, VIEW_W - 44, rowH - 8, 14);
+      ctx.fillStyle = "rgba(18, 50, 68, 0.72)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(150, 212, 232, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = COL.textGold;
+      ctx.font = "bold 18px Georgia, serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(row.label, 40, ry + (rowH - 8) * 0.5);
+
+      const startX = 240;
+      const cellW = (VIEW_W - 280) / Math.max(4, row.frames.length);
+      row.frames.forEach((fr, fi) => {
+        const fx = startX + fi * cellW + cellW * 0.45;
+        const fy = ry + 34;
+        fr.draw(fx, fy);
+        ctx.fillStyle = COL.textLight;
+        ctx.font = "16px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.fillText(fr.name, fx, ry + rowH - 22);
+      });
+    });
+
+    ctx.restore();
+  }
+
+  // ---------- Main Loop ----------
+  function stopLoop() {
+    loopStopped = true;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function frame(now) {
+    if (loopStopped) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+    update(dt);
+    render();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  // ---------- Event Listeners ----------
+  window.addEventListener("keydown", e => {
+    const code = e.code;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+      e.preventDefault();
+    }
+    ensureAudio();
+    if (!keysDown.has(code)) keyQueue.add(code);
+    keysDown.add(code);
+  });
+
+  window.addEventListener("keyup", e => {
+    keysDown.delete(e.code);
+  });
+
+  window.addEventListener("blur", () => {
+    keysDown.clear();
+  });
+
+  function canvasPoint(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * VIEW_W,
+      y: ((clientY - rect.top) / rect.height) * VIEW_H
+    };
+  }
+
+  canvas.addEventListener("mousedown", e => {
+    ensureAudio();
+    const pt = canvasPoint(e.clientX, e.clientY);
+    if (game.scene === "play" && pt.x > VIEW_W - 68 && pt.y < 68) {
+      muted = !muted;
+      return;
+    }
+    if (game.scene === "title" || game.scene === "won" || game.scene === "lost") {
+      keyQueue.add("Enter");
+    } else if (game.scene === "play") {
+      triggerPowerLeap();
+    }
+  });
+
+  // Touch support: virtual stick left, leap button right
+  let moveTouchId = null;
+  canvas.addEventListener("touchstart", e => {
+    e.preventDefault();
+    ensureAudio();
+    touchControlsActive = true;
+    for (const touch of e.changedTouches) {
+      const pt = canvasPoint(touch.clientX, touch.clientY);
+      if (game.scene !== "play") {
+        keyQueue.add("Enter");
+        continue;
+      }
+      if (pt.x > VIEW_W - 68 && pt.y < 68) {
+        muted = !muted;
+        continue;
+      }
+      if (pt.x > VIEW_W * 0.55) {
+        touchLeap = true;
+      } else if (moveTouchId === null) {
+        moveTouchId = touch.identifier;
+        updateTouchVec(pt);
+      }
+    }
+  }, { passive: false });
+
+  function updateTouchVec(pt) {
+    const dx = pt.x - 92;
+    const dy = pt.y - (VIEW_H - 90);
+    const len = Math.hypot(dx, dy);
+    if (len < 10) {
+      touchVector = { x: 0, y: 0 };
+    } else {
+      const m = Math.min(1, len / 46);
+      touchVector = { x: (dx / len) * m, y: (dy / len) * m };
+    }
+  }
+
+  canvas.addEventListener("touchmove", e => {
+    e.preventDefault();
+    for (const touch of e.changedTouches) {
+      if (touch.identifier === moveTouchId) {
+        updateTouchVec(canvasPoint(touch.clientX, touch.clientY));
+      }
+    }
+  }, { passive: false });
+
+  function endTouches(e) {
+    for (const touch of e.changedTouches) {
+      if (touch.identifier === moveTouchId) {
+        moveTouchId = null;
+        touchVector = { x: 0, y: 0 };
+      }
+    }
+  }
+  canvas.addEventListener("touchend", endTouches);
+  canvas.addEventListener("touchcancel", endTouches);
+
+  // ---------- Plain JSON State Snapshot ----------
+  function getPublicState() {
+    return {
+      scene: game.scene,
+      time: Number(game.time.toFixed(3)),
+      playTime: Number(game.playTime.toFixed(3)),
+      score: game.score,
+      lives: game.lives,
+      maxLives: game.maxLives,
+      leaps: game.leaps,
+      checkpointReached: game.checkpointReached,
+      checkpointX: game.checkpointX,
+      checkpointY: game.checkpointY,
+      firefliesCaught: game.firefliesCaught,
+      totalFireflies: game.totalFireflies,
+      bestProgress: Number(game.bestProgress.toFixed(3)),
+      lostReason: game.lostReason,
+      walls: { left: WALL_LEFT, right: WALL_RIGHT, south: SOUTH_BANK_Y, north: NORTH_BANK_Y },
+      goal: { x: GOAL.x, y: GOAL.y, w: GOAL.w, h: GOAL.h, cx: GOAL.cx, cy: GOAL.cy },
+      islet: { ...ISLET },
+      player: {
+        x: Number(game.player.x.toFixed(2)),
+        y: Number(game.player.y.toFixed(2)),
+        z: Number(game.player.z.toFixed(2)),
+        vx: Number(game.player.vx.toFixed(2)),
+        vy: Number(game.player.vy.toFixed(2)),
+        hopping: game.player.hopping,
+        leaping: game.player.leaping,
+        leapCooldown: Number(game.player.leapCooldown.toFixed(3)),
+        invuln: Number(game.player.invuln.toFixed(3)),
+        hurtTimer: Number(game.player.hurtTimer.toFixed(3)),
+        onSurface: game.player.onSurface,
+        ridingLogId: game.player.ridingLogId
+      },
+      pads: game.pads.map(p => ({
+        id: p.id, row: p.row, x: p.x, y: p.y, r: p.r, kind: p.kind,
+        sinkable: p.sinkable, sunk: p.sunk, dip: Number(p.dip.toFixed(2))
+      })),
+      logs: game.logs.map(l => ({
+        id: l.id, row: l.row, x: Number(l.x.toFixed(2)), y: l.y, w: l.w, h: l.h, vx: l.vx
+      })),
+      hazards: game.hazards.map(h => ({
+        id: h.id, kind: h.kind, channel: h.channel,
+        x: Number(h.x.toFixed(2)), y: h.y, w: h.w, h: h.h, vx: h.vx
+      }))
+    };
+  }
+
+  // ---------- Autopilot for "win" Playtest ----------
+  function isChannelClear(hazards, channel, targetX, minT = 0.0, maxT = 0.55, padMargin = 52) {
+    const h = hazards.find(item => item.channel === channel);
+    if (!h) return true;
+    for (let t = minT; t <= maxT; t += 0.08) {
+      let hx = h.x + h.vx * t;
+      const halfW = h.w * 0.5 + padMargin;
+      if (Math.abs(hx - targetX) < halfW) return false;
+    }
+    return true;
+  }
+
+  function steerToward(px, py, tx, ty, tolX = 18, tolY = 14) {
+    const keys = [];
+    if (tx < px - tolX) keys.push("ArrowLeft");
+    else if (tx > px + tolX) keys.push("ArrowRight");
+    if (ty < py - tolY) keys.push("ArrowUp");
+    else if (ty > py + tolY) keys.push("ArrowDown");
+    return keys;
+  }
+
+  function findBestLog(logs, row, px, leadTime = 0.25) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const l of logs) {
+      if (l.row !== row) continue;
+      const predX = l.x + l.vx * leadTime;
+      if (predX < 170 || predX > 790) continue;
+      const dist = Math.abs(predX - px);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { log: l, predX };
+      }
+    }
+    return best;
+  }
+
+  function autopilotWin(state) {
+    if (state.scene === "title") return ["Enter"];
+    if (state.scene === "won" || state.scene === "lost") return null;
+
+    const p = state.player;
+    if (p.hurtTimer > 0) return [];
+
+    // While leaping north, hold up cleanly!
+    if (p.leaping) return ["ArrowUp"];
+
+    // 1. South Bank -> Row 1 center steady pad (420 or 540, 1090)
+    if (p.y > 1130) {
+      const tx = Math.abs(p.x - 420) < Math.abs(p.x - 540) ? 420 : 540;
+      if (Math.abs(p.x - tx) > 35) return steerToward(p.x, p.y, tx, 1185, 16, 12);
+      return ["ArrowUp"];
+    }
+
+    // 2. Row 1 -> Row 2 center stone (480, 1005)
+    if (p.y > 1030) {
+      return steerToward(p.x, p.y, 480, 1005, 18, 12);
+    }
+
+    // 3. Row 2 (stone y=1005) -> Channel A (pike y=945) -> Row 3 center steady blossom (480, 875)
+    if (p.y > 902) {
+      if (Math.abs(p.x - 480) > 22) return steerToward(p.x, p.y, 480, 1005, 14, 12);
+      if (!isChannelClear(state.hazards, "A", p.x, 0.0, 0.65, 70)) return [];
+      return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
+    }
+
+    // 4. Row 3 (steady pad y=875) -> Row 4 (log moving RIGHT y=790)
+    if (p.y > 824) {
+      const bl = findBestLog(state.logs, 4, p.x, 0.25);
+      if (bl && Math.abs(bl.predX - p.x) < 58 && bl.predX > 240 && bl.predX < 700) {
+        return ["ArrowUp"];
+      }
+      // Stay centered on steady pad 480 while waiting for log
+      if (Math.abs(p.x - 480) > 16) return steerToward(p.x, p.y, 480, 875, 10, 10);
+      return [];
+    }
+
+    // 5. Row 4 (log y=790) -> Channel B (turtle y=735) -> Mid-pond Islet (y=660)
+    if (p.y > 710) {
+      const curLog = state.logs.find(l => l.id === p.ridingLogId);
+      const safeX = p.x > 280 && p.x < 680;
+      const clearB = isChannelClear(state.hazards, "B", p.x, 0.0, 0.6, 66);
+      if (safeX && clearB && p.leapCooldown <= 0) {
+        return ["ArrowUp", "Space"];
+      }
+      if (safeX && clearB && p.y < 798) {
+        return ["ArrowUp"];
+      }
+      // Stay safely centered on drifting log
+      if (curLog) {
+        if (p.x < curLog.x - 24) return ["ArrowRight"];
+        if (p.x > curLog.x + 24) return ["ArrowLeft"];
+      }
+      return [];
+    }
+
+    // 6. Mid-pond Islet (y=605..710) -> Row 5 (log moving LEFT y=528)
+    if (p.y > 578) {
+      if (p.y > 632) return steerToward(p.x, p.y, 480, 622, 26, 10);
+      const bl = findBestLog(state.logs, 5, p.x, 0.35);
+      if (bl && Math.abs(bl.predX - p.x) < 62 && bl.predX > 250 && bl.predX < 710) {
+        return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
+      }
+      if (Math.abs(p.x - 480) > 20) return steerToward(p.x, p.y, 480, 622, 12, 10);
+      return [];
+    }
+
+    // 7. Row 5 (log y=528) -> Channel C (turtle y=472) -> Row 6 center steady blossom (480, 405)
+    if (p.y > 432) {
+      const curLog = state.logs.find(l => l.id === p.ridingLogId);
+      const aligned = Math.abs(p.x - 480) < 42;
+      const clearC = isChannelClear(state.hazards, "C", 480, 0.0, 0.65, 72);
+      if (aligned && clearC) {
+        return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
+      }
+      if (curLog) {
+        if (p.x < curLog.x - 22) return ["ArrowRight"];
+        if (p.x > curLog.x + 22) return ["ArrowLeft"];
+      }
+      return [];
+    }
+
+    // 8. Row 6 (steady blossom pad y=405) -> Row 7 (log moving RIGHT y=320)
+    if (p.y > 352) {
+      const bl = findBestLog(state.logs, 7, p.x, 0.25);
+      if (bl && Math.abs(bl.predX - p.x) < 58 && bl.predX > 250 && bl.predX < 690) {
+        return ["ArrowUp"];
+      }
+      if (Math.abs(p.x - 480) > 16) return steerToward(p.x, p.y, 480, 405, 10, 10);
+      return [];
+    }
+
+    // 9. Row 7 (log y=320) -> Channel D (pike y=266) -> Row 8 center pad (480, 195)
+    if (p.y > 224) {
+      const curLog = state.logs.find(l => l.id === p.ridingLogId);
+      const aligned = Math.abs(p.x - 480) < 46;
+      const clearD = isChannelClear(state.hazards, "D", 480, 0.0, 0.65, 80);
+      if (aligned && clearD) {
+        return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
+      }
+      if (curLog) {
+        if (p.x < curLog.x - 22) return ["ArrowRight"];
+        if (p.x > curLog.x + 22) return ["ArrowLeft"];
+      }
+      return [];
+    }
+
+    // 10. Row 8 -> Lotus Shrine Goal (480, 97)!
+    return steerToward(p.x, p.y, 480, 97, 16, 10);
+  }
+
+  // ---------- Expose window.game BEFORE First Frame ----------
+  window.game = {
+    state: getPublicState,
+    show(name) {
+      if (name === "map") showMap();
+      else if (name === "cast") showCast();
+    },
+    plays: [
+      {
+        name: "walls stop the player",
+        steps: [
+          ["tap", "Enter"],
+          ["ArrowRight", 2800],
+          ["wait", 150]
+        ],
+        check: (before, after) => {
+          if (after.player.x <= 490) return "player barely moved right, x = " + after.player.x;
+          if (after.player.x > after.walls.right - FROG_RADIUS + 0.5) {
+            return "walked through right wall, x = " + after.player.x;
+          }
+          return true;
+        }
+      },
+      {
+        name: "movement and hopping",
+        steps: [
+          ["tap", "Enter"],
+          ["ArrowUp", 750],
+          ["ArrowLeft", 350],
+          ["wait", 120]
+        ],
+        check: (before, after) => {
+          if (after.scene !== "play") return "unexpected scene: " + after.scene;
+          if (after.player.y >= SPAWN.y - 70) return "did not move north enough, y = " + after.player.y;
+          if (after.player.x >= SPAWN.x - 25) return "did not move left enough, x = " + after.player.x;
+          return true;
+        }
+      },
+      {
+        name: "power leap action",
+        steps: [
+          ["tap", "Enter"],
+          ["ArrowUp+Space", 260],
+          ["wait", 140]
+        ],
+        check: (before, after) => {
+          if (after.leaps < 1) return "power leap did not trigger, leaps = " + after.leaps;
+          if (after.player.y >= SPAWN.y - 75) return "power leap did not carry frog forward, y = " + after.player.y;
+          return true;
+        }
+      },
+      {
+        name: "lose by drowning",
+        seconds: 40,
+        steps: (state) => {
+          if (state.scene === "title") return ["Enter"];
+          if (state.scene === "lost") return null;
+          // Hop north to Row 1 (y~1090), then straight left off the pads into deep open water
+          if (state.player.y > 1110) return ["ArrowUp"];
+          return ["ArrowLeft"];
+        },
+        check: (before, after) => {
+          if (after.scene !== "lost") return "expected lost scene, got " + after.scene + " (lives=" + after.lives + ")";
+          if (after.lives !== 0) return "expected 0 lives, got " + after.lives;
+          return true;
+        }
+      },
+      {
+        name: "win",
+        seconds: 180,
+        steps: autopilotWin,
+        check: (before, after) => {
+          if (after.scene !== "won") {
+            return `did not win (scene=${after.scene}, x=${after.player.x}, y=${after.player.y}, lives=${after.lives})`;
+          }
+          return true;
+        }
+      }
+    ]
+  };
+
+  // Start rendering!
+  render();
+  lastFrameTime = performance.now();
+  rafId = requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

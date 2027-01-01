@@ -1,0 +1,18 @@
+/* The pages that show a finished run. Colors and type come from brand/. */
+.directory.run h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); }
+.run .sentence { font: 500 clamp(1.15rem, 2.4vw, 1.5rem)/1.4 var(--patch-sans); color: var(--muted); margin: .7rem 0 1.5rem; max-width: 46ch; }
+.run .bar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
+.run button { font: 640 .95rem/1.3 var(--patch-sans); padding: .65rem 1.1rem; border: 1px solid var(--edge); border-radius: .6rem; background: var(--panel); color: var(--ink); cursor: pointer; }
+.run button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.run button.full { margin-left: auto; }
+.run :is(button, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.run iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 82vh; border: 0; border-radius: 1rem; background: #0b1622; }
+.run .hint { color: var(--muted); margin: .8rem 0 0; }
+.run section p { max-width: 68ch; }
+.run section a { color: var(--accent); text-underline-offset: .2em; }
+.run pre { overflow: auto; max-height: 28rem; margin: 1rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--shade); color: var(--ink); font: .84rem/1.55 var(--patch-mono); }
+.run summary { cursor: pointer; width: fit-content; color: var(--accent); font-weight: 640; padding-block: .35rem; }
+@media (max-width: 610px) {
+  .run iframe.tall { aspect-ratio: 3 / 4; }
+  .run button.full { margin-left: 0; }
+}

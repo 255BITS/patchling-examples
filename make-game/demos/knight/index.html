@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stout knight · Patchling</title>
+<meta name="description" content="Turn an animated 3D knight around and compare it before and after a Patchling diff.">
+<link rel="icon" href="../../../brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../brand/type.css">
+<link rel="stylesheet" href="../../../brand/examples.css">
+<link rel="stylesheet" href="../../../brand/gallery.css">
+<link rel="stylesheet" href="../demo.css">
+</head>
+<body class="directory run">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="../../../brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links"><a href="../../../gallery.html#sentence">All examples</a></div>
+</nav>
+<main>
+  <h1>Stout knight</h1>
+  <p class="sentence">“Give the knight a gold crown that sits on the helmet around the plume. It moves with the head.”</p>
+  <div class="bar">
+    <button type="button" data-page="before.html" aria-pressed="false">Before</button>
+    <button type="button" data-page="after.html" aria-pressed="true">After the patch</button>
+    <button type="button" class="full" hidden>Full screen</button>
+  </div>
+  <!-- A model wrote what runs in here. Without allow-same-origin it cannot read anything this site has stored. -->
+  <iframe src="after.html" title="The knight in 3D" sandbox="allow-scripts" allow="fullscreen" class="tall"></iframe>
+  <p class="hint">Drag to turn the knight, scroll to zoom and choose a clip below it.</p>
+  <section>
+    <h2>What the patch changed</h2>
+    <p>The knight is a small program that stacks simple solids and moves them. Gemini 4 Helium answered the request with a patch that builds the crown and adds it to the head, so it follows along in every clip. Chromium then checked that the figure is solid, stands on the ground and moves without jumps.</p>
+    <p><a href="knight.glb" download>Download the knight as a GLB file</a> for Blender or a game engine.</p>
+    <details data-patch="../../sample/knight/crown.diff">
+      <summary>Read the patch</summary>
+      <pre tabindex="0" aria-label="Patch"></pre>
+    </details>
+  </section>
+  <section>
+    <h2>Make your own</h2>
+    <p>Describe a figure and its clips, or change one you have. The crown took 20 seconds and about $0.03 of model use. You can replay it without a key.</p>
+    <pre tabindex="0">node make-model.mjs "A stout knight with a red plume. Clips: idle, walk, attack"</pre>
+    <p><a href="https://github.com/255BITS/patchling-examples/tree/master/make-game#make-a-3d-model">Get the script</a></p>
+  </section>
+</main>
+<script type="module" src="../demo.js"></script>
+</body>
+</html>
