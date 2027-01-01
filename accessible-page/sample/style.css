@@ -1,0 +1,174 @@
+/* Paper Heron. Warm paper, ink blue, one lamp orange. */
+:root {
+  --paper: #fbf6ec;
+  --card: #fffdf8;
+  --ink: #24343b;
+  --soft-ink: #96a1a3;
+  --lamp: #e08a3c;
+  --lamp-pale: #f7e3c8;
+  --night: #24404a;
+  --line: #e6dac4;
+}
+
+* { box-sizing: border-box; }
+*:focus { outline: none; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 17px/1.55 Georgia, "Times New Roman", serif;
+}
+
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+
+/* Top bar */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px 24px;
+}
+.logo { font-size: 24px; letter-spacing: -0.02em; margin-right: auto; }
+.menu { position: relative; }
+.menu-title { cursor: pointer; padding: 6px 0; }
+.menu-title::after { content: ""; display: inline-block; margin-left: 7px; border: 4px solid transparent; border-top-color: var(--lamp); transform: translateY(2px); }
+.menu-list {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: -16px;
+  z-index: 2;
+  width: 170px;
+  padding: 8px 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgb(36 52 59 / 0.14);
+}
+.menu:hover .menu-list { display: block; }
+.menu-list a { display: block; padding: 7px 16px; }
+.menu-list a:hover { background: var(--lamp-pale); }
+.top-link { padding: 6px 0; }
+.top-link:hover { color: var(--lamp); }
+.basket { display: flex; padding: 6px; }
+
+/* Opening */
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 480px;
+  gap: 56px;
+  align-items: center;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 36px 24px 40px;
+}
+.hero-photo { width: 100%; height: auto; border-radius: 20px 80px 20px 20px; }
+.kicker { margin: 0 0 10px; color: var(--lamp); font-size: 15px; font-style: italic; }
+h1 { margin: 0 0 18px; font-size: 50px; line-height: 1.06; font-weight: 400; letter-spacing: -0.025em; }
+.lead { margin: 0 0 26px; max-width: 30em; }
+.note { margin: 16px 0 0; color: var(--soft-ink); font-size: 15px; }
+.button {
+  display: inline-block;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lamp);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.button:hover { background: #cf7a2e; }
+.swirl { margin: 0 auto 36px; }
+
+/* Lamps */
+.lamps { max-width: 1120px; margin: 0 auto; padding: 0 24px 56px; }
+.section-title { margin: 0 0 22px; font-size: 30px; line-height: 1.2; font-weight: 400; letter-spacing: -0.015em; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 0; padding: 0; list-style: none; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.card img { width: 100%; height: 220px; object-fit: cover; }
+.card h5 { margin: 18px 20px 4px; font-size: 21px; line-height: 1.3; font-weight: 400; }
+.card p { margin: 0 20px 8px; }
+.about { min-height: 3.1em; font-size: 16px; }
+.price { color: var(--lamp); font-size: 18px; }
+.buy { margin: 12px 20px 20px; padding: 9px 0; border: 1px solid var(--lamp); border-radius: 999px; color: var(--lamp); text-align: center; cursor: pointer; }
+.buy:hover { background: var(--lamp-pale); }
+.basket-line { margin: 20px 0 0; color: var(--soft-ink); }
+
+/* Workshop */
+.workshop {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 48px;
+  align-items: center;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+}
+.workshop img { width: 100%; height: auto; border-radius: 16px; }
+.workshop p { margin: 0 0 22px; }
+.workshop p a { color: #a85a17; }
+.booking { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.field-name { display: block; margin-bottom: 4px; font-size: 15px; }
+select, input { height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
+.field input { width: 190px; }
+
+/* How a lamp is folded */
+.folding, .asked { max-width: 1120px; margin: 0 auto; padding: 24px 24px 64px; }
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps li { position: relative; padding: 18px 0 0; border-top: 1px solid var(--line); counter-increment: step; }
+.steps li::before { content: ""; position: absolute; top: -2px; left: 0; width: 34px; height: 3px; background: var(--lamp); }
+.steps strong { display: block; margin-bottom: 4px; font-size: 20px; font-weight: 400; }
+
+/* Looking after paper */
+.care {
+  display: grid;
+  grid-template-columns: 1fr 560px;
+  gap: 56px;
+  align-items: start;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+}
+.care p { margin: 0 0 16px; }
+.care table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); font-size: 16px; }
+.care th, .care td { padding: 11px 18px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; }
+.care thead th { background: var(--lamp-pale); }
+.care tbody th { width: 9.5em; font-style: italic; }
+.care tr:last-child > * { border-bottom: 0; }
+
+/* What people ask */
+.answers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px 56px; }
+.answers h3 { margin: 0 0 4px; font-size: 20px; line-height: 1.3; font-weight: 400; }
+.answers p { margin: 0; }
+
+/* Letters and foot */
+.letters { padding: 44px 24px; background: var(--night); color: #f3ead9; text-align: center; }
+.letters-title { margin: 0 0 16px; font-size: 24px; line-height: 1.3; font-weight: 400; }
+.letter-form { display: flex; justify-content: center; gap: 8px; }
+.letter-form input { width: 300px; border-color: transparent; }
+.send { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--lamp); color: #fff; cursor: pointer; }
+.small { margin: 14px 0 0; color: #6f8a92; font-size: 15px; }
+.foot { display: flex; justify-content: space-between; padding: 22px 32px; background: #1c333b; color: #7d949b; font-size: 15px; }
+.foot p { margin: 0; }
+.foot a { margin-left: 20px; }
+
+@media (max-width: 800px) {
+  .top { flex-wrap: wrap; gap: 6px 20px; }
+  .logo { width: 100%; }
+  .hero, .workshop, .cards, .steps, .care, .answers { grid-template-columns: 1fr; gap: 28px; }
+  h1 { font-size: 38px; }
+  .foot { display: block; }
+  .foot a { margin: 0 20px 0 0; }
+}

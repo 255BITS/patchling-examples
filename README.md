@@ -1,6 +1,6 @@
 # Patchling examples
 
-[Browse all eighteen examples](https://255bits.github.io/patchling-examples/gallery.html) by what you can do locally and which actions use a model.
+[Browse all twenty-one examples](https://255bits.github.io/patchling-examples/gallery.html) by what you can do locally and which actions use a model.
 
 [Try the single-file editor](https://255bits.github.io/patchling-examples/) and choose **Apply sample · no key**. The page runs a saved unified diff through Patchling, adds a reset button and win message to a puzzle, then shows the updated HTML. Press **Play this file** and try +3 four times, then +5. Select **v0** to restore the original.
 
@@ -21,6 +21,9 @@ While a request runs, **Stop** cancels the pending work. Requests already sent m
 | [Campfire light](https://255bits.github.io/patchling-examples/particlegan/demos/campfire/) | Change the glow and flicker and download the frames. |
 | [Patch rescue](https://255bits.github.io/patchling-examples/patch-rescue.html) | Compare direct application and smartapply on eight patches Git rejects. |
 | [Static site editor](https://255bits.github.io/patchling-examples/static-site.html) | Add a pricing page, review changes to five files and download a ZIP. |
+| [Safe migration](https://255bits.github.io/patchling-examples/safe-migration.html) | Move a sample shop’s customers into their own table in real Postgres and check every order. |
+| [A page for everyone](https://255bits.github.io/patchling-examples/accessible-page.html) | Make a shop page work with a screen reader and a keyboard, and check that words and pictures stay in place. |
+| [Row guard](https://255bits.github.io/patchling-examples/row-guard.html) | Close the leaks in an app database with four saved diffs, each checked by a real Postgres in your browser. |
 | [Beacon Run](https://255bits.github.io/patchling-examples/game.html) | Update the level and rules together, play the game and undo the patch. |
 | [Résumé editor](https://255bits.github.io/patchling-examples/resume.html) | Edit Markdown and CSS locally, preview the result and print it. |
 | [Relevance filter](https://255bits.github.io/patchling-examples/relevance.html) | Inspect the labeled projects, tasks and prompt before running the model. |
@@ -109,15 +112,19 @@ python -m unittest discover -s relevance -p 'test_filter.py'
 node relevance/offline-check.js
 ```
 
-To test the pinned browser engine, ZIP export and notebook, install these dependencies first. Use a Python virtual environment for the notebook.
+To test the pinned browser engine, ZIP export, database migration, row guard and notebook, install these dependencies first. Use a Python virtual environment for the notebook.
 
 ```bash
 npm ci --prefix patch-rescue
 npm ci --prefix static-site
+npm ci --prefix safe-migration
+npm ci --prefix row-guard
 npm ci --prefix make-game
 python -m pip install patchling==0.9.9
 npm test --prefix patch-rescue
 npm test --prefix static-site
+npm test --prefix safe-migration
+npm test --prefix row-guard
 npm test --prefix make-game
 python notebooks/check_catalog.py
 python recovery/walkthrough.py
@@ -166,10 +173,11 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Use `http://localhost:8000/` for sign-in. Beacon Run, the relevance filter,
-patch rescue and the static site editor need HTTP to load their local modules
-and data. The other eight demos can also open as files with their companion
-scripts in place. Use **Paste key** if sign-in is unavailable. Browser imports
-from esm.sh and other CDNs still need a network connection.
+patch rescue, the static site editor, safe migration, the page for everyone and
+the row guard need HTTP to load their local modules and data. The other eight
+demos can also open as files with their companion scripts in place. Use **Paste
+key** if sign-in is unavailable. Browser imports from esm.sh and other CDNs still
+need a network connection.
 
 ### Deploy it
 
@@ -389,6 +397,42 @@ Once `pricing.html` exists, **Undo patch** restores the previous files, selectio
 
 To run locally, serve the repository root with `python -m http.server` and open `/static-site.html`. The browser loads pinned modules from esm.sh (Patchling) and jsDelivr (fflate). To run the regression tests, use `cd static-site && npm ci && npm test`. The tests run offline after dependencies are installed.
 
+## Safe migration (`safe-migration.html`)
+
+[Open safe migration](https://255bits.github.io/patchling-examples/safe-migration.html) to move customers into a table of their own without losing an order. It is a small sample in your browser, not a live database. An invented pottery shop types the customer’s name and email onto every order. The request asks for a customers table with every order linked to it. **Apply sample** runs a diff recorded from Claude Opus through Patchling without a key. It rewrites `schema.sql` and `queries.js` and writes `migration.sql`.
+
+The page shows the orders as they were typed in the sample file. The first click downloads about 5 MB, nearly all of it Postgres, and starts it in a worker with [PGlite](https://pglite.dev). The page then runs the migration and shows each order with its customer and total. The check in `safe-migration/check.mjs` tries the files on these 11 orders and on 17 others the model never saw. It compares every order, adds new ones and runs every query the shop uses. It also compares the tables, columns, constraints, indexes, views, triggers, functions and rights with the old and the new `schema.sql`. **Start again** goes back to the old orders.
+
+To run locally, serve the repository root and open `/safe-migration.html`. The browser loads Patchling from esm.sh and PGlite from jsDelivr. To run the recorded diff and the check on a real Postgres in Node, use `cd safe-migration && npm ci && npm test`. The tests run offline after dependencies are installed.
+
+## A page for everyone (`accessible-page.html`)
+
+[Open the example](https://255bits.github.io/patchling-examples/accessible-page.html). Paper Heron, an invented lamp shop, has a page that looks good and shuts people out. **Apply sample** runs two recorded diffs through Patchling without a key. Claude Opus wrote them. The page checks the first version and the page after each diff, and shows the message of each check. Switch between the versions to see whether anything moves.
+
+The check runs in your browser, in frames 1200 and 390 px wide:
+
+- [axe-core](https://github.com/dequelabs/axe-core) 4.14.1 looks for known problems and weak contrast.
+- No word or picture may move more than 4 px. Words, buttons and form fields may change their colour by 110 of 255 steps, all else by 15.
+- Words and form fields keep their font, size, weight, slant and shadow. Filters and opacity stay the same on words, pictures and form fields.
+- Every picture must load.
+- Every form field needs an edge of 3 to 1. The check only learned this after the first diff was recorded, so the first request did not mention it.
+- The focus must reach everything a mouse can use, and a line of 3 to 1 must show where it is. This runs at 1200 px only.
+- The links in the menu need a contrast of 4.5 to 1 when the focus opens it, and a click by script on each basket button must put that lamp in the basket line. Both run at 1200 px only.
+
+When the diffs were recorded, a program drove a real Chrome. It also pressed Tab and Enter, pointed at the menu with a mouse and compared screenshots point by point. A web page cannot do that, so those parts are not repeated. The page moves the focus with a script and reads the styles. It does not compare underlines, letter spacing, rounded corners, box shadows, background pictures, the drawing inside an icon, the small shapes that the style sheet draws or the look of the open menu. No check replaces a person with a screen reader.
+
+The project lives in `accessible-page/sample/`, next to `round-1.diff` and `round-2.diff`. The browser loads Patchling from esm.sh, and axe-core from jsDelivr when you start the sample. `test/accessible-page.test.mjs` runs offline with the other core checks.
+
+## Row guard (`row-guard.html`)
+
+[Open the row guard](https://255bits.github.io/patchling-examples/row-guard.html) to close the leaks in the database of Plotmates, an invented app for people who share a garden plot. **Check the database** runs its SQL migrations in a new Postgres in your browser. Then a signed-out visitor and three people try to read, change, add, hand over and empty what is not theirs, to attach triggers, to set back the counters that number new rows and to use the number of the next row. People also do their everyday work, which must still succeed. The grid shows each attempt. Choose a cell to see its SQL and what Postgres did.
+
+**Apply diff 1**, **2**, **3** and **4** run saved diffs through Patchling without a key, and the check runs again after each one. The diffs were recorded from Claude Opus. The check was made stricter three times, each time after a diff had passed it. Diff 1 passed a check that did not empty whole tables. Diff 2 passed one that did not try triggers and counters. Diff 3 passed one that did not try to use the number of the next row, which makes the next person’s new row fail. So the page finds leaks after each of them, and diff 4 closes the last ones. A pass covers only what the check tries, so a person should still read the policies.
+
+[PGlite](https://pglite.dev/) 0.6.4 comes from jsDelivr. The first check downloads about 5 MB. Later checks use the browser's cache. `row-guard/check.mjs` holds the check, `start/` the project and `replies/` the four recorded answers.
+
+To run locally, serve the repository root with `python -m http.server` and open `/row-guard.html`. `test/row-guard.test.mjs` needs no packages and uses a stand-in for Postgres. To run all recorded diffs in a real Postgres, use `cd row-guard && npm ci && npm test`. The tests run offline after dependencies are installed.
+
 ## Relevance filter (`relevance.html`)
 
 An opt-in step in front of diff and apply. `filterRelevant` (JavaScript) and
@@ -446,5 +490,11 @@ npx serve .      # then open http://localhost:3000/relevance.html
 - `marvis/` — the seed MARVIS project: story files (`soul.md`, `mood.md`, `memory.md`, `portrait.md`, `talkingto.md`, `chat.md`) + config files (`config.json`, `brief.md`, `style.css`) that drive name/copy, the prompt, and the page theme.
 - `pictureme.html` — the single-file "picture me as…" image toy: drop one photo, restyle it across a grid of looks (or fuse them), live model pickers from NanoGPT, share-by-URL looks palette.
 - `count.html` — the count-to-100 reliability loop (diff → apply → verify n+1, pass / fail / stop).
+- `safe-migration.html` — a recorded diff that gives a shop’s customers their own table, with a check in a real Postgres.
+- `safe-migration/` — the sample shop, the diff, the check and its tests.
+- `accessible-page.html` — two recorded diffs that make a shop page accessible, with a check that runs in the browser.
+- `accessible-page/` — the sample shop, the two diffs and the check.
+- `row-guard.html` — the database check with four recorded patches (Postgres in a worker, grid of attempts, message of the check).
+- `row-guard/` — the Plotmates migrations and promises, the check, and the recorded replies.
 - `relevance.html` — walkthrough of the opt-in relevance filter (`filterRelevant` / `filter_relevant`): one cheap yes/no per file, then diff and apply on the kept files.
 - `relevance/` — the filter implementations, runnable JS and Python examples, the hand-labeled corpus, and three sample projects (`shelf`, `ink`, `pantry`).

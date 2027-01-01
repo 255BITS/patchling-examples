@@ -1,0 +1,178 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Paper Heron, lamps folded by hand</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="top">
+  <a class="logo" href="#top">Paper Heron</a>
+  <div class="menu">
+    <div class="menu-title">Lamps</div>
+    <div class="menu-list">
+      <a href="#heron">Heron lamp</a>
+      <a href="#moon">Moon lamp</a>
+      <a href="#pleat">Pleated lamp</a>
+    </div>
+  </div>
+  <a class="top-link" href="#workshop">Workshop</a>
+  <a class="top-link" href="#letters">Letters</a>
+  <a class="basket" href="#basket">
+    <svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 8h16l-2 11H5zM7 8c0-6 8-6 8 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+  </a>
+</div>
+
+<div class="hero" id="top">
+  <div class="hero-words">
+    <p class="kicker">Winter collection</p>
+    <h1>Light that was folded, not made</h1>
+    <p class="lead">Every shade starts as one sheet of mulberry paper. We fold it on a Tuesday, let it rest for a week and wire it by hand.</p>
+    <a class="button" href="#lamps">See the lamps</a>
+    <p class="note">Sent within four days, in a box you can plant.</p>
+  </div>
+  <img class="hero-photo" src="img/heron-lamp.svg" width="480" height="360">
+</div>
+
+<img class="swirl" src="img/swirl.svg" width="200" height="24">
+
+<div class="lamps" id="lamps">
+  <h4 class="section-title">Three lamps for dark afternoons</h4>
+  <ul class="cards">
+    <div class="card" id="heron">
+      <img src="img/heron-lamp.svg" width="330" height="220">
+      <h5>Heron lamp</h5>
+      <p class="about">Stands on two thin legs and leans a little.</p>
+      <p class="price">84 euro</p>
+      <div class="buy" onclick="addToBasket('Heron lamp')">Add to basket</div>
+    </div>
+    <div class="card" id="moon">
+      <img src="img/moon-lamp.svg" width="330" height="220">
+      <h5>Moon lamp</h5>
+      <p class="about">A full moon with its craters, for a low table.</p>
+      <p class="price">62 euro</p>
+      <div class="buy" onclick="addToBasket('Moon lamp')">Add to basket</div>
+    </div>
+    <div class="card" id="pleat">
+      <img src="img/pleat-lamp.svg" width="330" height="220">
+      <h5>Pleated lamp</h5>
+      <p class="about">Forty pleats on a dark wooden foot.</p>
+      <p class="price">71 euro</p>
+      <div class="buy" onclick="addToBasket('Pleated lamp')">Add to basket</div>
+    </div>
+  </ul>
+  <p class="basket-line" id="basket">Your basket is empty.</p>
+</div>
+
+<div class="workshop" id="workshop">
+  <img src="img/bench.svg" width="420" height="300">
+  <div>
+    <h4 class="section-title">Fold one yourself</h4>
+    <p>On the first Saturday of the month we clear the long table and teach six people to fold a small lamp. Bring nothing. Read <a href="#letters">what to expect</a> before you come, because the glue smells of rice.</p>
+    <form class="booking" onsubmit="return false">
+      <div class="field">
+        <span class="field-name">Month</span>
+        <select name="month">
+          <option>February</option>
+          <option>March</option>
+          <option>April</option>
+        </select>
+      </div>
+      <div class="field">
+        <span class="field-name">Your name</span>
+        <input type="text" name="name">
+      </div>
+      <button class="button" type="submit">Keep me a chair</button>
+    </form>
+  </div>
+</div>
+
+<section class="folding" aria-labelledby="folding-title">
+  <h2 class="section-title" id="folding-title">How a lamp is folded</h2>
+  <ol class="steps">
+    <li><strong>The sheet.</strong> One sheet of mulberry paper, a metre wide, cut with a wet brush instead of a knife so that the edge stays soft.</li>
+    <li><strong>The grid.</strong> Forty light creases in one direction, forty in the other. This takes a whole morning and nobody is allowed to talk.</li>
+    <li><strong>The fold.</strong> Every crease is pushed the other way until the sheet lifts off the table by itself. That is the moment it becomes a shade.</li>
+    <li><strong>The rest.</strong> Seven days under a linen cloth. Paper remembers, and it remembers better when it is left alone.</li>
+    <li><strong>The wire.</strong> Brass wire along the inner edge, bent by hand and tied with cotton thread in eleven places.</li>
+    <li><strong>The light.</strong> A warm bulb of four watts. We switch each lamp on for an evening before it goes into its box.</li>
+  </ol>
+</section>
+
+<section class="care" aria-labelledby="care-title">
+  <div>
+    <h2 class="section-title" id="care-title">Looking after paper</h2>
+    <p>A paper lamp lasts about as long as a good coat. It does not like steam, cats or direct sun, and it forgives almost everything else.</p>
+    <p>If a fold opens, send us a picture. Most folds can be closed again with a bone knife and some patience, and the first repair is free.</p>
+  </div>
+  <table>
+    <thead>
+      <tr><th scope="col">What happened</th><th scope="col">What helps</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Dust</th><td>A soft, dry brush, always from the top down</td></tr>
+      <tr><th scope="row">A dent</th><td>One night next to a kettle, never above it</td></tr>
+      <tr><th scope="row">A small tear</th><td>Rice glue and a strip of the paper that came with the lamp</td></tr>
+      <tr><th scope="row">Yellow spots</th><td>Nothing. We like them, and they mean it stood in the sun</td></tr>
+      <tr><th scope="row">A bent leg</th><td>Two spoons and a steady hand</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="asked" aria-labelledby="asked-title">
+  <h2 class="section-title" id="asked-title">What people ask</h2>
+  <div class="answers">
+    <div>
+      <h3>Is it safe to leave it on?</h3>
+      <p>Yes. The bulb gets as warm as a hand. We have had one burning in the window of the workshop since the spring we opened.</p>
+    </div>
+    <div>
+      <h3>Can I choose another paper?</h3>
+      <p>We keep white, straw and a pale green. Write to us before you order and we will post you three small squares.</p>
+    </div>
+    <div>
+      <h3>Do you make larger ones?</h3>
+      <p>Up to the size of our table, which is two metres. Larger lamps take a month and need a ceiling that can carry a bicycle.</p>
+    </div>
+    <div>
+      <h3>What if it arrives broken?</h3>
+      <p>Keep the box, send us a picture and we fold you a new one. It has happened four times and each time it was the stairs.</p>
+    </div>
+    <div>
+      <h3>Is there a plug for my country?</h3>
+      <p>We fit the plug you need. Tell us where the lamp will live and we do the rest before it leaves the bench.</p>
+    </div>
+    <div>
+      <h3>Can I see them lit?</h3>
+      <p>The workshop is open on Friday and Saturday from noon until the light goes, which in winter is not long at all.</p>
+    </div>
+  </div>
+</section>
+
+<div class="letters" id="letters">
+  <h5 class="letters-title">A letter, four times a year</h5>
+  <form class="letter-form" onsubmit="return false">
+    <input type="email" name="email">
+    <button class="send" type="submit">
+      <svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 10h14M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+  </form>
+  <p class="small">Paper news only. Stop whenever you like.</p>
+</div>
+
+<div class="foot">
+  <p>Paper Heron, the old net loft, Harbour Steps</p>
+  <p><a href="#returns">Returns</a> <a href="#repairs">Repairs</a></p>
+</div>
+
+<script>
+const basket = [];
+function addToBasket(name) {
+  basket.push(name);
+  document.getElementById('basket').textContent = 'In your basket: ' + basket.join(', ') + '.';
+}
+</script>
+</body>
+</html>

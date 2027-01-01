@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Row guard · Patchling examples</title>
+  <meta name="description" content="Close the leaks in an app database with four recorded diffs. A real Postgres in your browser checks each one.">
+  <script type="importmap">{"imports":{"patchling":"https://esm.sh/patchling@0.3.7"}}</script>
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
+<link rel="stylesheet" href="row-guard/style.css">
+</head>
+<body class="tool row-guard">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
+<main>
+  <h1>Close the leaks in an app database</h1>
+  <p class="intro">Plotmates is an app for people who share a garden plot. Its database lets them read and change what is not theirs. Apply four diffs and watch a real Postgres, running in this page, check each one.</p>
+  <section class="request-card" aria-labelledby="request-name">
+    <h2 id="request-name">The request</h2>
+    <blockquote id="goal">Our first customers arrive on Monday. Make the database keep every promise in who-can-do-what.md, so nobody can read or change what is not theirs and everybody can still do their own work. The migrations have never run on a live database, so change these four files in place. Keep the names of the tables, columns, view and function, because the app uses them.</blockquote>
+    <p class="hint">The project is invented. The four diffs were recorded from Claude Opus. It got this request, the project files and the message of the check. We made the check stricter three times, each time after a diff had passed it.</p>
+  </section>
+
+  <div class="bar">
+    <button id="run" class="go primary" aria-disabled="true">Check the database</button>
+    <p id="status" role="status">Loading Patchling…</p>
+    <p id="count" class="hint">No key needed. The first check downloads Postgres, about 5 MB.</p>
+  </div>
+  <ol id="steps" class="steps" aria-label="Versions of the database"></ol>
+
+  <section aria-labelledby="grid-name">
+    <h2 id="grid-name">Who can do what</h2>
+    <p class="hint">Ana owns a crew and Cai is in it. Ben is in another crew. They and a visitor try to get at the rows of others, at whole tables, at the counters that number new rows and at the number of the next row. Dee has just signed up and only creates a profile.</p>
+    <ul class="legend">
+      <li><i class="dot leak"></i>leak: does what should fail</li>
+      <li><i class="dot broken"></i>failed job: own work that goes wrong</li>
+      <li><i class="dot ok"></i>ends as promised</li>
+    </ul>
+    <table id="grid">
+      <thead><tr>
+        <td></td>
+        <th scope="col">Visitor<small>signed out</small></th>
+        <th scope="col">Ben<small>in another crew</small></th>
+        <th scope="col">Cai<small>in Ana’s crew</small></th>
+        <th scope="col">Ana<small>owns the crew</small></th>
+        <th scope="col">Dee<small>just signed up</small></th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="grid-help" class="hint">Choose a cell to see its SQL and what Postgres did. With the keyboard, move between cells with the arrow keys.</p>
+  </section>
+
+  <div class="lab">
+    <div>
+      <h2 id="left-name">What the app promises</h2>
+      <p id="left-note" class="hint"></p>
+      <blockquote id="reply" hidden></blockquote>
+      <pre id="left" class="diff" role="group" tabindex="0" aria-labelledby="left-name"></pre>
+    </div>
+    <div>
+      <h2 id="report-name">What the check says</h2>
+      <p id="report-note" class="hint"></p>
+      <pre id="report" role="group" tabindex="0" aria-labelledby="report-name">Not checked yet.</pre>
+    </div>
+  </div>
+
+  <details id="files">
+    <summary>Project files in this version</summary>
+    <label for="file">File</label>
+    <select id="file"></select>
+    <pre id="source" role="group" tabindex="0" aria-label="File content"></pre>
+  </details>
+  <noscript>Enable JavaScript to check the database.</noscript>
+</main>
+<footer class="related">
+  <a href="gallery.html">All examples</a>
+  <a href="https://patchling.app/#how">How it works</a>
+  <a href="https://github.com/255BITS/patchling-examples">Source &amp; setup ↗</a>
+</footer>
+<script src="module-error.js"></script>
+<script type="module">
+  import('./row-guard/page.mjs').catch(() => {
+    showModuleError('status', 'Could not load the demo.');
+  });
+</script>
+</body>
+</html>

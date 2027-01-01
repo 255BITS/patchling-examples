@@ -8,7 +8,10 @@ few terminal examples. There is no build step. The default branch is `master`.
 
 - `*.html` in the root are the demo pages. `gallery.html` lists them. Some load
   scripts and data from a folder of the same name, such as `game/`.
-- `patch-rescue/`, `static-site/` and `make-game/` have their own `package.json` and tests.
+- `recorded-diff.mjs` reads, colors and applies recorded diffs without a model, for
+  `safe-migration.html`, `accessible-page.html` and `row-guard.html`.
+- `patch-rescue/`, `static-site/`, `safe-migration/`, `row-guard/` and `make-game/` have
+  their own `package.json` and tests.
 - `notebooks/`, `recovery/`, `direct-openai/`, `saltmere/` and `portable/` are
   Python, terminal or multi-language examples.
 - `test/` holds the shared tests.
@@ -18,8 +21,10 @@ few terminal examples. There is no build step. The default branch is `master`.
 The pages import a published release from esm.sh. Do not point them at a branch or
 an unpublished version. `test/demo-pin.test.mjs` holds the browser version and fails
 if the pages, `gallery.html`, or the `package.json` and lock files in `patch-rescue/`,
-`static-site/` and `make-game/` differ from it. It also checks that the Python version agrees
-between the notebook, `gallery.html` and `.github/workflows/demo-pin.yml`.
+`static-site/`, `safe-migration/`, `row-guard/` and `make-game/` differ from it. It also
+checks that the Python version agrees between the notebook, `gallery.html` and
+`.github/workflows/demo-pin.yml`. The same test holds the PGlite version for the workers
+and package files in `safe-migration/` and `row-guard/`.
 
 The versions written in README files, including those in example folders, are not
 checked. Find them with `git grep -nE '0\.3\.6|0\.9\.9'`, using the current versions.

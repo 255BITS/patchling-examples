@@ -1,0 +1,8 @@
+Photos for the shop page, as the photographer listed them.
+
+heron-lamp.svg   Our heron lamp, switched on, on a dark wooden table. A tall teardrop paper shade on two thin black legs,
+                 with a folded beak at the top. The wall behind it is blue grey.
+moon-lamp.svg    Our moon lamp, switched on. A round paper ball with pale craters on a low black stand, against a purple evening wall.
+pleat-lamp.svg   Our pleated lamp, switched on. A wide shade with sharp pleats on a slim dark foot, in front of a red brown wall.
+bench.svg        The workshop bench with half-folded sheets of cream paper and a pot of brushes.
+swirl.svg        Just an ornament, a wavy orange line between two parts of the page.

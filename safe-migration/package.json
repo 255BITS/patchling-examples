@@ -1,0 +1,10 @@
+{
+  "name": "patchling-safe-migration-demo",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test check.test.mjs" },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "patchling": "0.3.7"
+  }
+}

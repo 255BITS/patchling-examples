@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Safe migration · Patchling examples</title>
+  <link rel="stylesheet" href="safe-migration/style.css">
+  <script type="importmap">{"imports":{"patchling":"https://esm.sh/patchling@0.3.7"}}</script>
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
+</head>
+<body class="tool migration">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
+<main>
+  <h1>Change a live database without losing a row</h1>
+  <p class="intro"><strong>This is a small sample in your browser, not a live database.</strong> The shop and its people are invented.</p>
+  <p class="intro">A pottery shop types the customer’s name onto every order. Now customers get a table of their own. Patchling applies a diff recorded from Claude Opus, and Postgres (<a href="https://pglite.dev">PGlite</a>), running in this page, checks every order. No model is called.</p>
+
+  <div class="columns">
+    <section class="source-card" aria-labelledby="request-title">
+      <h2 id="request-title">The request</h2>
+      <blockquote>
+        <p>Orders keep the customer as typed text, so the same person turns up again and again. Give customers a table of their own and link each order to it, without losing a row or changing what an order came to. Write migration.sql for the live shop and bring schema.sql and queries.js up to date.</p>
+        <details>
+          <summary>Read the rules</summary>
+          <p>customers gets id, name and email, and orders gets customer_id in place of the two text columns. Orders with the same email belong to the same customer, whatever the capitals and the spaces around it. Orders without an email belong together when the name is the same, whatever the capitals and extra spaces, and never to a customer who has an email. Orders with neither were sold at the counter and have no customer. A customer has the name from their newest order without extra spaces, and the email in small letters. addOrder follows the same rules.</p>
+        </details>
+      </blockquote>
+      <button id="sample" class="go" disabled>Apply sample · no key</button>
+      <p class="hint">The first click downloads Postgres, about 5 MB.</p>
+      <p id="status" role="status">Loading…</p>
+
+      <div id="check" hidden>
+        <h2>The check</h2>
+        <p id="verdict"></p>
+        <ul id="problems"></ul>
+        <ul id="rules"></ul>
+        <p id="tried" class="hint"></p>
+        <details>
+          <summary>What it says about the old files</summary>
+          <p class="hint">The model got this with the request.</p>
+          <ul id="old"></ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="source-card" aria-labelledby="orders-title">
+      <h2 id="orders-title">The orders</h2>
+      <p id="count"></p>
+      <table id="orders" role="table" aria-labelledby="orders-title" hidden>
+        <thead role="rowgroup"><tr role="row">
+          <th role="columnheader" scope="col">Order</th>
+          <th role="columnheader" scope="col">As it was typed</th>
+          <th role="columnheader" scope="col" class="now">Customer now</th>
+          <th role="columnheader" scope="col" class="total">Total</th>
+        </tr></thead>
+        <tbody role="rowgroup"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section aria-labelledby="diff-title">
+    <h2 id="diff-title">The recorded diff</h2>
+    <p id="files" class="hint">It changes three files. Patchling applies it in this page.</p>
+    <pre role="group" id="diff" tabindex="0" aria-label="Recorded diff"></pre>
+  </section>
+  <noscript>Enable JavaScript to run the migration.</noscript>
+</main>
+<footer class="related">
+  <a href="gallery.html">All examples</a>
+  <a href="https://patchling.app/#how">How it works</a>
+  <a href="https://github.com/255BITS/patchling-examples">Source &amp; setup ↗</a>
+</footer>
+<script src="module-error.js"></script>
+<script type="module">
+  import('./safe-migration/page.mjs').catch(({ path = 'the example' }) => {
+    showModuleError('status', `Could not load ${path}.`);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A page for everyone · Patchling examples</title>
+<link rel="stylesheet" href="accessible-page/style.css">
+<script type="importmap">{"imports":{"patchling":"https://esm.sh/patchling@0.3.7"}}</script>
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand/type.css">
+<link rel="stylesheet" href="brand/examples.css">
+</head>
+<body class="tool access">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links">
+    <a class="ps-index" href="gallery.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>All examples</a>
+    <a class="ps-extra" href="https://patchling.app/#get">Docs &amp; install</a>
+    <a class="ps-extra" href="https://github.com/255BITS/patchling-examples">GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+</nav>
+<main>
+  <h1>A page for everyone</h1>
+  <p class="intro">This shop page looks good, but it shuts people out. Two recorded diffs should make it work with a screen reader, with weak eyesight and without a mouse. Your browser checks each version. It also compares places, colours and fonts with the first version, and tries the basket buttons.</p>
+  <section class="request-card" aria-labelledby="request-title">
+    <h2 id="request-title">The request</h2>
+    <blockquote>Make our shop page work for people who use a screen reader, cannot see weak colours well or only use a keyboard. We spent weeks on the look, so nothing may move and the colours should stay as close as possible. Change only index.html and style.css. photos.txt says what each photo shows.</blockquote>
+    <p class="hint">The lamp shop is invented. Claude Opus wrote both diffs, and they were recorded. Nothing is sent to a model here, and you need no key. Here is <a href="accessible-page/sample/photos.txt">photos.txt</a>.</p>
+    <p class="hint">Each request also held the check’s message about the version before. The first one said nothing about the edges of the form fields, because the check only learned to measure them after diff 1.</p>
+    <div class="start">
+      <button id="run" class="go" disabled>Apply sample · no key</button>
+      <p id="status" role="status">Loading the page…</p>
+    </div>
+  </section>
+  <div id="versions" role="group" aria-label="Versions of the page"></div>
+  <div id="shop"></div>
+  <p class="under">Click into the shop and press Tab. In the first version you cannot see where you are, and you never get to the basket buttons.</p>
+  <div class="panels">
+    <section aria-labelledby="report-title">
+      <h2 id="report-title">The check</h2>
+      <pre id="report" role="group" tabindex="0" aria-labelledby="report-title"></pre>
+    </section>
+    <section aria-labelledby="diff-title">
+      <h2 id="diff-title">Diff</h2>
+      <pre id="diff" role="group" tabindex="0" aria-labelledby="diff-title"></pre>
+    </section>
+  </div>
+  <section class="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">What this page cannot check</h2>
+    <p>When the diffs were recorded, a program drove a real Chrome from outside. A web page cannot do these parts of that check, so they are not repeated here:</p>
+    <ul>
+      <li>Press the real Tab and Enter keys. This page moves the focus with a script, and never presses Enter.</li>
+      <li>Point at the menu with a real mouse and see that it still opens.</li>
+      <li>Take screenshots and compare them point by point. This page reads the styles instead.</li>
+    </ul>
+    <p>With the first version it compares the place, colour, font, size, weight, slant and shadow of words and form fields, the place of pictures, and the place and colour of backgrounds and edges. It also compares filters and opacity on words, pictures and form fields. Anything else can change without being noticed, for example:</p>
+    <ul>
+      <li>Underlines, letter spacing, rounded corners and box shadows.</li>
+      <li>Background pictures, the drawing inside an icon and the small shapes that the style sheet draws.</li>
+      <li>The look of the open menu. Only the contrast of its links is measured, and only when the keyboard can open it. In the first version it cannot.</li>
+    </ul>
+    <p>The basket buttons are clicked by a script, at 1200 px wide only.</p>
+    <p>Neither check sends the forms, looks at colours under the mouse or listens to a real screen reader. Do that yourself before you trust a page.</p>
+  </section>
+  <noscript>Enable JavaScript to apply the diffs.</noscript>
+</main>
+<footer class="related">
+  <a href="gallery.html">All examples</a>
+  <a href="https://patchling.app/#how">How it works</a>
+  <a href="https://github.com/255BITS/patchling-examples">Source &amp; setup ↗</a>
+</footer>
+<script src="module-error.js"></script>
+<script type="module">
+  import('./accessible-page/page.mjs').catch(() => {
+    showModuleError('status', 'Could not load the example.');
+  });
+</script>
+</body>
+</html>
