@@ -1,0 +1,264 @@
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -1,17 +1,18 @@
+ <!doctype html>
+-<html>
++<html lang="en">
+ <head>
+ <meta charset="utf-8">
+ <title>Paper Heron, lamps folded by hand</title>
+-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
++<meta name="viewport" content="width=device-width, initial-scale=1">
+ <link rel="stylesheet" href="style.css">
+ </head>
+ <body>
+ 
+-<div class="top">
++<header>
++<nav class="top" aria-label="Main">
+   <a class="logo" href="#top">Paper Heron</a>
+   <div class="menu">
+-    <div class="menu-title">Lamps</div>
++    <a class="menu-title" href="#lamps">Lamps</a>
+     <div class="menu-list">
+       <a href="#heron">Heron lamp</a>
+       <a href="#moon">Moon lamp</a>
+@@ -20,11 +21,13 @@
+   </div>
+   <a class="top-link" href="#workshop">Workshop</a>
+   <a class="top-link" href="#letters">Letters</a>
+-  <a class="basket" href="#basket">
+-    <svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 8h16l-2 11H5zM7 8c0-6 8-6 8 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
++  <a class="basket" href="#basket" aria-label="Basket">
++    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><path d="M3 8h16l-2 11H5zM7 8c0-6 8-6 8 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+   </a>
+-</div>
++</nav>
++</header>
+ 
++<main>
+ <div class="hero" id="top">
+   <div class="hero-words">
+     <p class="kicker">Winter collection</p>
+@@ -33,56 +36,56 @@
+     <a class="button" href="#lamps">See the lamps</a>
+     <p class="note">Sent within four days, in a box you can plant.</p>
+   </div>
+-  <img class="hero-photo" src="img/heron-lamp.svg" width="480" height="360">
++  <img class="hero-photo" src="img/heron-lamp.svg" width="480" height="360" alt="Our heron lamp, switched on, on a dark wooden table: a tall teardrop paper shade with a folded beak, on two thin black legs.">
+ </div>
+ 
+-<img class="swirl" src="img/swirl.svg" width="200" height="24">
++<img class="swirl" src="img/swirl.svg" width="200" height="24" alt="">
+ 
+ <div class="lamps" id="lamps">
+-  <h4 class="section-title">Three lamps for dark afternoons</h4>
++  <h2 class="section-title">Three lamps for dark afternoons</h2>
+   <ul class="cards">
+-    <div class="card" id="heron">
+-      <img src="img/heron-lamp.svg" width="330" height="220">
+-      <h5>Heron lamp</h5>
++    <li class="card" id="heron">
++      <img src="img/heron-lamp.svg" width="330" height="220" alt="The heron lamp, switched on: a tall teardrop paper shade with a folded beak at the top, on two thin black legs.">
++      <h3>Heron lamp</h3>
+       <p class="about">Stands on two thin legs and leans a little.</p>
+       <p class="price">84 euro</p>
+-      <div class="buy" onclick="addToBasket('Heron lamp')">Add to basket</div>
+-    </div>
+-    <div class="card" id="moon">
+-      <img src="img/moon-lamp.svg" width="330" height="220">
+-      <h5>Moon lamp</h5>
++      <button class="buy" type="button" aria-label="Add to basket: Heron lamp" onclick="addToBasket('Heron lamp')">Add to basket</button>
++    </li>
++    <li class="card" id="moon">
++      <img src="img/moon-lamp.svg" width="330" height="220" alt="The moon lamp, switched on: a round paper ball with pale craters on a low black stand.">
++      <h3>Moon lamp</h3>
+       <p class="about">A full moon with its craters, for a low table.</p>
+       <p class="price">62 euro</p>
+-      <div class="buy" onclick="addToBasket('Moon lamp')">Add to basket</div>
+-    </div>
+-    <div class="card" id="pleat">
+-      <img src="img/pleat-lamp.svg" width="330" height="220">
+-      <h5>Pleated lamp</h5>
++      <button class="buy" type="button" aria-label="Add to basket: Moon lamp" onclick="addToBasket('Moon lamp')">Add to basket</button>
++    </li>
++    <li class="card" id="pleat">
++      <img src="img/pleat-lamp.svg" width="330" height="220" alt="The pleated lamp, switched on: a wide paper shade with sharp pleats on a slim dark foot.">
++      <h3>Pleated lamp</h3>
+       <p class="about">Forty pleats on a dark wooden foot.</p>
+       <p class="price">71 euro</p>
+-      <div class="buy" onclick="addToBasket('Pleated lamp')">Add to basket</div>
+-    </div>
++      <button class="buy" type="button" aria-label="Add to basket: Pleated lamp" onclick="addToBasket('Pleated lamp')">Add to basket</button>
++    </li>
+   </ul>
+-  <p class="basket-line" id="basket">Your basket is empty.</p>
++  <p class="basket-line" id="basket" role="status">Your basket is empty.</p>
+ </div>
+ 
+ <div class="workshop" id="workshop">
+-  <img src="img/bench.svg" width="420" height="300">
++  <img src="img/bench.svg" width="420" height="300" alt="The workshop bench with half-folded sheets of cream paper and a pot of brushes.">
+   <div>
+-    <h4 class="section-title">Fold one yourself</h4>
++    <h2 class="section-title">Fold one yourself</h2>
+     <p>On the first Saturday of the month we clear the long table and teach six people to fold a small lamp. Bring nothing. Read <a href="#letters">what to expect</a> before you come, because the glue smells of rice.</p>
+     <form class="booking" onsubmit="return false">
+       <div class="field">
+-        <span class="field-name">Month</span>
+-        <select name="month">
++        <label class="field-name" for="booking-month">Month</label>
++        <select name="month" id="booking-month">
+           <option>February</option>
+           <option>March</option>
+           <option>April</option>
+         </select>
+       </div>
+       <div class="field">
+-        <span class="field-name">Your name</span>
+-        <input type="text" name="name">
++        <label class="field-name" for="booking-name">Your name</label>
++        <input type="text" name="name" id="booking-name">
+       </div>
+       <button class="button" type="submit">Keep me a chair</button>
+     </form>
+@@ -152,20 +155,21 @@
+ </section>
+ 
+ <div class="letters" id="letters">
+-  <h5 class="letters-title">A letter, four times a year</h5>
++  <h2 class="letters-title">A letter, four times a year</h2>
+   <form class="letter-form" onsubmit="return false">
+-    <input type="email" name="email">
+-    <button class="send" type="submit">
+-      <svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 10h14M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
++    <input type="email" name="email" aria-label="Your email address">
++    <button class="send" type="submit" aria-label="Send me the letter">
++      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M2 10h14M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+     </button>
+   </form>
+   <p class="small">Paper news only. Stop whenever you like.</p>
+ </div>
++</main>
+ 
+-<div class="foot">
++<footer class="foot">
+   <p>Paper Heron, the old net loft, Harbour Steps</p>
+   <p><a href="#returns">Returns</a> <a href="#repairs">Repairs</a></p>
+-</div>
++</footer>
+ 
+ <script>
+ const basket = [];
+diff --git a/style.css b/style.css
+--- a/style.css
++++ b/style.css
+@@ -3,15 +3,18 @@
+   --paper: #fbf6ec;
+   --card: #fffdf8;
+   --ink: #24343b;
+-  --soft-ink: #96a1a3;
++  --soft-ink: #677274;
+   --lamp: #e08a3c;
++  --lamp-strong: #aa5c0a; /* the lamp orange for words and buttons */
++  --lamp-deep: #94500a;
+   --lamp-pale: #f7e3c8;
+   --night: #24404a;
+   --line: #e6dac4;
+ }
+ 
+ * { box-sizing: border-box; }
+-*:focus { outline: none; }
++*:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
++.letters *:focus-visible, .foot *:focus-visible { outline-color: #f3ead9; }
+ 
+ body {
+   margin: 0;
+@@ -34,7 +37,7 @@
+ }
+ .logo { font-size: 24px; letter-spacing: -0.02em; margin-right: auto; }
+ .menu { position: relative; }
+-.menu-title { cursor: pointer; padding: 6px 0; }
++.menu-title { display: block; cursor: pointer; padding: 6px 0; }
+ .menu-title::after { content: ""; display: inline-block; margin-left: 7px; border: 4px solid transparent; border-top-color: var(--lamp); transform: translateY(2px); }
+ .menu-list {
+   display: none;
+@@ -49,11 +52,11 @@
+   border-radius: 10px;
+   box-shadow: 0 12px 30px rgb(36 52 59 / 0.14);
+ }
+-.menu:hover .menu-list { display: block; }
++.menu:hover .menu-list, .menu:focus-within .menu-list { display: block; }
+ .menu-list a { display: block; padding: 7px 16px; }
+ .menu-list a:hover { background: var(--lamp-pale); }
+ .top-link { padding: 6px 0; }
+-.top-link:hover { color: var(--lamp); }
++.top-link:hover { color: var(--lamp-strong); }
+ .basket { display: flex; padding: 6px; }
+ 
+ /* Opening */
+@@ -67,21 +70,21 @@
+   padding: 36px 24px 40px;
+ }
+ .hero-photo { width: 100%; height: auto; border-radius: 20px 80px 20px 20px; }
+-.kicker { margin: 0 0 10px; color: var(--lamp); font-size: 15px; font-style: italic; }
++.kicker { margin: 0 0 10px; color: var(--lamp-strong); font-size: 15px; font-style: italic; }
+ h1 { margin: 0 0 18px; font-size: 50px; line-height: 1.06; font-weight: 400; letter-spacing: -0.025em; }
+ .lead { margin: 0 0 26px; max-width: 30em; }
+ .note { margin: 16px 0 0; color: var(--soft-ink); font-size: 15px; }
+ .button {
+   display: inline-block;
+   padding: 12px 24px;
+   border: 0;
+   border-radius: 999px;
+-  background: var(--lamp);
++  background: var(--lamp-strong);
+   color: #fff;
+   font: inherit;
+   cursor: pointer;
+ }
+-.button:hover { background: #cf7a2e; }
++.button:hover { background: var(--lamp-deep); }
+ .swirl { margin: 0 auto 36px; }
+ 
+ /* Lamps */
+@@ -90,12 +93,12 @@
+ .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 0; padding: 0; list-style: none; }
+ .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+ .card img { width: 100%; height: 220px; object-fit: cover; }
+-.card h5 { margin: 18px 20px 4px; font-size: 21px; line-height: 1.3; font-weight: 400; }
++.card h3 { margin: 18px 20px 4px; font-size: 21px; line-height: 1.3; font-weight: 400; }
+ .card p { margin: 0 20px 8px; }
+ .about { min-height: 3.1em; font-size: 16px; }
+-.price { color: var(--lamp); font-size: 18px; }
+-.buy { margin: 12px 20px 20px; padding: 9px 0; border: 1px solid var(--lamp); border-radius: 999px; color: var(--lamp); text-align: center; cursor: pointer; }
+-.buy:hover { background: var(--lamp-pale); }
++.price { color: var(--lamp-strong); font-size: 18px; }
++.buy { display: block; width: calc(100% - 40px); margin: 12px 20px 20px; padding: 9px 0; border: 1px solid var(--lamp); border-radius: 999px; background: none; color: var(--lamp-strong); font: inherit; text-align: center; cursor: pointer; }
++.buy:hover { background: var(--lamp-pale); color: var(--lamp-deep); }
+ .basket-line { margin: 20px 0 0; color: var(--soft-ink); }
+ 
+ /* Workshop */
+@@ -110,7 +113,7 @@
+ }
+ .workshop img { width: 100%; height: auto; border-radius: 16px; }
+ .workshop p { margin: 0 0 22px; }
+-.workshop p a { color: #a85a17; }
++.workshop p a { color: #a85a17; text-decoration: underline; }
+ .booking { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+ .field-name { display: block; margin-bottom: 4px; font-size: 15px; }
+ select, input { height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
+@@ -158,9 +161,9 @@
+ .letters-title { margin: 0 0 16px; font-size: 24px; line-height: 1.3; font-weight: 400; }
+ .letter-form { display: flex; justify-content: center; gap: 8px; }
+ .letter-form input { width: 300px; border-color: transparent; }
+-.send { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--lamp); color: #fff; cursor: pointer; }
+-.small { margin: 14px 0 0; color: #6f8a92; font-size: 15px; }
+-.foot { display: flex; justify-content: space-between; padding: 22px 32px; background: #1c333b; color: #7d949b; font-size: 15px; }
++.send { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--lamp-strong); color: #fff; cursor: pointer; }
++.small { margin: 14px 0 0; color: #90acb4; font-size: 15px; }
++.foot { display: flex; justify-content: space-between; padding: 22px 32px; background: #1c333b; color: #859ca3; font-size: 15px; }
+ .foot p { margin: 0; }
+ .foot a { margin-left: 20px; }
+ 

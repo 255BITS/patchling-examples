@@ -1,0 +1,1 @@
+-- Runs once on the live database, which was built with the old schema.sql.
