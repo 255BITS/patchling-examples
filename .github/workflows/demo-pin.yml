@@ -23,6 +23,7 @@ jobs:
       - run: python -m unittest discover -s relevance -p 'test_filter.py'
       - run: npm ci --prefix patch-rescue && npm test --prefix patch-rescue
       - run: npm ci --prefix static-site && npm test --prefix static-site
+      - run: npm ci --prefix make-game && npm test --prefix make-game
       - run: python -m pip install patchling==0.9.9
       - run: python notebooks/check_catalog.py
       - run: python recovery/walkthrough.py
