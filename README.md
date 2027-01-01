@@ -1,6 +1,6 @@
 # Patchling examples
 
-[Browse all fifteen examples](https://255bits.github.io/patchling-examples/gallery.html) by what you can do locally and which actions use a model.
+[Browse all eighteen examples](https://255bits.github.io/patchling-examples/gallery.html) by what you can do locally and which actions use a model.
 
 [Try the single-file editor](https://255bits.github.io/patchling-examples/) and choose **Apply sample · no key**. The page runs a saved unified diff through Patchling, adds a reset button and win message to a puzzle, then shows the updated HTML. Press **Play this file** and try +3 four times, then +5. Select **v0** to restore the original.
 
@@ -16,6 +16,9 @@ While a request runs, **Stop** cancels the pending work. Requests already sent m
 | [Single-file editor](https://255bits.github.io/patchling-examples/) | Apply a saved diff, play the puzzle and revisit earlier versions. |
 | [Moonpond](https://255bits.github.io/patchling-examples/make-game/demos/moonpond/) | Play a game that was made from one sentence, before and after its patch. |
 | [Stout knight](https://255bits.github.io/patchling-examples/make-game/demos/knight/) | Turn a 3D model around, play its clips and read the patch that added its crown. |
+| [Ocean waves](https://255bits.github.io/patchling-examples/particlegan/demos/ocean/) | Shape looping waves that a small trained network draws in your browser. |
+| [Mossy floors](https://255bits.github.io/patchling-examples/particlegan/demos/moss/) | Change the moss and save a seamless floor tile. |
+| [Campfire light](https://255bits.github.io/patchling-examples/particlegan/demos/campfire/) | Change the glow and flicker and download the frames. |
 | [Patch rescue](https://255bits.github.io/patchling-examples/patch-rescue.html) | Compare direct application and smartapply on eight patches Git rejects. |
 | [Static site editor](https://255bits.github.io/patchling-examples/static-site.html) | Add a pricing page, review changes to five files and download a ZIP. |
 | [Beacon Run](https://255bits.github.io/patchling-examples/game.html) | Update the level and rules together, play the game and undo the patch. |
