@@ -105,6 +105,20 @@ class CommandTests(unittest.TestCase):
 
 
 @unittest.skipIf(missing("patchling"), "needs patchling")
+class LiveDemoTests(unittest.TestCase):
+    def test_published_demos_are_complete_and_keep_local_paths_out(self):
+        folders = sorted((EXAMPLE / "demos").iterdir())
+        self.assertEqual([folder.name for folder in folders], ["campfire", "moss", "ocean"])
+        for folder in folders:
+            with self.subTest(folder.name):
+                for file in (EXAMPLE / "host").iterdir():
+                    self.assertEqual((folder / file.name).read_bytes(), file.read_bytes(), file.name)
+                page = json.loads((folder / "gan.json").read_text())
+                self.assertEqual(shlex.split(page["command"]), ["python", "train-particlegan.py", page["direction"]])
+                for file in folder.iterdir():
+                    self.assertNotRegex(file.read_bytes(), rb"site-packages|/home/|/tmp/", file.name)
+
+
 class PatchTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -220,6 +234,28 @@ class DataTests(unittest.TestCase):
         for text in (source, smooth):
             whole = network(text, input_shape=("B", 32), output_shape=("B", 16, 32, 32), device="cpu")
             self.assertEqual(whole(torch.randn(2, 32)).shape, (2, 16, 32, 32))
+
+    @unittest.skipIf(missing("hndl", "onnx", "onnxruntime"), "needs hndl, onnx and onnxruntime")
+    def test_exported_model_keeps_local_paths_out(self):
+        import onnxruntime
+        torch = self.trainer.torch
+        for name in ("critic.hndl", "generator.hndl", "training.json"):
+            shutil.copy(EXAMPLE / "starter" / name, self.folder)
+        (self.folder / "direction.txt").write_text("Waves.")
+        self.check()
+        data, settings = self.trainer.Data(self.folder), self.trainer.read_settings(self.folder)
+        generator, _ = self.trainer.build(self.folder, data, settings, "cpu")
+        codes = torch.randn(3, settings["z_dim"])
+        result = {"generator_parameters": 1, "critic_parameters": 1, "steps": 1, "seconds": 1, "best_step": 1,
+                  "score": 1, "floor": 1}
+        self.trainer.write_page_files(self.folder, data, settings, generator, {"codes": codes}, result)
+        model = (self.folder / "model.onnx").read_bytes()
+        self.assertNotIn(b"site-packages", model)
+        self.assertNotIn(b"stack_trace", model)
+        session = onnxruntime.InferenceSession(model, providers=["CPUExecutionProvider"])
+        [drawn] = session.run(None, {session.get_inputs()[0].name: codes.numpy()})
+        with torch.no_grad():
+            self.assertTrue(torch.allclose(torch.from_numpy(drawn), generator(codes), atol=1e-4))
 
     @unittest.skipIf(missing("hndl"), "needs hndl")
     def test_hndl_errors_go_back_to_the_model(self):

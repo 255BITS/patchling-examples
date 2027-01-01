@@ -1,0 +1,220 @@
+#demo {
+  --bg: #07080d;
+  --panel: #10131d;
+  --panel-border: #23283a;
+  --text: #eef1f7;
+  --muted: #a6aec4;
+  --accent: #ff9c42;
+  --accent-strong: #ffb866;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+  gap: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(circle at 38% 50%, #191418 0%, var(--bg) 62%);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  box-sizing: border-box;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+#demo * {
+  box-sizing: border-box;
+}
+
+#demo .cf-stage {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+#demo .cf-canvas-wrap {
+  position: relative;
+  width: min(100%, 62vh, 34rem);
+  aspect-ratio: 1 / 1;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #06070c;
+  border: 1px solid #242230;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.65),
+    0 0 80px rgba(255, 130, 40, 0.12);
+}
+
+#demo .cf-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#demo .cf-loopbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 62vh, 34rem);
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+#demo .cf-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: #1a1f2e;
+  overflow: hidden;
+}
+
+#demo .cf-progress {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b84214, var(--accent));
+}
+
+#demo .cf-strip-wrap {
+  position: relative;
+  width: min(100%, 62vh, 34rem);
+  aspect-ratio: 8 / 1;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid #242230;
+  background: #06070c;
+}
+
+#demo .cf-strip {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#demo .cf-strip-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12.5%;
+  border: 2px solid var(--accent-strong);
+  border-radius: 0.35rem;
+  pointer-events: none;
+  box-shadow: 0 0 10px rgba(255, 184, 102, 0.35);
+}
+
+#demo .cf-panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1.15rem 1.2rem;
+  border-radius: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+  width: 100%;
+  min-width: 0;
+}
+
+#demo .cf-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+#demo .cf-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 14px;
+}
+
+#demo .cf-label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+#demo .cf-value {
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+#demo input[type="range"] {
+  width: 100%;
+  height: 1.5rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+  background: transparent;
+}
+
+#demo .cf-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+#demo .cf-toggle input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+#demo .cf-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  padding-top: 0.25rem;
+}
+
+#demo button {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  background: #181d2b;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+#demo button:hover {
+  background: #22293c;
+  border-color: #36405c;
+}
+
+#demo button.cf-primary {
+  grid-column: 1 / -1;
+  background: #b85318;
+  border-color: #d96b27;
+  color: #fffaf3;
+}
+
+#demo button.cf-primary:hover {
+  background: #cc601f;
+}
+
+@media (max-width: 820px) {
+  #demo {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 1rem;
+    padding: 0.9rem;
+  }
+
+  #demo .cf-canvas-wrap,
+  #demo .cf-loopbar,
+  #demo .cf-strip-wrap {
+    width: min(100%, 48vh, 24rem);
+  }
+}

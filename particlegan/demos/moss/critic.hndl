@@ -1,0 +1,14 @@
+# One sample [B, C, H, W] becomes one realism score [B, 1].
+conv(64, policy="down2", name="stage1")
+leaky_relu(0.2)
+
+conv(128, policy="down2", bias=False, name="stage2")
+batch_norm()
+leaky_relu(0.2)
+
+conv(256, policy="down2", bias=False, name="stage3")
+batch_norm()
+leaky_relu(0.2)
+
+flatten()
+linear(name="score")

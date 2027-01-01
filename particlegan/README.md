@@ -9,6 +9,13 @@ the trained generator in your browser.
 python train-particlegan.py "The way an ocean moves suitable for level design."
 ```
 
+Play with three results. Each one runs its network in your browser, with no key.
+
+- [Moving water for a game level](https://255bits.github.io/patchling-examples/particlegan/demos/ocean/)
+- [Floor tiles for a dungeon](https://255bits.github.io/patchling-examples/particlegan/demos/moss/)
+- [Firelight for a night scene](https://255bits.github.io/patchling-examples/particlegan/demos/campfire/).
+  An unpublished Rust version of this script made this one.
+
 ## Set up
 
 Use Python 3.11 or newer on Linux, in a virtual environment. A CUDA GPU is optional
