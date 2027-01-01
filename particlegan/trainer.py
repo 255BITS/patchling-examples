@@ -335,6 +335,17 @@ def centers(prior):
     return table.detach()
 
 
+def remove_notes(path):
+    """Drop PyTorch's debugging notes. They name folders on this computer, and people publish this file."""
+    import onnx
+
+    model = onnx.load(path)
+    graph = model.graph
+    for part in [model, graph, *graph.node, *graph.initializer, *graph.input, *graph.output, *graph.value_info]:
+        del part.metadata_props[:]
+    onnx.save(model, path)
+
+
 def write_page_files(folder, data, settings, generator, best, result):
     from hndl.deployment import export_onnx
 
@@ -343,6 +354,7 @@ def write_page_files(folder, data, settings, generator, best, result):
     with torch.no_grad():
         samples = torch.cat([generator(part) for part in codes.split(256)])
     export_onnx(generator, (codes[:2],), folder / "model.onnx", dynamic_batch=True, verify=True, verbose=False)
+    remove_notes(folder / "model.onnx")
     codes.numpy().astype("<f4").tofile(folder / "particles.bin")
     measures = []
     for name, value in data.measure(samples).items():

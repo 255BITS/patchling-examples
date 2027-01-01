@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- demo.js was written by a model. It may load the two libraries below and this folder, nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/ https://cdn.jsdelivr.net/npm/three@0.188.0/ 'sha256-VvkS9CDXvztQ9K9e2QxEDXIgjgP6WPupGTcp7DMkyPs='; connect-src 'self' https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ParticleGAN demo</title>
+<link rel="stylesheet" href="host.css">
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header id="host-bar">
+  <h1 id="host-title">Loading</h1>
+  <p id="host-stats" role="status">Loading the generator</p>
+  <details id="host-made">
+    <summary>How it was made</summary>
+    <div>
+      <p id="host-direction"></p>
+      <dl id="host-facts"></dl>
+      <h2>Generator, in HNDL</h2>
+      <pre id="host-network"></pre>
+      <p id="host-files"></p>
+    </div>
+  </details>
+</header>
+<p id="host-command" hidden><code></code></p>
+<main id="demo"></main>
+<script type="module" src="gan.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# One particle [B, Z] becomes one tile [B, C, 32, 32] whose edges meet.
+# Ordinary padding adds zeros at the border, which leaves a visible seam when tiles repeat.
+# wrap() pads each side with the opposite edge instead, so every layer sees a continuous surface.
+
+def wrap(h, last):
+    # `last` is the index of the last row and column: the size of h minus 1.
+    top, _ = split(h, 1, dim=2)
+    _, bottom = split(h, last, dim=2)
+    h = concat(bottom, h, top, axis=2)
+    left, _ = split(h, 1, dim=3)
+    _, right = split(h, last, dim=3)
+    return concat(right, h, left, axis=3)
+
+def grow(h, last):
+    # Bilinear enlargement that wraps. `last` is the index of the last row after enlarging.
+    # Two averages of neighbors after plain enlargement give the same weights as bilinear.
+    h = wrap(upsample(h, 2), last)
+    return avg_pool(avg_pool(h, 2, stride=1), 2, stride=1)
+
+h = linear(x, bias=False, name="project")
+h = silu(batch_norm(reshape(h, 128, 4, 4)))
+
+# 4x4 to 8x8. No padding on the convolutions, because wrap() already added it.
+h = grow(h, 7)
+h = silu(batch_norm(conv(wrap(h, 7), 128, kernel_size=3, bias=False)))
+
+# 8x8 to 16x16
+h = grow(h, 15)
+h = silu(batch_norm(conv(wrap(h, 15), 64, kernel_size=3, bias=False)))
+
+# 16x16 to 32x32. A hidden layer at full size cleans up the detail before the output.
+h = grow(h, 31)
+h = silu(batch_norm(conv(wrap(h, 31), 32, kernel_size=3, bias=False)))
+tanh(conv(wrap(h, 31), kernel_size=3, name="to_sample"))
