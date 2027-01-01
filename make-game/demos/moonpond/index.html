@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moonpond · Patchling</title>
+<meta name="description" content="Play a browser game that was made from one sentence and repaired with a Patchling diff.">
+<link rel="icon" href="../../../brand/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../brand/type.css">
+<link rel="stylesheet" href="../../../brand/examples.css">
+<link rel="stylesheet" href="../../../brand/gallery.css">
+<link rel="stylesheet" href="../demo.css">
+</head>
+<body class="directory run">
+<nav class="patchbar" aria-label="Patchling">
+  <a class="patch-wordmark" href="https://patchling.app/" aria-label="Patchling home"><img src="../../../brand/mark.svg" width="34" height="34" alt="">patchling</a>
+  <div class="ps-links"><a href="../../../gallery.html#sentence">All examples</a></div>
+</nav>
+<main>
+  <h1>Moonpond</h1>
+  <p class="sentence">“A frog crosses a pond at night”</p>
+  <div class="bar">
+    <button type="button" data-page="before.html" aria-pressed="false">First version</button>
+    <button type="button" data-page="after.html" aria-pressed="true">After the patch</button>
+    <button type="button" class="full" hidden>Full screen</button>
+  </div>
+  <!-- A model wrote what runs in here. Without allow-same-origin it cannot read anything this site has stored. -->
+  <iframe src="after.html" title="Moonpond, the game" sandbox="allow-scripts" allow="fullscreen"></iframe>
+  <p class="hint">Click the game and press Enter. Hop with the arrow keys and leap with Space. On a touch screen, tap to start, steer with the left circle and leap with the right one. Hold your phone sideways for a bigger picture.</p>
+  <section>
+    <h2>What the patch changed</h2>
+    <p>Gemini 4 Helium wrote the whole game from that sentence. Chromium then played it, and two of its test plays failed. No lily pad lined up with the pier, so a frog that hopped straight ahead landed in the water.</p>
+    <p>The patch moves the first row of lily pads, marks the ones that sink and teaches the test player to wait for the logs. After it, every check passed and the test player reached the shrine.</p>
+    <details data-patch="patch.diff">
+      <summary>Read the patch</summary>
+      <pre tabindex="0" aria-label="Patch"></pre>
+    </details>
+  </section>
+  <section>
+    <h2>Make your own</h2>
+    <p>Describe a game, and the script writes it, plays it and repairs it. This one took 11 minutes and about $1 of model use. You can replay a recorded run without a key.</p>
+    <pre tabindex="0">node make-game.mjs "A frog crosses a pond at night"</pre>
+    <p><a href="https://github.com/255BITS/patchling-examples/tree/master/make-game">Get the script</a></p>
+  </section>
+</main>
+<script type="module" src="../demo.js"></script>
+</body>
+</html>

@@ -9,6 +9,9 @@ node make-game.mjs "A frog crosses a pond at night"
 
 ![The Lantern Harbor title screen and its ending](lantern-harbor.jpg)
 
+Try two finished runs in your browser: [the frog game](https://255bits.github.io/patchling-examples/make-game/demos/moonpond/)
+and [the knight](https://255bits.github.io/patchling-examples/make-game/demos/knight/).
+
 ## Try it without a key
 
 Use the Node version in [Patchling's requirements](https://github.com/255BITS/patchling#choose-a-runtime).

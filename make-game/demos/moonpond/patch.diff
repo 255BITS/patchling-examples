@@ -1,0 +1,319 @@
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -283,13 +283,12 @@
+   function createWorldEntities() {
+     // Pads & mossy stepping stones
+     const pads = [
+-      // Row 1 (y = 1090): large steady lily pads
+-      { id: "r1_1", row: 1, x: 180, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 0.4, phase: 0.2 },
+-      { id: "r1_2", row: 1, x: 300, y: 1090, r: 46, kind: "pad", blossom: true, sinkable: false, notch: 1.8, phase: 1.1 },
+-      { id: "r1_3", row: 1, x: 420, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 2.9, phase: 2.0 },
+-      { id: "r1_4", row: 1, x: 540, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 4.1, phase: 2.7 },
+-      { id: "r1_5", row: 1, x: 660, y: 1090, r: 46, kind: "pad", blossom: true, sinkable: false, notch: 5.2, phase: 3.4 },
+-      { id: "r1_6", row: 1, x: 780, y: 1090, r: 46, kind: "pad", blossom: false, sinkable: false, notch: 0.9, phase: 4.2 },
++      // Row 1 (y = 1090): large steady lily pads centered on the start pier
++      { id: "r1_1", row: 1, x: 240, y: 1090, r: 48, kind: "pad", blossom: false, sinkable: false, notch: 0.4, phase: 0.2 },
++      { id: "r1_2", row: 1, x: 360, y: 1090, r: 48, kind: "pad", blossom: true, sinkable: false, notch: 1.8, phase: 1.1 },
++      { id: "r1_3", row: 1, x: 480, y: 1090, r: 48, kind: "pad", blossom: false, sinkable: false, notch: 2.9, phase: 2.0 },
++      { id: "r1_4", row: 1, x: 600, y: 1090, r: 48, kind: "pad", blossom: true, sinkable: false, notch: 4.1, phase: 2.7 },
++      { id: "r1_5", row: 1, x: 720, y: 1090, r: 48, kind: "pad", blossom: false, sinkable: false, notch: 5.2, phase: 3.4 },
+ 
+       // Row 2 (y = 1005): mossy stepping stones
+       { id: "r2_1", row: 2, x: 205, y: 1005, r: 46, kind: "stone", blossom: false, sinkable: false, notch: 0.3, phase: 0.5 },
+@@ -360,8 +359,8 @@
+ 
+     // Glowing fireflies
+     const fireflies = [
+-      { id: "f1", x: 300, y: 1082, baseX: 300, baseY: 1082, phase: 0.2, caught: false },
+-      { id: "f2", x: 660, y: 1082, baseX: 660, baseY: 1082, phase: 1.4, caught: false },
++      { id: "f1", x: 360, y: 1082, baseX: 360, baseY: 1082, phase: 0.2, caught: false },
++      { id: "f2", x: 600, y: 1082, baseX: 600, baseY: 1082, phase: 1.4, caught: false },
+       { id: "f3", x: 345, y: 996, baseX: 345, baseY: 996, phase: 2.1, caught: false },
+       { id: "f4", x: 480, y: 865, baseX: 480, baseY: 865, phase: 0.9, caught: false },
+       { id: "f5", x: 295, y: 655, baseX: 295, baseY: 655, phase: 3.1, caught: false },
+@@ -946,7 +945,7 @@
+     }
+ 
+     // Drowning check: water kills if not power-leaping and not mid-grace hop over a small gap
+-    const smallHopGrace = p.hopping && !p.leaping && p.z >= 9.5;
++    const smallHopGrace = p.hopping && !p.leaping && p.z >= 6.0;
+     if (!support && !p.leaping && !smallHopGrace) {
+       hurtPlayer("drowned");
+       return;
+@@ -1395,9 +1394,21 @@
+       // Lily pad disc with crisp V-notch
+       const pg = c.createRadialGradient(-pad.r * 0.25, -pad.r * 0.28, 4, 0, 0, pad.r);
+       if (pad.sinkable) {
+-        pg.addColorStop(0, "#75bd72");
+-        pg.addColorStop(0.55, "#428b4c");
+-        pg.addColorStop(1, "#245735");
++        pg.addColorStop(0, "#a8c66c");
++        pg.addColorStop(0.55, "#688e42");
++        pg.addColorStop(1, "#375628");
++        // Dashed buoyancy cue around fragile sinking pads
++        c.save();
++        c.strokeStyle = dip > 0.1
++          ? `rgba(255, 194, 110, ${0.5 + dip * 0.45})`
++          : "rgba(218, 240, 175, 0.36)";
++        c.lineWidth = 2;
++        c.setLineDash([5, 6]);
++        c.beginPath();
++        c.arc(0, 0, pad.r + 3, 0, Math.PI * 2);
++        c.stroke();
++        c.setLineDash([]);
++        c.restore();
+       } else {
+         pg.addColorStop(0, COL.padLight);
+         pg.addColorStop(0.58, COL.padMid);
+@@ -1433,6 +1444,15 @@
+       c.arc(-pad.r * 0.32, pad.r * 0.24, 3.2, 0, Math.PI * 2);
+       c.fill();
+ 
++      // Weathered speckles on fragile sinking pads
++      if (pad.sinkable) {
++        c.fillStyle = "rgba(122, 86, 42, 0.5)";
++        c.beginPath();
++        c.ellipse(pad.r * 0.28, pad.r * 0.22, 6.5, 4.2, 0.4, 0, Math.PI * 2);
++        c.ellipse(-pad.r * 0.18, -pad.r * 0.42, 4.5, 3, -0.3, 0, Math.PI * 2);
++        c.fill();
++      }
++
+       // Blossom flower accent on special lily pads
+       if (pad.blossom) {
+         c.save();
+@@ -2342,7 +2362,7 @@
+     const legend = [
+       ["#ffe596", "Lotus Shrine (Goal)"],
+       ["#53b06b", "Lily Pad"],
+-      ["#75bd72", "Sinking Pad"],
++      ["#a8c66c", "Sinking Pad"],
+       ["#879a9f", "Stepping Stone"],
+       ["#8c6546", "Drifting Log"],
+       ["#ffbb33", "Pike / Turtle"],
+@@ -2642,11 +2662,21 @@
+   }
+ 
+   // ---------- Autopilot for "win" Playtest ----------
+-  function isChannelClear(hazards, channel, targetX, minT = 0.0, maxT = 0.55, padMargin = 52) {
++  function predictHazardX(h, t) {
++    const minX = 145;
++    const maxX = 815;
++    const span = maxX - minX;
++    const raw = (h.x - minX) + h.vx * t;
++    const period = span * 2;
++    let m = ((raw % period) + period) % period;
++    if (m > span) m = period - m;
++    return minX + m;
++  }
++
++  function isChannelClear(hazards, channel, targetX, minT = 0.0, maxT = 0.65, padMargin = 70) {
+     const h = hazards.find(item => item.channel === channel);
+     if (!h) return true;
+-    for (let t = minT; t <= maxT; t += 0.08) {
+-      let hx = h.x + h.vx * t;
++    for (let t = minT; t <= maxT; t += 0.06) {
++      const hx = predictHazardX(h, t);
+       const halfW = h.w * 0.5 + padMargin;
+       if (Math.abs(hx - targetX) < halfW) return false;
+     }
+@@ -2662,19 +2692,35 @@
+     return keys;
+   }
+ 
+-  function findBestLog(logs, row, px, leadTime = 0.25) {
++  function predictLogX(l, t) {
++    const wrapMin = -180;
++    const wrapMax = WORLD_W + 180;
++    const span = wrapMax - wrapMin;
++    return wrapMin + (((l.x - wrapMin + l.vx * t) % span) + span) % span;
++  }
++
++  function findSafeLogTarget(logs, row, px, leadTime = 0.42, margin = 34) {
++    for (const l of logs) {
++      if (l.row !== row) continue;
++      const predX = predictLogX(l, leadTime);
++      const halfSafe = l.w * 0.5 - margin;
++      if (px >= predX - halfSafe && px <= predX + halfSafe && px > 190 && px < 770) {
++        return l;
++      }
++    }
++    return null;
++  }
++
++  function findLandingPad(pads, row, px, maxDist = 42) {
+     let best = null;
+-    let bestDist = Infinity;
+-    for (const l of logs) {
+-      if (l.row !== row) continue;
+-      const predX = l.x + l.vx * leadTime;
+-      if (predX < 170 || predX > 790) continue;
+-      const dist = Math.abs(predX - px);
+-      if (dist < bestDist) {
+-        bestDist = dist;
+-        best = { log: l, predX };
++    let bestD = Infinity;
++    for (const pad of pads) {
++      if (pad.row !== row || pad.sunk) continue;
++      const d = Math.abs(pad.x - px);
++      if (d < bestD) {
++        bestD = d;
++        best = pad;
+       }
+     }
+-    return best;
++    return best && bestD <= maxDist ? best : null;
+   }
+ 
+   function autopilotWin(state) {
+@@ -2687,10 +2733,9 @@
+     // While leaping north, hold up cleanly!
+     if (p.leaping) return ["ArrowUp"];
+ 
+-    // 1. South Bank -> Row 1 center steady pad (420 or 540, 1090)
++    // 1. South Bank -> Row 1 center steady pad (480, 1090)
+     if (p.y > 1130) {
+-      const tx = Math.abs(p.x - 420) < Math.abs(p.x - 540) ? 420 : 540;
+-      if (Math.abs(p.x - tx) > 35) return steerToward(p.x, p.y, tx, 1185, 16, 12);
++      if (Math.abs(p.x - 480) > 24) return steerToward(p.x, p.y, 480, 1185, 12, 12);
+       return ["ArrowUp"];
+     }
+ 
+@@ -2700,83 +2745,93 @@
+     }
+ 
+     // 3. Row 2 (stone y=1005) -> Channel A (pike y=945) -> Row 3 center steady blossom (480, 875)
+-    if (p.y > 902) {
+-      if (Math.abs(p.x - 480) > 22) return steerToward(p.x, p.y, 480, 1005, 14, 12);
+-      if (!isChannelClear(state.hazards, "A", p.x, 0.0, 0.65, 70)) return [];
+-      return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
++    if (p.y > 905) {
++      if (p.y < 975) return ["ArrowUp"];
++      if (Math.abs(p.x - 480) > 22) return steerToward(p.x, p.y, 480, 1005, 12, 10);
++      if (p.leapCooldown <= 0 && isChannelClear(state.hazards, "A", p.x, 0.0, 0.65, 68)) {
++        return ["ArrowUp", "Space"];
++      }
++      return [];
+     }
+ 
+     // 4. Row 3 (steady pad y=875) -> Row 4 (log moving RIGHT y=790)
+-    if (p.y > 824) {
+-      const bl = findBestLog(state.logs, 4, p.x, 0.25);
+-      if (bl && Math.abs(bl.predX - p.x) < 58 && bl.predX > 240 && bl.predX < 700) {
+-        return ["ArrowUp"];
+-      }
+-      // Stay centered on steady pad 480 while waiting for log
++    if (p.y > 820) {
++      if (p.y < 850) return ["ArrowUp"];
++      if (findSafeLogTarget(state.logs, 4, p.x, 0.42, 34)) return ["ArrowUp"];
+       if (Math.abs(p.x - 480) > 16) return steerToward(p.x, p.y, 480, 875, 10, 10);
+       return [];
+     }
+ 
+     // 5. Row 4 (log y=790) -> Channel B (turtle y=735) -> Mid-pond Islet (y=660)
+-    if (p.y > 710) {
++    if (p.y > 708) {
++      if (p.y < 758) return ["ArrowUp"];
+       const curLog = state.logs.find(l => l.id === p.ridingLogId);
+-      const safeX = p.x > 280 && p.x < 680;
+-      const clearB = isChannelClear(state.hazards, "B", p.x, 0.0, 0.6, 66);
+-      if (safeX && clearB && p.leapCooldown <= 0) {
++      const safeX = p.x > 255 && p.x < 705;
++      if (safeX && p.leapCooldown <= 0 && isChannelClear(state.hazards, "B", p.x, 0.0, 0.65, 66)) {
+         return ["ArrowUp", "Space"];
+       }
+-      if (safeX && clearB && p.y < 798) {
+-        return ["ArrowUp"];
+-      }
+-      // Stay safely centered on drifting log
+       if (curLog) {
+         if (p.x < curLog.x - 24) return ["ArrowRight"];
+         if (p.x > curLog.x + 24) return ["ArrowLeft"];
+       }
+       return [];
+     }
+ 
+-    // 6. Mid-pond Islet (y=605..710) -> Row 5 (log moving LEFT y=528)
+-    if (p.y > 578) {
+-      if (p.y > 632) return steerToward(p.x, p.y, 480, 622, 26, 10);
+-      const bl = findBestLog(state.logs, 5, p.x, 0.35);
+-      if (bl && Math.abs(bl.predX - p.x) < 62 && bl.predX > 250 && bl.predX < 710) {
+-        return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
+-      }
+-      if (Math.abs(p.x - 480) > 20) return steerToward(p.x, p.y, 480, 622, 12, 10);
++    // 6. Mid-pond Islet (y=605..715) -> Row 5 (log moving LEFT y=528)
++    if (p.y > 562) {
++      if (p.y < 598) return ["ArrowUp"];
++      if (p.y > 636) return steerToward(p.x, p.y, 480, 622, 24, 10);
++      if (findSafeLogTarget(state.logs, 5, p.x, 0.44, 34)) return ["ArrowUp"];
++      if (Math.abs(p.x - 480) > 18) return steerToward(p.x, p.y, 480, 622, 10, 10);
+       return [];
+     }
+ 
+-    // 7. Row 5 (log y=528) -> Channel C (turtle y=472) -> Row 6 center steady blossom (480, 405)
++    // 7. Row 5 (log y=528) -> Channel C (turtle y=472) -> Row 6 pad (y=405)
+     if (p.y > 432) {
++      if (p.y < 495) return ["ArrowUp"];
+       const curLog = state.logs.find(l => l.id === p.ridingLogId);
+-      const aligned = Math.abs(p.x - 480) < 42;
+-      const clearC = isChannelClear(state.hazards, "C", 480, 0.0, 0.65, 72);
+-      if (aligned && clearC) {
+-        return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
++      const pad = findLandingPad(state.pads, 6, p.x, 42);
++      const preferCenter = p.x >= 440 && p.x <= 520;
++      const emergencySide = pad && p.x < 390;
++      if ((preferCenter || emergencySide) && p.leapCooldown <= 0 && isChannelClear(state.hazards, "C", p.x, 0.0, 0.65, 68)) {
++        return ["ArrowUp", "Space"];
+       }
+       if (curLog) {
+         if (p.x < curLog.x - 22) return ["ArrowRight"];
+         if (p.x > curLog.x + 22) return ["ArrowLeft"];
+       }
+       return [];
+     }
+ 
+-    // 8. Row 6 (steady blossom pad y=405) -> Row 7 (log moving RIGHT y=320)
+-    if (p.y > 352) {
+-      const bl = findBestLog(state.logs, 7, p.x, 0.25);
+-      if (bl && Math.abs(bl.predX - p.x) < 58 && bl.predX > 250 && bl.predX < 690) {
+-        return ["ArrowUp"];
++    // 8. Row 6 (y=405) -> Row 7 (log moving RIGHT y=320)
++    if (p.y > 350) {
++      if (p.y < 380) return ["ArrowUp"];
++      if (findSafeLogTarget(state.logs, 7, p.x, 0.42, 34)) return ["ArrowUp"];
++      const pad6 = findLandingPad(state.pads, 6, p.x, 70);
++      if (pad6) {
++        if (pad6.sinkable && pad6.dip > 0.35 && Math.abs(p.x - 480) < 160 && p.leapCooldown <= 0) {
++          return p.x < 480 ? ["ArrowRight", "Space"] : ["ArrowLeft", "Space"];
++        }
++        if (Math.abs(p.x - pad6.x) > 16) return steerToward(p.x, p.y, pad6.x, 405, 10, 10);
+       }
+-      if (Math.abs(p.x - 480) > 16) return steerToward(p.x, p.y, 480, 405, 10, 10);
+       return [];
+     }
+ 
+-    // 9. Row 7 (log y=320) -> Channel D (pike y=266) -> Row 8 center pad (480, 195)
++    // 9. Row 7 (log y=320) -> Channel D (pike y=266) -> Row 8 steady pad (y=195)
+     if (p.y > 224) {
++      if (p.y < 290) return ["ArrowUp"];
+       const curLog = state.logs.find(l => l.id === p.ridingLogId);
+-      const aligned = Math.abs(p.x - 480) < 46;
+-      const clearD = isChannelClear(state.hazards, "D", 480, 0.0, 0.65, 80);
+-      if (aligned && clearD) {
+-        return p.leapCooldown <= 0 ? ["ArrowUp", "Space"] : ["ArrowUp"];
++      const pad = findLandingPad(state.pads, 8, p.x, 44);
++      if (pad && p.leapCooldown <= 0 && isChannelClear(state.hazards, "D", p.x, 0.0, 0.65, 72)) {
++        return ["ArrowUp", "Space"];
+       }
+       if (curLog) {
+         if (p.x < curLog.x - 22) return ["ArrowRight"];
+         if (p.x > curLog.x + 22) return ["ArrowLeft"];
+       }
+       return [];
+     }
+ 
+-    // 10. Row 8 -> Lotus Shrine Goal (480, 97)!
++    // 10. Row 8 -> North Bank first (safe from any pad), then Lotus Shrine Goal (480, 97)
++    if (p.y > 145) return ["ArrowUp"];
+     return steerToward(p.x, p.y, 480, 97, 16, 10);
+   }

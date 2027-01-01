@@ -5,7 +5,7 @@ import { openBrowser, withoutSecrets } from './browser.mjs';
 import { game, pageOf } from './make-game.mjs';
 import { codeOf, model } from './make-model.mjs';
 import { applyPatch, make, recordedAuthor } from './patch-loop.mjs';
-import { gamePage } from './playtest.mjs';
+import { gamePage, RULES } from './playtest.mjs';
 
 const read = name => readFileSync(new URL('./sample/' + name, import.meta.url), 'utf8');
 const offline = { model: 'none', apiKey: 'none', callLlmForApply: async () => { throw new Error('no model'); } };
@@ -125,6 +125,17 @@ test('a good model gets one look at its work, and a requested change does not', 
 test('the code of a model is found in a reply', () => {
   assert.equal(codeOf('```js\nlet a\n```\n```js\nwindow.sculpture = {}\n```'), 'window.sculpture = {}');
   assert.equal(codeOf('No.'), null);
+});
+
+test('the hosted runs cannot read the site or reach the network', () => {
+  for (const name of ['moonpond', 'knight']) {
+    const page = readFileSync(new URL(`./demos/${name}/index.html`, import.meta.url), 'utf8');
+    assert.match(page, /<iframe src="after\.html"[^>]* sandbox="allow-scripts"/);
+    for (const version of ['before', 'after']) {
+      assert.match(page, new RegExp(`data-page="${version}\\.html"`));
+      assert.ok(readFileSync(new URL(`./demos/${name}/${version}.html`, import.meta.url), 'utf8').includes(RULES));
+    }
+  }
 });
 
 // Set CHROME_BIN to a Chromium program to run the recorded samples for real.
