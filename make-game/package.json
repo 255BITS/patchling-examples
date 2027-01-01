@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "scripts": { "test": "node --test make.test.mjs" },
-  "dependencies": { "patchling": "0.3.7", "playwright-core": "1.66.1" }
+  "dependencies": { "patchling": "0.4.0", "playwright-core": "1.66.1" }
 }

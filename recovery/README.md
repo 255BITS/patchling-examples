@@ -2,12 +2,12 @@
 
 Try a saved three-file diff in a temporary project. No API key or game
 files are needed. Use Python 3.10 or newer and
-[Patchling 0.9.10](https://pypi.org/project/patchling/0.9.10/).
+[Patchling 0.10.0](https://pypi.org/project/patchling/0.10.0/).
 From the examples repository, run
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install patchling==0.9.10
+.venv/bin/python -m pip install patchling==0.10.0
 PATCHLING_APPLY="$PWD/.venv/bin/patchling-apply" .venv/bin/python recovery/walkthrough.py
 ```
 
