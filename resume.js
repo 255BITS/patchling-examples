@@ -161,7 +161,7 @@ async function applyGoal(event) {
   updateControls();
   statusText.textContent = "Generating a diff…";
   try {
-    const engine = await import("https://esm.sh/patchling@0.4.0").catch(() => {
+    const engine = await import("https://esm.sh/patchling@0.4.1").catch(() => {
       throw new Error("Patchling could not load. Keep editing locally or reconnect to esm.sh and reload.");
     });
     signal.throwIfAborted();

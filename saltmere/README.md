@@ -17,7 +17,7 @@ The [illustrated guide](https://gptdiff.255labs.xyz/examples/saltmere/) explains
 ```bash
 git clone --depth 1 https://github.com/255BITS/patchling-saltmere.git
 cd patchling-saltmere/mini
-uv run --no-project --no-env-file --with patchling==0.10.0 bash -e <<'PLAY'
+uv run --no-project --no-env-file --with patchling==0.10.1 bash -e <<'PLAY'
 ./bootstrap.sh
 ./run.sh
 cp -R . ../sprint
@@ -46,7 +46,7 @@ To run the Python CLI version with [uv](https://docs.astral.sh/uv/), clone the s
 ```bash
 git clone --depth 1 https://github.com/255BITS/patchling-saltmere.git
 cd patchling-saltmere
-uv run --no-project --no-env-file --with patchling==0.10.0 python tools/replay.py
+uv run --no-project --no-env-file --with patchling==0.10.1 python tools/replay.py
 ```
 
 ## Inside the full game
