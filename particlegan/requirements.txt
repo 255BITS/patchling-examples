@@ -1,4 +1,4 @@
-patchling==0.10.1
+patchling==0.10.2
 particlegan==0.19.1
 hndl[onnx]==0.19.2
 playwright>=1.50
