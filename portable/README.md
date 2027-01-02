@@ -33,10 +33,10 @@ at `v0.3.7` or later.
 From the root of this repository, with Node and a Python virtual environment:
 
 ```bash
-npm install --no-save --package-lock=false patchling@0.4.0
+npm install --no-save --package-lock=false patchling@0.4.1
 node portable/apply.mjs
 
-python -m pip install patchling==0.10.0
+python -m pip install patchling==0.10.1
 python portable/apply.py
 ```
 
